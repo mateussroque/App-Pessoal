@@ -160,7 +160,7 @@ struct TodayView: View {
             }
         }
         .contextMenu {
-            if b.category.hasTimer { Button("Iniciar timer", systemImage: "play.fill") { start(b) } }
+            if b.category.hasTimer { Button("Iniciar timer", systemImage: "play.fill") { begin(b) } }
             if b.category == .refeicao { Button("Fora do plano", systemImage: "arrow.triangle.branch") { set(b, .offPlan) } }
             Button("Pular hoje", systemImage: "forward.fill") { set(b, .skipped) }
             Button("Editar", systemImage: "pencil") { editing = b }
@@ -170,7 +170,7 @@ struct TodayView: View {
             if b.category == .refeicao { Button("Fora do plano") { set(b, .offPlan) }.tint(.orange) }
         }
         .swipeActions(edge: .leading) {
-            if b.category.hasTimer { Button("Iniciar") { start(b) }.tint(b.category.color) }
+            if b.category.hasTimer { Button("Iniciar") { begin(b) }.tint(b.category.color) }
         }
     }
 
@@ -202,7 +202,7 @@ struct TodayView: View {
                     .buttonStyle(BigButtonStyle(color: s.category.color))
             } else if let b = store.data.currentBlock(now, store.clock) ?? store.data.nextBlock(now, store.clock) {
                 if b.category.hasTimer {
-                    Button { start(b) } label: { Label("Iniciar \(b.title)", systemImage: "play.fill") }
+                    Button { begin(b) } label: { Label("Iniciar \(b.title)", systemImage: "play.fill") }
                         .buttonStyle(BigButtonStyle(color: b.category.color))
                 } else {
                     Button { Task { await Actions.complete(b.id) } } label: { Label(b.title, systemImage: "checkmark") }
@@ -220,7 +220,7 @@ struct TodayView: View {
         store.apply { d, now, clock in d.setStatus(b.id, status, on: clock.key(for: now)) }
     }
 
-    private func start(_ b: RoutineBlock) {
+    private func begin(_ b: RoutineBlock) {
         store.apply { d, now, clock in d.startSession(block: b, now, clock) }
         router.tab = .foco
     }
