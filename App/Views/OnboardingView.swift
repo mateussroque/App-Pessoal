@@ -53,7 +53,7 @@ struct OnboardingView: View {
     private var hoursStep: some View {
         VStack(alignment: .leading, spacing: 12) {
             Spacer()
-            title("Seus horários e sua água", "Os lembretes respeitam esse intervalo. Fora dele, silêncio.")
+            title("Seus horários e sua água", "Os avisos de água só tocam nesse intervalo.")
             VStack(spacing: 14) {
                 MinutePicker(title: "Acordo às", minute: $settings.wakeMinute)
                 Divider()

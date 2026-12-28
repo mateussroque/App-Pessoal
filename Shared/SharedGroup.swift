@@ -1,5 +1,6 @@
 import Foundation
 import RotinaCore
+import Security
 
 /// Ponte app → widgets. Ferramentas de instalação gratuita trocam o nome do App Group
 /// ao reassinar, então o nome real é lido do perfil embutido em vez de fixo no código.
@@ -26,12 +27,45 @@ enum SharedGroup {
     private static var file: URL? { container?.appendingPathComponent("snapshot.json") }
 
     static func write(_ snapshot: WidgetSnapshot) {
-        guard let file, let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: file, options: .atomic)
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        if let file { try? data.write(to: file, options: .atomic) }
+        writeKeychain(data)
     }
 
     static func read() -> WidgetSnapshot? {
-        guard let file, let data = try? Data(contentsOf: file) else { return nil }
-        return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
+        // Se o instalador deu um App Group diferente a cada parte, o arquivo não existe aqui: vale o Keychain.
+        let data = file.flatMap { try? Data(contentsOf: $0) } ?? readKeychain()
+        return data.flatMap { try? JSONDecoder().decode(WidgetSnapshot.self, from: $0) }
+    }
+
+    // MARK: Plano B: grupo de Keychain da equipe
+
+    /// O perfil gratuito costuma liberar "TEAMID.*", comum ao app e ao widget.
+    private static let query: [String: Any]? = {
+        let entitlements = profile?["Entitlements"] as? [String: Any]
+        let groups = entitlements?["keychain-access-groups"] as? [String] ?? []
+        guard let wildcard = groups.first(where: { $0.hasSuffix(".*") && !$0.hasPrefix("com.apple") }) else { return nil }
+        return [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "rotina.snapshot",
+            kSecAttrAccount as String: "widget",
+            kSecAttrAccessGroup as String: String(wildcard.dropLast()) + "rotina.shared",
+        ]
+    }()
+
+    private static func writeKeychain(_ data: Data) {
+        guard let query else { return }
+        let values: [String: Any] = [kSecValueData as String: data,
+                                     kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        if SecItemUpdate(query as CFDictionary, values as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(query.merging(values) { $1 } as CFDictionary, nil)
+        }
+    }
+
+    private static func readKeychain() -> Data? {
+        guard var q = query else { return nil }
+        q[kSecReturnData as String] = true
+        var out: CFTypeRef?
+        return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
     }
 }
