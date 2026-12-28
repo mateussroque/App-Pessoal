@@ -48,4 +48,4 @@ O app foi testado em simulador. A assinatura gratuita só dá para testar no apa
 - [ ] Pausar pelo botão da Ilha
 - [ ] Marcar um item direto na notificação
 - [ ] Colocar o widget de água e tocar nele. Se ele mostrar "Abra o app" mesmo depois de abrir, a ferramenta cortou a ligação com o app: tente a outra
-- [ ] Pedir à Siri: "Registrar água no Meu Dia"
+- [ ] Pedir à Siri: "Registrar água no Prumo"

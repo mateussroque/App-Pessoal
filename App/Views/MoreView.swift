@@ -120,6 +120,6 @@ struct MoreView: View {
 struct BackupFile: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .json) { _ in try await Store.shared.exportData() }
-            .suggestedFileName("meu-dia-backup.json")
+            .suggestedFileName("prumo-backup.json")
     }
 }

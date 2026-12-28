@@ -1,6 +1,6 @@
 # Mapa do app
 
-Nome provisório: **Meu Dia**. Trocar em `Core/Sources/RotinaCore/AppInfo.swift` e em `APP_NAME` no `project.yml`. O identificador interno (`app.pessoal.rotina`) não deve mudar: o iPhone trataria como outro app e os dados ficariam para trás.
+Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppInfo.swift` e em `APP_NAME` no `project.yml`. O identificador interno (`app.pessoal.rotina`) não deve mudar: o iPhone trataria como outro app e os dados ficariam para trás.
 
 ## 1. O que o app faz
 
@@ -87,7 +87,6 @@ O repositório é **público**. Não coloque aqui dados pessoais nem backups do 
 
 ## 8. Próximas ideias
 
-- Nome definitivo
 - Apple Saúde
 - Descanso com tempo ajustável e registro de carga no treino
 - TestFlight, se você decidir pagar a conta da Apple: acaba a renovação de 7 dias

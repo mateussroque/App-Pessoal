@@ -1,8 +1,6 @@
-# App-Pessoal
+# Prumo
 
 App de iPhone para organizar a rotina de ponta a ponta com uma mão: estudos, treinos, trabalho, refeições e água.
-
-> Nome provisório no aparelho: **Meu Dia**.
 
 ## Recursos
 
