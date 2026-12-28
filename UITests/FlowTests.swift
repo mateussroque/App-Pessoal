@@ -4,7 +4,7 @@ final class FlowTests: XCTestCase {
     let app = XCUIApplication()
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() { continueAfterFailure = true }
 
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -72,14 +72,25 @@ final class FlowTests: XCTestCase {
         let pause = springboard.buttons["Pausar"]
         XCTAssertTrue(pause.waitForExistence(timeout: 5), "a Ilha deveria mostrar os controles da sessão")
         pause.tap()
-        XCTAssertTrue(springboard.buttons["Continuar"].waitForExistence(timeout: 8), "pausar pela Ilha deveria atualizar a Ilha")
-        shot("22-ilha-pausada")
+        sleep(2)
+        shot("22-ilha-apos-pausar")
+        let resume = springboard.buttons["Continuar"]
+        if !resume.waitForExistence(timeout: 8) {
+            // A Ilha pode ter recolhido depois do toque: expande de novo antes de conferir.
+            springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
+            _ = resume.waitForExistence(timeout: 8)
+        }
+        shot("23-ilha-conferida")
+        let islandUpdated = resume.exists
 
         app.activate()
-        XCTAssertTrue(app.staticTexts["pausado"].waitForExistence(timeout: 5), "o app deveria refletir a pausa feita na Ilha")
+        let appPaused = app.staticTexts["pausado"].waitForExistence(timeout: 10)
+        shot("24-app-apos-ilha")
+        XCTAssertTrue(appPaused, "o app deveria refletir a pausa feita na Ilha")
+        XCTAssertTrue(islandUpdated, "a Ilha deveria mostrar Continuar depois da pausa")
         app.buttons["Concluir"].tap()
         app.tabBars.buttons["Hoje"].tap()
         XCTAssertTrue(app.buttons["Desmarcar Estudo"].waitForExistence(timeout: 5))
-        shot("23-estudo-feito")
+        shot("25-estudo-feito")
     }
 }

@@ -17,13 +17,13 @@
 3. Conecte o iPhone por cabo, desbloqueie e toque em **Confiar**. No iTunes, ative a sincronização por **Wi-Fi** do aparelho.
 4. No ícone do AltServer, perto do relógio: **Install AltStore** › seu iPhone, e informe o Apple ID.
 5. Faça os passos de **No iPhone**, abaixo, para o AltStore abrir.
-6. Mande o `Rotina.ipa` para o iPhone (Arquivos, iCloud Drive ou e-mail).
+6. No Safari do iPhone, baixe o `Prumo.ipa` em [Releases](https://github.com/mateussroque/App-Pessoal/releases/tag/instalador).
 7. No AltStore, aba **My Apps**, toque em **+** e escolha o arquivo.
 8. Se perguntar sobre **App Extensions**, escolha **manter** (*Keep*). Sem as extensões não há Ilha nem widgets.
 
 ## Instalar com o Sideloadly
 
-1. Conecte o iPhone por cabo e arraste o `Rotina.ipa` para o Sideloadly.
+1. Conecte o iPhone por cabo e arraste o `Prumo.ipa` para o Sideloadly.
 2. Informe o Apple ID, deixe a renovação automática ligada e **não** marque a remoção de extensões/plug-ins.
 3. Clique em **Start**.
 

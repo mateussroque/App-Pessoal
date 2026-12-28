@@ -68,7 +68,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 ## 6. Do código ao iPhone
 
 ```
-Código → GitHub testa e compila em um Mac → arquivo Rotina.ipa → AltStore ou Sideloadly no PC → iPhone
+Código → GitHub testa e compila em um Mac → arquivo Prumo.ipa → AltStore ou Sideloadly no PC → iPhone
 ```
 
 O passo a passo está em [INSTALAR.md](INSTALAR.md).

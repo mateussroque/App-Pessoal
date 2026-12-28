@@ -43,4 +43,4 @@ Abrir no Xcode, em um Mac:
 brew install xcodegen && xcodegen generate && open Rotina.xcodeproj
 ```
 
-Sem Mac, cada envio para a `main` testa e compila o app no GitHub Actions. O instalador sai como `app-iphone` na página da execução.
+Sem Mac, cada envio para a `main` testa e compila o app no GitHub Actions. Se tudo passar, o instalador sai em [Releases](https://github.com/mateussroque/App-Pessoal/releases/tag/instalador).

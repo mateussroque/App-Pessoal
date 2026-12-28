@@ -16,12 +16,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test --package-path Core --parallel
-  ui:
+  app:
+    needs: core
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 45
+    permissions:
+      contents: write # publica o instalador em Releases
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
+      - name: Compilar para iPhone
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild build -project Rotina.xcodeproj -scheme Rotina -configuration Release -sdk iphoneos \
+            -destination generic/platform=iOS -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} 2>&1 | tee build/build.log | grep -E "error:|\*\* " || { tail -60 build/build.log; exit 1; }
+      - name: Empacotar
+        run: |
+          APP=build/dd/Build/Products/Release-iphoneos/Rotina.app
+          # Assinatura vazia só para carregar o App Group; o AltStore/Sideloadly reassina com o Apple ID.
+          codesign -f -s - --entitlements build/generated/Widget.entitlements "$APP/PlugIns/RotinaWidget.appex"
+          codesign -f -s - --entitlements build/generated/App.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
+          mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../Prumo.ipa Payload)
       - name: Testes de interface
         run: |
           set -o pipefail
@@ -29,33 +48,19 @@ jobs:
           xcrun simctl boot "$DEVICE" && xcrun simctl bootstatus "$DEVICE"
           xcodebuild test -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
-            -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep -E "error:|warning: .*App|Test Case|\*\* |failed|XCTAssert" || { tail -60 build/test.log; exit 1; }
+            -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep -E "error:|Test Case|\*\* |failed" || { tail -60 build/test.log; exit 1; }
       - name: Capturas
         if: always()
-        run: xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/telas || true
+        run: |
+          xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/telas
+          python3 .github/telas.py build/telas
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: telas, path: build/telas, if-no-files-found: ignore }
-  ipa:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen generate
-      - name: Compilar para iPhone
+      - name: Publicar instalador
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          set -o pipefail
-          xcodebuild build -project Rotina.xcodeproj -scheme Rotina -configuration Release -sdk iphoneos \
-            -destination generic/platform=iOS -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} 2>&1 | tee build/build.log | grep -E "error:|\*\* " || { tail -60 build/build.log; exit 1; }
-      - name: Empacotar
-        run: |
-          APP=build/dd/Build/Products/Release-iphoneos/Rotina.app
-          # Assinatura vazia só para carregar o App Group; o Sideloadly/AltStore reassina com o Apple ID.
-          codesign -f -s - --entitlements build/generated/Widget.entitlements "$APP/PlugIns/RotinaWidget.appex"
-          codesign -f -s - --entitlements build/generated/App.entitlements "$APP"
-          codesign -d --entitlements - "$APP"
-          mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
-          (cd build/ipa && zip -qry ../Rotina.ipa Payload)
-      - uses: actions/upload-artifact@v4
-        with: { name: app-iphone, path: build/Rotina.ipa, if-no-files-found: error }
+          gh release delete instalador --cleanup-tag --yes || true
+          gh release create instalador build/Prumo.ipa --target "$GITHUB_SHA" --prerelease \
+            --title "Prumo (versão ${{ github.run_number }})" \
+            --notes "Instalador para iPhone. Passo a passo em docs/INSTALAR.md."
