@@ -1,0 +1,37 @@
+import Foundation
+
+/// Recorte mínimo que o app entrega aos widgets. Eles só leem; quem grava é o app.
+public struct WidgetSnapshot: Codable, Equatable, Sendable {
+    public struct Item: Codable, Equatable, Sendable {
+        public var id: UUID
+        public var title: String
+        public var category: Category
+        public var start: Date
+        public var end: Date
+    }
+    public var day: DayKey
+    public var items: [Item]
+    public var waterMl: Int
+    public var waterGoalMl: Int
+    public var cupMl: Int
+
+    public init(_ data: AppData, _ clock: DayClock, now: Date) {
+        day = clock.key(for: now)
+        waterMl = data.log(day).waterMl
+        waterGoalMl = data.settings.waterGoalMl
+        cupMl = data.settings.cupMl
+        items = []
+        for key in [day, clock.adding(1, to: day)] {
+            items += data.blocks(on: key, clock).filter { data.status($0.id, on: key) == nil }.map {
+                let start = clock.date(key, minute: $0.startMinute)
+                return Item(id: $0.id, title: $0.title, category: $0.category, start: start,
+                            end: start.addingTimeInterval(Double($0.durationMinutes) * 60))
+            }
+        }
+    }
+
+    /// Itens ainda não encerrados neste instante.
+    public func upcoming(_ date: Date) -> [Item] { items.filter { $0.end > date } }
+    /// A água zera sozinha na virada do dia, mesmo sem abrir o app.
+    public func water(_ date: Date, _ clock: DayClock) -> Int { clock.key(for: date) == day ? waterMl : 0 }
+}

@@ -1,0 +1,10 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+*.xcodeproj
+*.ipa
+*.mobileprovision
+*.p12
+# Backups exportados pelo app têm dados pessoais: nunca versionar
+meu-dia-backup*.json

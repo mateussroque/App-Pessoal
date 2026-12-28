@@ -1,0 +1,87 @@
+name: Rotina
+options:
+  bundleIdPrefix: app.pessoal
+  deploymentTarget: { iOS: "17.0" }
+  developmentLanguage: pt-BR
+  createIntermediateGroups: true
+settings:
+  base:
+    APP_NAME: Meu Dia
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: NO
+packages:
+  RotinaCore: { path: Core }
+targets:
+  Rotina:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - package: RotinaCore
+      - target: RotinaWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pessoal.rotina
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MAIN_APP"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: build/generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: "$(APP_NAME)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleLocalizations: [pt-BR]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSSupportsLiveActivities: true
+        NSCalendarsFullAccessUsageDescription: "Para mostrar seus compromissos junto da sua rotina do dia. O app só lê, nunca altera."
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [rotina.refresh]
+        CFBundleURLTypes:
+          - CFBundleURLName: rotina
+            CFBundleURLSchemes: [rotinapessoal]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: build/generated/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.pessoal.rotina]
+  RotinaWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    dependencies:
+      - package: RotinaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pessoal.rotina.widget
+    info:
+      path: build/generated/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: "$(APP_NAME)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: build/generated/Widget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.pessoal.rotina]
+  RotinaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Rotina
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.pessoal.rotina.uitests
+schemes:
+  Rotina:
+    build:
+      targets: { Rotina: all, RotinaUITests: [test] }
+    test:
+      targets: [RotinaUITests]

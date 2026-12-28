@@ -1,0 +1,23 @@
+import ActivityKit
+import Foundation
+import RotinaCore
+
+struct RotinaActivity: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        enum Mode: String, Codable { case session, current, upcoming }
+        var mode: Mode
+        var title: String
+        var category: RotinaCore.Category
+        var start: Date
+        var end: Date
+        var blockID: String?
+        /// Segundos restantes quando a sessão está pausada.
+        var pausedRemaining: Double?
+        var restEnd: Date?
+        var waterMl: Int
+        var waterGoalMl: Int
+        var cupMl: Int
+    }
+
+    var startedAt: Date
+}
