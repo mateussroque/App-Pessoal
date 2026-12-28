@@ -1,0 +1,91 @@
+import AppIntents
+import RotinaCore
+
+enum FocusKind: String, AppEnum {
+    case estudo, treino, trabalho, pessoal
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Tipo"
+    static var caseDisplayRepresentations: [FocusKind: DisplayRepresentation] = [
+        .estudo: "Estudo", .treino: "Treino", .trabalho: "Trabalho", .pessoal: "Pessoal",
+    ]
+    var category: RotinaCore.Category { RotinaCore.Category(rawValue: rawValue)! }
+}
+
+struct StartFocusIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Iniciar foco"
+    static var description = IntentDescription("Começa um timer e mostra na Ilha Dinâmica.")
+
+    @Parameter(title: "Tipo", default: .estudo) var kind: FocusKind
+    @Parameter(title: "Minutos", default: 25, inclusiveRange: (1, 240)) var minutes: Int
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let c = kind.category, m = minutes
+        await Store.shared.apply { d, now, clock in
+            // Se for a hora de um bloco desse tipo, a sessão já vale por ele.
+            let block = d.currentBlock(now, clock).flatMap { $0.category == c ? $0 : nil }
+            d.startSession(title: block?.title ?? c.label, category: c, minutes: m, blockID: block?.id, now, clock)
+        }.value
+        return .result(dialog: "\(c.label) por \(m) minutos. Valendo!")
+    }
+}
+
+struct StartDayIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Começar meu dia"
+    static var description = IntentDescription("Mostra a rotina na Ilha Dinâmica e atualiza os lembretes. Ideal para uma automação ao desligar o alarme.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        await Store.shared.apply { d, _, _ in d.settings.islandDay = true }.value
+        return .result(dialog: "\(nextText())")
+    }
+}
+
+struct WhatsNextIntent: AppIntent {
+    static var title: LocalizedStringResource = "O que vem agora"
+    static var description = IntentDescription("Diz o bloco atual ou o próximo da rotina.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog { .result(dialog: "\(nextText())") }
+}
+
+struct AddTaskIntent: AppIntent {
+    static var title: LocalizedStringResource = "Adicionar tarefa"
+    static var description = IntentDescription("Cria uma tarefa para hoje.")
+
+    @Parameter(title: "Tarefa", requestValueDialog: "Qual é a tarefa?") var name: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let text = name
+        await Store.shared.apply { d, now, clock in d.addTask(text, due: clock.key(for: now), now) }.value
+        return .result(dialog: "Tarefa adicionada para hoje.")
+    }
+}
+
+@MainActor
+private func nextText() -> String {
+    let store = Store.shared, now = Date()
+    if let b = store.data.currentBlock(now, store.clock) { return "Agora: \(b.title), até \(hhmm((b.startMinute + b.durationMinutes) % 1440))." }
+    if let b = store.data.nextBlock(now, store.clock) { return "Próximo: \(b.title), às \(hhmm(b.startMinute))." }
+    return "Nada mais na rotina de hoje."
+}
+
+struct RotinaShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: LogWaterIntent(),
+                    phrases: ["Registrar água no \(.applicationName)", "Bebi água no \(.applicationName)"],
+                    shortTitle: "Registrar água", systemImageName: "drop.fill")
+        AppShortcut(intent: StartFocusIntent(),
+                    phrases: ["Iniciar foco no \(.applicationName)", "Iniciar \(\.$kind) no \(.applicationName)"],
+                    shortTitle: "Iniciar foco", systemImageName: "timer")
+        AppShortcut(intent: WhatsNextIntent(),
+                    phrases: ["O que vem agora no \(.applicationName)", "Próximo bloco no \(.applicationName)"],
+                    shortTitle: "O que vem agora", systemImageName: "calendar.day.timeline.left")
+        AppShortcut(intent: AddTaskIntent(),
+                    phrases: ["Adicionar tarefa no \(.applicationName)", "Nova tarefa no \(.applicationName)"],
+                    shortTitle: "Adicionar tarefa", systemImageName: "checklist")
+        AppShortcut(intent: StartDayIntent(),
+                    phrases: ["Começar meu dia no \(.applicationName)"],
+                    shortTitle: "Começar meu dia", systemImageName: "sun.max.fill")
+    }
+}
