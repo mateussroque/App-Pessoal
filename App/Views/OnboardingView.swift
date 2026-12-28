@@ -9,14 +9,16 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Group {
+            PlumbView(pending: 2 - step).scaleEffect(1.5).frame(width: 114, height: 132).padding(.top, 36)
+            ScrollView {
                 switch step {
                 case 0: categoriesStep
                 case 1: hoursStep
                 default: permissionStep
                 }
             }
-            .frame(maxHeight: .infinity)
+            .defaultScrollAnchor(.bottom)
+            .scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 12) {
                 if step > 0 {
                     Button { withAnimation { step -= 1 } } label: { Image(systemName: "chevron.left").font(.headline).frame(width: 32, height: 32) }
@@ -30,7 +32,6 @@ struct OnboardingView: View {
 
     private var categoriesStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Spacer()
             title("O que entra na sua rotina?", "Vou montar uma base com horários. Você ajusta tudo depois.")
             ForEach(RotinaCore.Category.allCases, id: \.self) { c in
                 let on = categories.contains(c)
@@ -53,7 +54,6 @@ struct OnboardingView: View {
 
     private var hoursStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Spacer()
             title("Seus horários e sua água", "Os avisos de água só tocam nesse intervalo.")
             VStack(spacing: 14) {
                 MinutePicker(title: "Acordo às", minute: $settings.wakeMinute)
@@ -72,7 +72,6 @@ struct OnboardingView: View {
 
     private var permissionStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Spacer()
             title("Avisos na hora certa", "O iPhone vai pedir permissão para notificações. Sem ela, os lembretes não tocam.")
             Label("Marcar, adiar ou iniciar o timer direto na notificação", systemImage: "bell.badge.fill")
             Label("Timer e próximo bloco na Ilha Dinâmica", systemImage: "timer")
@@ -96,9 +95,9 @@ struct OnboardingView: View {
         s.wakeMinute = max(DayClock.cutoffMinute, s.wakeMinute)
         Task {
             _ = await Notifier.shared.requestPermission()
-            store.apply { d, _, _ in
+            store.apply { d, now, _ in
                 d.settings = s
-                d.blocks = Starter.blocks(wake: s.wakeMinute, sleep: s.sleepMinute, categories: categories)
+                d.blocks = Starter.blocks(wake: s.wakeMinute, sleep: s.sleepMinute, categories: categories, createdAt: now)
                 d.onboarded = true
             }
         }

@@ -2,11 +2,18 @@
 import Foundation
 import RotinaCore
 
-/// Dados fictícios para os testes de interface (`-uiDemo`). Não entra na versão instalada.
+/// Dados fictícios para os testes de interface. Não entram na versão instalada.
 @MainActor
 enum DemoData {
     static func seedIfAsked() {
-        guard ProcessInfo.processInfo.arguments.contains("-uiDemo") else { return }
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-uiDemo") { relative() }
+        if args.contains("-uiDia") { realisticDay() }
+        if args.contains("-uiSoon") { soon() }
+    }
+
+    /// Blocos em volta do horário atual.
+    private static func relative() {
         Store.shared.apply { d, now, clock in
             let m = clock.minute(of: now)
             func t(_ delta: Int) -> Int { ((m + delta) / 5 * 5 + 1440) % 1440 }
@@ -24,11 +31,58 @@ enum DemoData {
             d.setStatus(d.blocks[1].id, .done, on: key)
             d.addWater(500, now, clock)
             d.addWater(250, now, clock)
-            d.addTask("Enviar relatório semanal", due: key, now)
-            d.tasks[0].important = true
-            d.addTask("Responder e-mails pendentes", due: key, now)
-            d.addTask("Organizar apresentação", due: clock.adding(1, to: key), now)
+            tasks(&d, now, clock)
         }
+    }
+
+    /// Dia comum com seis dias de histórico. O teste escolhe a hora pelo fuso (variável TZ).
+    private static func realisticDay() {
+        Store.shared.apply { d, now, clock in
+            d = AppData()
+            d.onboarded = true
+            d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: Set(RotinaCore.Category.allCases))
+            for i in d.blocks.indices {
+                d.blocks[i].weekdays = Set(1...7)
+                if d.blocks[i].category == .treino { d.blocks[i].steps = ["Supino 4x10", "Remada 4x10", "Ombro 3x12"] }
+            }
+            let today = clock.key(for: now)
+            for back in (0...6).reversed() {
+                let key = clock.adding(-back, to: today)
+                let blocks = d.blocks(on: key, clock)
+                d.refreshPlan(clock.date(key, minute: 720), clock)
+                for (i, b) in blocks.enumerated() {
+                    let start = clock.date(key, minute: b.startMinute)
+                    guard start.addingTimeInterval(Double(b.durationMinutes) * 60) <= now, b.title != "Lanche", (i + back) % 4 != 0 || back == 0 else { continue }
+                    d.setStatus(b.id, .done, on: key)
+                    if b.category.hasTimer { d.days[key]!.sessions.append(SessionRecord(title: b.title, category: b.category, minutes: b.durationMinutes, at: start)) }
+                }
+                for cup in 0..<(back == 4 ? 4 : 7) {
+                    let at = clock.date(key, minute: 420 + cup * 120)
+                    if at <= now { d.addWater(250, at, clock) }
+                }
+            }
+            tasks(&d, now, clock)
+        }
+    }
+
+    /// Um lembrete no próximo minuto, para testar a notificação de verdade.
+    private static func soon() {
+        Store.shared.apply { d, now, clock in
+            d = AppData()
+            d.onboarded = true
+            d.settings.waterReminders = false
+            d.settings.dailySummaries = false
+            let next = clock.minute(of: now.addingTimeInterval(75))
+            d.blocks = [RoutineBlock(title: "Alongar", category: .pessoal, startMinute: next, durationMinutes: 10, reminderLead: 0)]
+        }
+    }
+
+    private static func tasks(_ d: inout AppData, _ now: Date, _ clock: DayClock) {
+        let key = clock.key(for: now)
+        d.addTask("Enviar relatório semanal", due: key, now)
+        d.tasks[0].important = true
+        d.addTask("Responder e-mails pendentes", due: key, now)
+        d.addTask("Organizar apresentação", due: clock.adding(1, to: key), now)
     }
 }
 #endif

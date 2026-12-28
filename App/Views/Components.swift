@@ -47,6 +47,8 @@ struct WideLabel: View {
             if let icon { Label(text, systemImage: icon) } else { Text(text) }
         }
         .font(.headline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, minHeight: 32)
     }
 }
@@ -148,6 +150,10 @@ struct MinutePicker: View {
 }
 
 let ptBR = Locale(identifier: "pt_BR")
+
+extension Color {
+    static let prumo = Color("AccentColor")
+}
 
 extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }

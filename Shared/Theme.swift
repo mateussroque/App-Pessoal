@@ -28,7 +28,7 @@ extension Color {
 }
 
 extension Date {
-    var hhmm: String { formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
+    var hhmm: String { formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "pt_BR"))) }
 }
 
 func clockText(_ seconds: Double) -> String {

@@ -41,13 +41,15 @@ public struct RoutineBlock: Codable, Identifiable, Equatable, Sendable {
     public var reminderLead: Int?
     public var steps: [String]
     public var isActive: Bool
+    /// Um bloco criado depois do próprio horário só começa a valer na próxima ocorrência.
+    public var createdAt: Date?
 
     public init(id: UUID = UUID(), title: String, category: Category, weekdays: Set<Int> = Set(1...7),
                 startMinute: Int, durationMinutes: Int, reminderLead: Int? = 5,
-                steps: [String] = [], isActive: Bool = true) {
+                steps: [String] = [], isActive: Bool = true, createdAt: Date? = nil) {
         self.id = id; self.title = title; self.category = category; self.weekdays = weekdays
         self.startMinute = startMinute; self.durationMinutes = durationMinutes
-        self.reminderLead = reminderLead; self.steps = steps; self.isActive = isActive
+        self.reminderLead = reminderLead; self.steps = steps; self.isActive = isActive; self.createdAt = createdAt
     }
 }
 

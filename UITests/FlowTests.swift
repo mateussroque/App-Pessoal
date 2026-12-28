@@ -4,10 +4,7 @@ final class FlowTests: XCTestCase {
     let app = XCUIApplication()
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    override func setUp() {
-        continueAfterFailure = true
-        XCUIDevice.shared.appearance = .light
-    }
+    override func setUp() { continueAfterFailure = true }
 
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -82,7 +79,7 @@ final class FlowTests: XCTestCase {
 
         // Ilha Dinâmica fora do app.
         XCUIDevice.shared.press(.home)
-        sleep(3)
+        sleep(6)
         shot("20-ilha-compacta")
         expandIsland()
         sleep(1)
@@ -101,6 +98,14 @@ final class FlowTests: XCTestCase {
         shot("23-ilha-conferida")
         let islandUpdated = resume.exists
 
+        // Central de Notificações usa a mesma apresentação da tela bloqueada.
+        springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.6)).tap()
+        sleep(1)
+        springboard.coordinate(withNormalizedOffset: .init(dx: 0.1, dy: 0.0))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: .init(dx: 0.1, dy: 0.8)))
+        sleep(2)
+        shot("23b-tela-bloqueada")
+
         app.activate()
         let paused = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Pausado'")).firstMatch
         XCTAssertTrue(paused.waitForExistence(timeout: 10), "o app deveria refletir a pausa feita na Ilha")
@@ -108,14 +113,16 @@ final class FlowTests: XCTestCase {
         shot("24-app-apos-ilha")
         if !app.buttons["Concluir"].exists { paused.tap() }
         app.buttons["Concluir"].tap()
-        XCTAssertTrue(app.staticTexts["Já passou"].waitForExistence(timeout: 8))
         sleep(1)
         shot("25-estudo-feito")
+        let past = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Já passou'")).firstMatch
+        for _ in 0..<4 where !past.exists { app.swipeUp() }
+        XCTAssertTrue(past.exists, "o estudo concluído deveria ir para Já passou")
     }
 
     func testDarkAndLargeText() {
-        XCUIDevice.shared.appearance = .dark
-        app.launchArguments = ["-uiReset", "-uiDemo"]
+        app.launchArguments = ["-uiReset", "-uiDia", "-uiDark"]
+        app.launchEnvironment["TZ"] = zone(hour: 20)
         app.launch()
         sleep(2)
         shot("30-hoje-escuro")
@@ -123,7 +130,6 @@ final class FlowTests: XCTestCase {
         sleep(1)
         shot("31-resumo-escuro")
         app.terminate()
-        XCUIDevice.shared.appearance = .light
         app.launchArguments = ["-uiReset", "-uiDemo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launch()
         sleep(2)
@@ -131,6 +137,67 @@ final class FlowTests: XCTestCase {
         app.buttons["Iniciar Estudo"].firstMatch.tap()
         sleep(2)
         shot("33-timer-texto-grande")
+    }
+
+    /// O mesmo dia visto em quatro horários.
+    func testDayThroughTheHours() {
+        app.launchArguments = ["-uiReset", "-uiDia"]
+        for hour in [7, 12, 18, 22] {
+            app.launchEnvironment["TZ"] = zone(hour: hour)
+            app.launch()
+            sleep(2)
+            shot("4\(hour / 6)-dia-\(hour)h")
+            if hour == 18 {
+                app.buttons["Iniciar Treino"].firstMatch.tap()
+                XCTAssertTrue(app.buttons["Descanso"].waitForExistence(timeout: 5))
+                app.buttons["Descanso"].tap()
+                sleep(1)
+                shot("45-treino-descanso")
+            }
+            if hour == 22 {
+                app.swipeUp()
+                sleep(1)
+                shot("46-dia-22h-rolado")
+                app.tabBars.buttons["Resumo"].tap()
+                sleep(1)
+                shot("47-resumo-semana")
+            }
+            app.terminate()
+        }
+    }
+
+    /// Notificação real: chega com o app fechado e resolve o item sem abri-lo.
+    func testReminderActionMarksDone() {
+        app.launchArguments = ["-uiReset", "-uiSoon"]
+        app.launch()
+        let enable = app.buttons["Ativar lembretes"]
+        if enable.waitForExistence(timeout: 5) { enable.tap(); allowNotifications() }
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Agora · 10 min'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 130), "o lembrete deveria tocar no horário")
+        shot("50-notificacao")
+        banner.press(forDuration: 1.5)
+        let done = springboard.buttons["Feito"]
+        XCTAssertTrue(done.waitForExistence(timeout: 8), "a notificação deveria ter o botão Feito")
+        shot("51-notificacao-acoes")
+        done.tap()
+        sleep(3)
+        app.activate()
+        sleep(1)
+        shot("52-marcado-pela-notificacao")
+        let count = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1 de 1'")).firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 5), "marcar na notificação deveria valer no app")
+    }
+
+    /// Fuso em que agora é a hora pedida (sinal invertido, como manda o padrão Etc/GMT).
+    private func zone(hour: Int) -> String {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        var offset = hour - utc.component(.hour, from: Date())
+        if offset > 12 { offset -= 24 }
+        if offset < -12 { offset += 24 }
+        return offset == 0 ? "UTC" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"
     }
 
     private func expandIsland() {

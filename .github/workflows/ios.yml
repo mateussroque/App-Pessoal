@@ -19,7 +19,7 @@ jobs:
   app:
     needs: core
     runs-on: macos-26-intel # os Macs arm64 do GitHub vivem com fila esgotada
-    timeout-minutes: 45
+    timeout-minutes: 75
     permissions:
       contents: write # publica o instalador em Releases
     steps:

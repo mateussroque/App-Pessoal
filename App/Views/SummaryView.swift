@@ -56,15 +56,20 @@ struct SummaryView: View {
         return Section {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(good) de 7").font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    Text(streak > 1 ? "dias bons, \(streak) seguidos" : "dias bons na semana").foregroundStyle(.secondary)
+                    if days.filter({ store.data.score($0) != nil }).count < 2, good == 0 {
+                        Text("Dia 1").font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        Text("Sua semana começa hoje").foregroundStyle(.secondary)
+                    } else {
+                        Text(good == 1 ? "1 dia bom" : "\(good) dias bons").font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        Text(streak > 1 ? "\(streak) seguidos" : "nos últimos 7 dias").foregroundStyle(.secondary)
+                    }
                 }
                 HStack {
                     ForEach(days, id: \.self) { key in
                         let score = store.data.score(key), isGood = (score ?? 0) >= AppData.goodDay
                         VStack(spacing: 6) {
                             ZStack {
-                                Ring(value: score ?? 0, color: isGood ? .green : .accentColor, width: 5)
+                                Ring(value: score ?? 0, color: isGood ? .green : .prumo, width: 5)
                                 if isGood { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.green) }
                             }
                             .frame(width: 34, height: 34)
@@ -78,11 +83,11 @@ struct SummaryView: View {
                 }
             }
             .padding(.vertical, 6)
-        } header: { Text("Últimos 7 dias") } footer: { Text("Um dia é bom quando você cumpre 70% dos blocos e da água.") }
+        } footer: { Text("Um dia é bom quando você cumpre 70% dos blocos e da água.") }
     }
 
     private var time: some View {
-        Section("Tempo de foco") {
+        Section("Tempo de foco na semana") {
             ForEach([RotinaCore.Category.estudo, .treino, .trabalho], id: \.self) { c in
                 let m = store.data.minutes(c, lastDays: 7, Date(), store.clock)
                 HStack(spacing: 12) {

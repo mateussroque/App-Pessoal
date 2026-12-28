@@ -99,7 +99,7 @@ struct TaskRow: View {
             }
             .buttonStyle(.plain)
         } target: {
-            CheckButton(label: task.title, done: task.doneAt != nil, color: .accentColor) {
+            CheckButton(label: task.title, done: task.doneAt != nil, color: .prumo) {
                 store.apply { d, now, _ in d.setTask(task.id, done: task.doneAt == nil, now) }
             }
         }

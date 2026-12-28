@@ -34,7 +34,7 @@ struct RoutineView: View {
             .bottomActions {
                 VStack(spacing: 12) {
                     AddButton(label: "Novo bloco") {
-                        editing = RoutineBlock(title: "", category: .estudo, weekdays: [weekday], startMinute: 480, durationMinutes: 50)
+                        editing = RoutineBlock(title: "", category: .estudo, weekdays: [weekday], startMinute: 480, durationMinutes: 50, createdAt: Date())
                     }
                     Picker("Dia da semana", selection: $weekday) { ForEach(Self.order, id: \.self) { Text(Self.short($0)).tag($0) } }
                         .pickerStyle(.segmented).controlSize(.large)
@@ -50,10 +50,10 @@ struct RoutineView: View {
             CategoryIcon(category: b.category)
             VStack(alignment: .leading, spacing: 2) {
                 Text(b.title).foregroundStyle(Color.primary)
-                Text(b.isActive ? "\(b.durationMinutes) min" : "Desativado").font(.subheadline).foregroundStyle(.secondary)
+                Text(b.isActive ? "\(b.durationMinutes) min" : "Desativado").font(.subheadline).foregroundStyle(Color.secondary)
             }
             Spacer()
-            Text(hhmm(b.startMinute)).foregroundStyle(.secondary).monospacedDigit()
+            Text(hhmm(b.startMinute)).foregroundStyle(Color.secondary).monospacedDigit()
         }
         .opacity(b.isActive ? 1 : 0.5)
     }

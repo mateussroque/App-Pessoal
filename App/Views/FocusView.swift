@@ -46,6 +46,7 @@ private struct FocusSetup: View {
 private struct RunningView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmDiscard = false
     var session: ActiveSession
 
@@ -77,9 +78,9 @@ private struct RunningView: View {
                 Text(rest != nil ? "Descanso" : over ? "Tempo concluído" : session.isPaused ? "Pausado" : "Até \(session.endDate.hhmm)")
                     .foregroundStyle(.secondary)
             }
-            .padding(36)
+            .padding(typeSize.isAccessibilitySize ? 22 : 36)
         }
-        .frame(width: 270, height: 270)
+        .frame(width: typeSize.isAccessibilitySize ? 200 : 270, height: typeSize.isAccessibilitySize ? 200 : 270)
         .opacity(session.isPaused ? 0.6 : 1)
         .animation(.snappy, value: session.isPaused)
         .accessibilityElement(children: .combine)
@@ -102,25 +103,13 @@ private struct RunningView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
         }
     }
 
     private func controls(over: Bool) -> some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                Button { act(.extend) } label: { WideLabel(text: "+5 min") }.secondaryAction()
-                if session.category == .treino, !over, !session.isPaused {
-                    Menu {
-                        ForEach([30, 45, 60, 90, 120, 180], id: \.self) { s in
-                            Button("\(s) segundos") {
-                                store.apply { d, now, _ in d.settings.restSeconds = s; d.startRest(seconds: s, now) }
-                            }
-                        }
-                    } label: { WideLabel(text: "Descanso \(store.data.settings.restSeconds) s") } primaryAction: { act(.rest) }
-                        .secondaryAction()
-                }
-            }
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+        return VStack(spacing: 12) {
             HStack(spacing: 12) {
                 Button { confirmDiscard = true } label: { Image(systemName: "xmark").font(.headline).frame(width: 32, height: 32) }
                     .secondaryAction().buttonBorderShape(.circle).accessibilityLabel("Encerrar sem marcar")
@@ -130,6 +119,20 @@ private struct RunningView: View {
                             dismiss()
                         }
                     } message: { Text("O tempo já feito continua no seu histórico.") }
+                Button { act(.extend) } label: { WideLabel(text: "+5 min") }.secondaryAction()
+                if session.category == .treino, !over, !session.isPaused {
+                    Menu {
+                        ForEach([30, 45, 60, 90, 120, 180], id: \.self) { s in
+                            Button("\(s) segundos") {
+                                store.apply { d, now, _ in d.settings.restSeconds = s; d.startRest(seconds: s, now) }
+                            }
+                        }
+                    } label: { WideLabel(text: "Descanso") } primaryAction: { act(.rest) }
+                        .secondaryAction()
+                        .accessibilityHint("Toque para \(store.data.settings.restSeconds) segundos. Segure para escolher.")
+                }
+            }
+            row {
                 if !over {
                     Button { act(.togglePause) } label: {
                         WideLabel(text: session.isPaused ? "Continuar" : "Pausar", icon: session.isPaused ? "play.fill" : "pause.fill")

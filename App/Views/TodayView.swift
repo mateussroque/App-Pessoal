@@ -80,11 +80,16 @@ struct TodayView: View {
     }
 
     @ViewBuilder private func stats(_ done: Int, _ total: Int, _ ml: Int, _ goal: Int) -> some View {
-        Label { Text("\(done) de \(total)") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) }
-            .font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon).lineLimit(1)
-            .accessibilityLabel("\(done) de \(total) blocos")
-        Label { Text("\(litros(ml)) de \(litros(goal))") } icon: { Image(systemName: "drop.fill").foregroundStyle(Color.agua) }
-            .font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon).lineLimit(1)
+        stat("checkmark.circle.fill", .prumo, "\(done) de \(total)").accessibilityLabel("\(done) de \(total) blocos")
+        stat("drop.fill", .agua, "\(litros(ml)) de \(litros(goal))")
+    }
+
+    private func stat(_ icon: String, _ color: Color, _ text: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).foregroundStyle(color)
+            Text(text)
+        }
+        .font(.subheadline.weight(.medium))
     }
 
     @ViewBuilder private var notices: some View {
@@ -198,7 +203,7 @@ struct TodayView: View {
             }
         }
         .swipeActions(edge: .leading) {
-            if status == nil, b.category.hasTimer { Button("Iniciar", systemImage: "play.fill") { begin(b) }.tint(.accentColor) }
+            if status == nil, b.category.hasTimer { Button("Iniciar", systemImage: "play.fill") { begin(b) }.tint(.prumo) }
         }
     }
 

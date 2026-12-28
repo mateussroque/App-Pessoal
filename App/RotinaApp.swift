@@ -57,9 +57,16 @@ struct RootView: View {
     @Environment(Router.self) private var router
 
     var body: some View {
+        Group { if store.data.onboarded { tabs } else { OnboardingView() } }
+            .tint(Color("AccentColor"))
+            #if DEBUG
+            .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-uiDark") ? .dark : nil)
+            #endif
+    }
+
+    private var tabs: some View {
         @Bindable var router = router
-        if store.data.onboarded {
-            TabView(selection: $router.tab) {
+        return TabView(selection: $router.tab) {
                 TodayView().tabItem { Label("Hoje", systemImage: "sun.max.fill") }.tag(Router.Tab.hoje)
                 TasksView().tabItem { Label("Tarefas", systemImage: "checklist") }.tag(Router.Tab.tarefas)
                 RoutineView().tabItem { Label("Rotina", systemImage: "calendar") }.tag(Router.Tab.rotina)
@@ -67,8 +74,5 @@ struct RootView: View {
             }
             .modifier(NowAccessory())
             .sheet(isPresented: $router.focusOpen) { FocusSheet() }
-        } else {
-            OnboardingView()
-        }
     }
 }

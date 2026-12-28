@@ -78,9 +78,9 @@ final class Store {
         let task = Task { @MainActor in
             await previous?.value // uma de cada vez, senão duas filas de lembretes se misturam
             let snapshot = data, clock = clock, now = Date()
+            await Island.sync(snapshot, clock, now: now) // primeiro: é o que está na tela após um toque
             SharedGroup.write(WidgetSnapshot(snapshot, clock, now: now))
             WidgetCenter.shared.reloadAllTimelines()
-            await Island.sync(snapshot, clock, now: now)
             await Notifier.shared.reschedule(snapshot, clock, now: now)
         }
         effects = task

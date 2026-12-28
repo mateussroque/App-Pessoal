@@ -49,6 +49,13 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(d.currentBlock(at(10, 30), clock))
     }
 
+    func testBlocksCreatedLateStartNextTime() {
+        var d = base()
+        d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: [.refeicao], createdAt: at(17))
+        XCTAssertEqual(d.blocks(on: day, clock).map(\.title), ["Jantar"])
+        XCTAssertEqual(d.blocks(on: "2026-12-29", clock).count, 4)
+    }
+
     // MARK: Sessão
 
     func testSessionPauseExtendAndFinish() {

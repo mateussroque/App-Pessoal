@@ -5,7 +5,11 @@ public extension AppData {
 
     func blocks(on key: DayKey, _ clock: DayClock) -> [RoutineBlock] {
         let wd = clock.weekday(key)
-        return blocks.filter { $0.isActive && $0.weekdays.contains(wd) }
+        return blocks.filter { b in
+            guard b.isActive, b.weekdays.contains(wd) else { return false }
+            guard let created = b.createdAt else { return true }
+            return clock.date(key, minute: b.startMinute).addingTimeInterval(Double(b.durationMinutes) * 60) > created
+        }
             .sorted { (DayClock.order($0.startMinute), $0.title) < (DayClock.order($1.startMinute), $1.title) }
     }
 
@@ -176,7 +180,7 @@ public extension AppData {
 
 public enum Starter {
     /// Rotina inicial editável, montada a partir dos horários informados.
-    public static func blocks(wake: Int, sleep: Int, categories: Set<Category>) -> [RoutineBlock] {
+    public static func blocks(wake: Int, sleep: Int, categories: Set<Category>, createdAt: Date? = nil) -> [RoutineBlock] {
         let uteis: Set<Int> = [2, 3, 4, 5, 6]
         var out: [RoutineBlock] = []
         if categories.contains(.refeicao) {
@@ -199,6 +203,7 @@ public enum Starter {
         if categories.contains(.pessoal) {
             out.append(RoutineBlock(title: "Preparar o amanhã", category: .pessoal, startMinute: (sleep - 45 + 1440) % 1440, durationMinutes: 15))
         }
+        for i in out.indices { out[i].createdAt = createdAt }
         return out
     }
 }
