@@ -58,7 +58,7 @@ struct RootView: View {
 
     var body: some View {
         Group { if store.data.onboarded { tabs } else { OnboardingView() } }
-            .tint(Color("AccentColor"))
+            .tint(.prumo)
             #if DEBUG
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-uiDark") ? .dark : nil)
             #endif

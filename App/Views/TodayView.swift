@@ -23,6 +23,7 @@ struct TodayView: View {
                     section("A seguir", groups.next, now)
                     tasks
                     section("Ficou em aberto", groups.missed, now)
+                    if groups.now.isEmpty, groups.next.isEmpty { tomorrow }
                     if !groups.done.isEmpty {
                         Section {
                             DisclosureGroup(isExpanded: $showDone) { ForEach(groups.done) { row($0, now) } } label: {
@@ -65,13 +66,13 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
                     .font(.subheadline).foregroundStyle(.secondary)
-                Text(missed == 0 ? "No prumo" : missed == 1 ? "1 em aberto" : "\(missed) em aberto")
+                Text(blocks.isEmpty ? "Dia livre" : missed == 0 ? "No prumo" : missed == 1 ? "1 em aberto" : "\(missed) em aberto")
                     .font(.system(.title, design: .rounded, weight: .bold)).contentTransition(.numericText())
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 14) { stats(done, blocks.count, log.waterMl, goal) }
                     VStack(alignment: .leading, spacing: 4) { stats(done, blocks.count, log.waterMl, goal) }
                 }
-                if streak > 1 { Label("\(streak) dias seguidos", systemImage: "flame.fill").font(.subheadline).foregroundStyle(.orange) }
+                if streak > 1 { stat("flame.fill", .orange, "\(streak) dias seguidos") }
             }
             Spacer(minLength: 0)
         }
@@ -80,7 +81,7 @@ struct TodayView: View {
     }
 
     @ViewBuilder private func stats(_ done: Int, _ total: Int, _ ml: Int, _ goal: Int) -> some View {
-        stat("checkmark.circle.fill", .prumo, "\(done) de \(total)").accessibilityLabel("\(done) de \(total) blocos")
+        if total > 0 { stat("checkmark.circle.fill", .prumo, "\(done) de \(total)").accessibilityLabel("\(done) de \(total) blocos") }
         stat("drop.fill", .agua, "\(litros(ml)) de \(litros(goal))")
     }
 
@@ -221,6 +222,24 @@ struct TodayView: View {
     @ViewBuilder private var tasks: some View {
         let list = store.data.tasksForToday(store.today)
         if !list.isEmpty { Section("Tarefas") { ForEach(list) { TaskRow(task: $0) } } }
+    }
+
+    /// Quando o dia acabou (ou ainda nem começou), a tela mostra o que vem amanhã.
+    @ViewBuilder private var tomorrow: some View {
+        let list = store.data.blocks(on: store.clock.adding(1, to: store.today), store.clock)
+        if !list.isEmpty {
+            Section("Amanhã") {
+                ForEach(list.prefix(3)) { b in
+                    HStack(spacing: 12) {
+                        CategoryIcon(category: b.category)
+                        Text(b.title)
+                        Spacer()
+                        Text(hhmm(b.startMinute)).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
     }
 
     private func set(_ b: RoutineBlock, _ status: BlockStatus?) {

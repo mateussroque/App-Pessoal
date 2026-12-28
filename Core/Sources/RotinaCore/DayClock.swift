@@ -62,5 +62,9 @@ public func hhmm(_ minute: Int) -> String {
 }
 
 public func litros(_ ml: Int) -> String {
-    ml < 1000 ? "\(ml) ml" : String(format: "%.1f L", Double(ml) / 1000).replacingOccurrences(of: ".", with: ",")
+    guard ml >= 1000 else { return "\(ml) ml" }
+    var text = String(format: "%.2f", Double(ml) / 1000)
+    while text.hasSuffix("0") { text.removeLast() }
+    if text.hasSuffix(".") { text.removeLast() }
+    return text.replacingOccurrences(of: ".", with: ",") + " L"
 }

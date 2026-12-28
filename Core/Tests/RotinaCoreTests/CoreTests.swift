@@ -49,6 +49,10 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(d.currentBlock(at(10, 30), clock))
     }
 
+    func testLitros() {
+        XCTAssertEqual([250, 1000, 1500, 1750, 2000, 10000].map(litros), ["250 ml", "1 L", "1,5 L", "1,75 L", "2 L", "10 L"])
+    }
+
     func testBlocksCreatedLateStartNextTime() {
         var d = base()
         d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: [.refeicao], createdAt: at(17))

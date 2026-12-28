@@ -94,7 +94,7 @@ struct SummaryView: View {
                     CategoryIcon(category: c)
                     Text(c.label)
                     Spacer()
-                    Text(m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) min").foregroundStyle(.secondary).monospacedDigit()
+                    Text(m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min").foregroundStyle(.secondary).monospacedDigit()
                 }
             }
         }

@@ -24,6 +24,7 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["-uiReset"]
         app.launch()
         shot("01-inicio")
+        assertBrandColor(app.buttons["Continuar"])
         app.buttons["Continuar"].tap()
         shot("02-horarios")
         app.buttons["Continuar"].tap()
@@ -44,8 +45,8 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(water.waitForExistence(timeout: 10))
         shot("10-hoje")
         water.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '1,0 L'")).firstMatch.waitForExistence(timeout: 5)
-            || (water.value as? String)?.contains("1,0 L") == true)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '1 L de'")).firstMatch.waitForExistence(timeout: 5)
+            || (water.value as? String)?.contains("1 L de") == true)
 
         app.tabBars.buttons["Tarefas"].tap()
         app.buttons["Nova tarefa"].tap()
@@ -60,6 +61,7 @@ final class FlowTests: XCTestCase {
         app.tabBars.buttons["Rotina"].tap()
         XCTAssertTrue(app.buttons["Novo bloco"].waitForExistence(timeout: 5))
         shot("13-rotina")
+        assertBrandColor(app.buttons["Novo bloco"])
         app.staticTexts["Treino A"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Salvar"].waitForExistence(timeout: 5))
         shot("14-editar-bloco")
@@ -158,6 +160,8 @@ final class FlowTests: XCTestCase {
                 app.swipeUp()
                 sleep(1)
                 shot("46-dia-22h-rolado")
+                app.swipeDown() // a barra de abas encolhe ao rolar e volta ao subir
+                sleep(1)
                 app.tabBars.buttons["Resumo"].tap()
                 sleep(1)
                 shot("47-resumo-semana")
@@ -198,6 +202,17 @@ final class FlowTests: XCTestCase {
         if offset > 12 { offset -= 24 }
         if offset < -12 { offset += 24 }
         return offset == 0 ? "UTC" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"
+    }
+
+    /// Existir não basta: um botão transparente passa no toque. Confere se ele aparece na cor da marca.
+    private func assertBrandColor(_ button: XCUIElement, line: UInt = #line) {
+        guard let image = button.screenshot().image.cgImage else { return XCTFail("sem imagem", line: line) }
+        var px = [UInt8](repeating: 0, count: 4)
+        let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        ctx?.interpolationQuality = .medium
+        ctx?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertGreaterThan(Int(px[2]) - Int(px[1]), 50, "botão sem a cor da marca: \(px)", line: line)
     }
 
     private func expandIsland() {
