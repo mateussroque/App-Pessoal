@@ -133,6 +133,13 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(today(at(10, 1)).isEmpty)
     }
 
+    func testMealNotifiesOnlyOnce() {
+        var d = base()
+        d.settings.followUps = true
+        d.blocks = [RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 720, durationMinutes: 30, reminderLead: 0)]
+        XCTAssertEqual(ReminderPlanner.plan(d, clock, now: at(9)).filter { $0.day == day }.map(\.kind), [.meal])
+    }
+
     func testSnoozeReplacesReminder() {
         var d = base()
         let a = RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 720, durationMinutes: 30, reminderLead: 0)

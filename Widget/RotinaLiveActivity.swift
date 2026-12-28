@@ -33,7 +33,14 @@ struct RotinaLiveActivity: Widget {
             } compactTrailing: {
                 Countdown(s: s, stale: stale).font(.caption.bold()).foregroundStyle(s.category.color).frame(maxWidth: 52)
             } minimal: {
-                Image(systemName: s.category.icon).foregroundStyle(s.category.color)
+                if s.mode == .session, s.pausedRemaining == nil, !stale, s.end > .now {
+                    ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: {
+                        Image(systemName: s.category.icon).font(.caption2.bold())
+                    }
+                    .progressViewStyle(.circular).tint(s.category.color)
+                } else {
+                    Image(systemName: s.category.icon).foregroundStyle(s.category.color)
+                }
             }
             .keylineTint(s.category.color)
             .widgetURL(url(s))
@@ -96,7 +103,7 @@ private struct Controls: View {
                     pill("+5 min", "plus", SessionIntent(.extend))
                 } else {
                     pill(s.pausedRemaining == nil ? "Pausar" : "Continuar", s.pausedRemaining == nil ? "pause.fill" : "play.fill", SessionIntent(.togglePause))
-                    if s.category == .treino, s.pausedRemaining == nil { pill("60s", "figure.cooldown", SessionIntent(.rest)) }
+                    if s.category == .treino, s.pausedRemaining == nil { pill("Descanso", "figure.cooldown", SessionIntent(.rest)) }
                 }
                 pill("Concluir", "checkmark", SessionIntent(.finish))
             } else {
@@ -133,6 +140,10 @@ private struct LockScreen: View {
                 }
                 Spacer()
                 Countdown(s: s, stale: stale).font(.title.bold()).frame(maxWidth: 120, alignment: .trailing)
+            }
+            if s.mode == .session, s.pausedRemaining == nil, !stale, s.end > .now {
+                ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                    .tint(s.category.color)
             }
             Controls(s: s, stale: stale)
         }

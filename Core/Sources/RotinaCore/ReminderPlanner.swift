@@ -77,7 +77,8 @@ public enum ReminderPlanner {
                                  date: start.addingTimeInterval(Double(-lead) * 60), title: b.title,
                                  body: "\(when) · \(b.durationMinutes) min\(extra)", target: b.id, day: key))
             }
-            if data.settings.followUps {
+            // Refeição já avisa na hora; perguntar depois seria notificar duas vezes a mesma coisa.
+            if data.settings.followUps, b.category.hasTimer {
                 let end = start.addingTimeInterval(Double(b.durationMinutes) * 60)
                 // Se o adiamento passou do fim, só ele toca.
                 if (log.snoozes[b.id] ?? .distantPast) < end {

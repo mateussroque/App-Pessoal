@@ -118,6 +118,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var islandDay = true
     public var calendarEnabled = false
     public var leftHanded = false
+    public var restSeconds = 60
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -135,6 +136,7 @@ public struct Settings: Codable, Equatable, Sendable {
         islandDay = try c.decodeIfPresent(Bool.self, forKey: .islandDay) ?? d.islandDay
         calendarEnabled = try c.decodeIfPresent(Bool.self, forKey: .calendarEnabled) ?? d.calendarEnabled
         leftHanded = try c.decodeIfPresent(Bool.self, forKey: .leftHanded) ?? d.leftHanded
+        restSeconds = try c.decodeIfPresent(Int.self, forKey: .restSeconds) ?? d.restSeconds
     }
 }
 

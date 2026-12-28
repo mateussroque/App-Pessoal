@@ -24,7 +24,11 @@ jobs:
       contents: write # publica o instalador em Releases
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen generate
+      - name: Gerar projeto
+        run: |
+          mkdir -p build
+          curl -fsSL -o build/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q build/xcodegen.zip -d build && build/xcodegen/bin/xcodegen generate
       - name: Compilar para iPhone
         run: |
           set -o pipefail

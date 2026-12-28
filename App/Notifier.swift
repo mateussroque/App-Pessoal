@@ -107,14 +107,14 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             if let target { await store.apply { d, now, clock in d.snooze(target, minutes: 10, on: clock.key(for: now), now) }.value }
         case Action.start:
             if let b = store.data.blocks.first(where: { $0.id == target }) {
-                Router.shared.tab = .foco
+                Router.shared.focusOpen = true
                 await store.apply { d, now, clock in d.startSession(block: b, now, clock) }.value
             }
         case UNNotificationDefaultActionIdentifier:
             switch kind {
-            case .sessionEnd, .restEnd: Router.shared.tab = .foco
+            case .sessionEnd, .restEnd: Router.shared.focusOpen = true
             case .task: Router.shared.tab = .tarefas
-            case .signature: Router.shared.tab = .mais
+            case .signature: Router.shared.tab = .resumo
             default: Router.shared.tab = .hoje
             }
         default: break

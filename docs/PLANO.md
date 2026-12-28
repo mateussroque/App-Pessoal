@@ -6,7 +6,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 | Área | Como funciona |
 |---|---|
-| **Estudos e treinos** | Blocos na rotina semanal com timer. Treino tem lista de exercícios e descanso de 60 s. |
+| **Estudos e treinos** | Blocos na rotina semanal com timer. Treino tem lista de exercícios e descanso ajustável. |
 | **Trabalho** | Blocos de foco e lista de tarefas com prazo, prioridade e horário opcional. |
 | **Alimentação** | Refeições com horário e três marcações: feita, fora do plano ou pulada. |
 | **Hidratação** | Meta diária. Um toque soma um copo; segurar abre outras quantidades e desfazer. |
@@ -17,14 +17,22 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 1. **Manhã:** no horário de acordar, chega um resumo do dia.
 2. **Durante o dia:** a Ilha mostra o bloco atual ou o próximo. O lembrete permite iniciar, marcar ou adiar sem abrir o app.
 3. **Em foco:** a Ilha mostra a contagem, com pausar, descanso, +5 min e concluir.
-4. **Ao fim do bloco:** se ficou em aberto, o app pergunta uma vez se você conseguiu.
+4. **Ao fim do bloco:** se ficou em aberto, o app pergunta uma vez se você conseguiu. Refeição avisa só na hora.
 5. **Noite:** 30 min antes de dormir, chega um aviso com o que ficou pendente.
 
-## 3. Uso com uma mão
+## 3. Telas e uso com uma mão
 
-- As ações frequentes ficam na faixa de baixo, logo acima das abas. O topo só mostra informação.
-- Os botões principais têm 56 pt de altura; os checks, 52 pt.
-- Em **Mais**, dá para escolher mão direita ou esquerda: os checks mudam de lado.
+| Tela | Para quê |
+|---|---|
+| **Hoje** | O que está acontecendo, o que vem depois e o que ficou em aberto. O fio de prumo no topo pende quando algo ficou para trás. |
+| **Tarefas** | Lista por prazo. O **+** abre com o teclado pronto. |
+| **Rotina** | Blocos de cada dia da semana. |
+| **Resumo** | Últimos 7 dias, tempo de foco e ajustes. |
+
+- **Barra "agora":** fica em todas as abas, acima delas. Mostra o bloco atual ou o timer, com iniciar, pausar e somar água.
+- **Timer:** abre como uma folha. Arraste para baixo e ele continua na barra e na Ilha.
+- O topo das telas só informa. As ações frequentes ficam embaixo.
+- Em **Resumo › Mão que uso**, os botões mudam de lado.
 
 ## 4. Regras
 
@@ -88,5 +96,5 @@ O repositório é **público**. Não coloque aqui dados pessoais nem backups do 
 ## 8. Próximas ideias
 
 - Apple Saúde
-- Descanso com tempo ajustável e registro de carga no treino
+- Registro de carga no treino
 - TestFlight, se você decidir pagar a conta da Apple: acaba a renovação de 7 dias

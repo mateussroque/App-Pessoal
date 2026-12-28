@@ -17,13 +17,14 @@ struct OnboardingView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            ThumbBar {
+            HStack(spacing: 12) {
                 if step > 0 {
-                    Button("Voltar") { withAnimation { step -= 1 } }
-                        .buttonStyle(BigButtonStyle(color: .gray, filled: false)).frame(width: 110)
+                    Button { withAnimation { step -= 1 } } label: { Image(systemName: "chevron.left").font(.headline).frame(width: 32, height: 32) }
+                        .secondaryAction().buttonBorderShape(.circle).accessibilityLabel("Voltar")
                 }
-                Button(step < 2 ? "Continuar" : "Começar", action: next).buttonStyle(BigButtonStyle(color: .orange))
+                Button(action: next) { WideLabel(text: step < 2 ? "Continuar" : "Começar") }.primaryAction()
             }
+            .padding(.horizontal, 20).padding(.vertical, 12)
         }
     }
 
@@ -35,13 +36,13 @@ struct OnboardingView: View {
                 let on = categories.contains(c)
                 Button { if categories.remove(c) == nil { categories.insert(c) } } label: {
                     HStack(spacing: 12) {
-                        CategoryBadge(category: c)
+                        CategoryIcon(category: c)
                         Text(c == .refeicao ? "Refeições" : c.label).font(.headline).foregroundStyle(Color.primary)
                         Spacer()
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? c.color : .secondary)
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                     }
                     .padding(12)
-                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
+                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -64,7 +65,7 @@ struct OnboardingView: View {
                 Stepper("Meu copo: \(settings.cupMl) ml", value: $settings.cupMl, in: 100...1000, step: 50)
             }
             .padding(16)
-            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
+            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
         }
         .padding(.horizontal, 16).padding(.bottom, 12)
     }

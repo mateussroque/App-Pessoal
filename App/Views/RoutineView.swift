@@ -14,58 +14,66 @@ struct RoutineView: View {
             .sorted { DayClock.order($0.startMinute) < DayClock.order($1.startMinute) }
         NavigationStack {
             List {
-                Section {
-                    ForEach(list) { b in
-                        Button { editing = b } label: {
-                            HStack(spacing: 12) {
-                                CategoryBadge(category: b.category)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(b.title).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-                                    Text("\(hhmm(b.startMinute)) · \(b.durationMinutes) min\(b.isActive ? "" : " · pausado")")
-                                        .font(.subheadline).foregroundStyle(.secondary)
+                if !list.isEmpty {
+                    Section {
+                        ForEach(list) { b in
+                            Button { editing = b } label: { row(b) }
+                                .swipeActions {
+                                    Button(b.isActive ? "Desativar" : "Ativar") {
+                                        store.apply { d, _, _ in if let i = d.blocks.firstIndex(where: { $0.id == b.id }) { d.blocks[i].isActive.toggle() } }
+                                    }.tint(.gray)
                                 }
-                                Spacer()
-                                if b.reminderLead != nil { Image(systemName: "bell.fill").foregroundStyle(.tertiary).accessibilityLabel("Com lembrete") }
-                            }
-                            .opacity(b.isActive ? 1 : 0.5)
                         }
-                    }
-                } footer: { if !list.isEmpty { Text("A rotina se repete toda semana. Mudanças valem de hoje em diante e não alteram seu histórico.") } }
+                    } footer: { Text("Repete toda semana. Mudanças valem de hoje em diante.") }
+                }
             }
             .overlay {
-                if list.isEmpty { ContentUnavailableView("Dia livre", systemImage: "calendar", description: Text("Adicione um bloco aqui embaixo.")) }
+                if list.isEmpty { ContentUnavailableView("Dia livre", systemImage: "calendar", description: Text("Toque em + para adicionar um bloco.")) }
             }
-            .navigationTitle("Rotina da semana")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 10) {
-                    WeekdayChips(isOn: { $0 == weekday }) { weekday = $0 }
-                    Button {
+            .navigationTitle("Rotina")
+            .bottomActions {
+                VStack(spacing: 12) {
+                    AddButton(label: "Novo bloco") {
                         editing = RoutineBlock(title: "", category: .estudo, weekdays: [weekday], startMinute: 480, durationMinutes: 50)
-                    } label: { Label("Novo bloco", systemImage: "plus") }
-                        .buttonStyle(BigButtonStyle(color: .indigo))
+                    }
+                    Picker("Dia da semana", selection: $weekday) { ForEach(Self.order, id: \.self) { Text(Self.short($0)).tag($0) } }
+                        .pickerStyle(.segmented).controlSize(.large)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
             }
+            .nowBarInset()
         }
         .sheet(item: $editing) { BlockEditor(block: $0) }
+    }
+
+    private func row(_ b: RoutineBlock) -> some View {
+        HStack(spacing: 12) {
+            CategoryIcon(category: b.category)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(b.title).foregroundStyle(Color.primary)
+                Text(b.isActive ? "\(b.durationMinutes) min" : "Desativado").font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(hhmm(b.startMinute)).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .opacity(b.isActive ? 1 : 0.5)
     }
 }
 
 struct WeekdayChips: View {
-    var isOn: (Int) -> Bool
-    var tap: (Int) -> Void
+    @Binding var selection: Set<Int>
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(RoutineView.order, id: \.self) { wd in
-                Button { tap(wd) } label: {
-                    Text(RoutineView.short(wd)).font(.footnote.weight(.semibold))
+                let on = selection.contains(wd)
+                Button { if selection.remove(wd) == nil { selection.insert(wd) } } label: {
+                    Text(RoutineView.short(wd).prefix(1)).font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(isOn(wd) ? Color.white : Color.primary)
-                        .background(isOn(wd) ? AnyShapeStyle(Color.indigo) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .rect(cornerRadius: 12))
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .background { Circle().fill(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)) }
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(isOn(wd) ? .isSelected : [])
+                .accessibilityLabel(RoutineView.short(wd))
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }
@@ -77,54 +85,55 @@ struct BlockEditor: View {
     @State var block: RoutineBlock
     @State private var stepsText = ""
     @State private var confirmDelete = false
+    @FocusState private var naming: Bool
 
     private var exists: Bool { store.data.blocks.contains { $0.id == block.id } }
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Nome", text: $block.title)
-                Picker("Tipo", selection: $block.category) {
-                    ForEach(RotinaCore.Category.allCases, id: \.self) { Label($0.label, systemImage: $0.icon).tag($0) }
-                }
-            }
-            Section("Quando") {
-                WeekdayChips(isOn: { block.weekdays.contains($0) }) {
-                    if block.weekdays.remove($0) == nil { block.weekdays.insert($0) }
-                }
-                MinutePicker(title: "Início", minute: $block.startMinute)
-                Stepper("Duração: \(block.durationMinutes) min", value: $block.durationMinutes, in: 5...480, step: 5)
-                Picker("Lembrete", selection: $block.reminderLead) {
-                    Text("Sem lembrete").tag(Int?.none)
-                    Text("Na hora").tag(Int?.some(0))
-                    ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) min antes").tag(Int?.some($0)) }
-                }
-            }
-            Section {
-                TextField("Um item por linha", text: $stepsText, axis: .vertical).lineLimit(3...10)
-            } header: { Text(block.category == .treino ? "Exercícios" : "Passos") }
-            if exists {
+        NavigationStack {
+            Form {
                 Section {
-                    Toggle("Ativo", isOn: $block.isActive)
-                    Button("Apagar bloco", role: .destructive) { confirmDelete = true }
+                    TextField("Nome", text: $block.title).focused($naming)
+                    Picker("Tipo", selection: $block.category) {
+                        ForEach(RotinaCore.Category.allCases, id: \.self) { Label($0.label, systemImage: $0.icon).tag($0) }
+                    }
+                }
+                Section {
+                    WeekdayChips(selection: $block.weekdays)
+                    MinutePicker(title: "Início", minute: $block.startMinute)
+                    Stepper("\(block.durationMinutes) minutos", value: $block.durationMinutes, in: 5...480, step: 5)
+                    Picker("Lembrete", selection: $block.reminderLead) {
+                        Text("Nenhum").tag(Int?.none)
+                        Text("Na hora").tag(Int?.some(0))
+                        ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) min antes").tag(Int?.some($0)) }
+                    }
+                }
+                if block.category.hasTimer {
+                    Section {
+                        TextField(block.category == .treino ? "Supino 4x10\nRemada 4x10" : "Um item por linha", text: $stepsText, axis: .vertical).lineLimit(3...10)
+                    } header: { Text(block.category == .treino ? "Exercícios" : "Passos") } footer: { Text("Um por linha. Aparecem para marcar durante o timer.") }
+                }
+                if exists {
+                    Section {
+                        Button("Apagar bloco", role: .destructive) { confirmDelete = true }
+                            .confirmationDialog("Apagar este bloco de todos os dias?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Apagar", role: .destructive) {
+                                    store.apply { d, _, _ in d.blocks.removeAll { $0.id == block.id } }
+                                    dismiss()
+                                }
+                            }
+                    }
                 }
             }
-        }
-        .onAppear { stepsText = block.steps.joined(separator: "\n") }
-        .safeAreaInset(edge: .bottom) {
-            ThumbBar {
-                Button("Salvar", action: save)
-                    .buttonStyle(BigButtonStyle(color: block.category.color))
+            .navigationTitle(exists ? "Editar bloco" : "Novo bloco")
+            .navigationBarTitleDisplayMode(.inline)
+            .bottomActions {
+                Button(action: save) { WideLabel(text: "Salvar") }
+                    .primaryAction()
                     .disabled(block.title.trimmingCharacters(in: .whitespaces).isEmpty || block.weekdays.isEmpty)
             }
         }
-        .confirmationDialog("Apagar este bloco de todos os dias?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Apagar", role: .destructive) {
-                store.apply { d, _, _ in d.blocks.removeAll { $0.id == block.id } }
-                dismiss()
-            }
-        }
-        .fontDesign(.rounded)
+        .onAppear { stepsText = block.steps.joined(separator: "\n"); naming = !exists }
         .presentationDragIndicator(.visible)
     }
 

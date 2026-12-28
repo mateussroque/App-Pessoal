@@ -40,7 +40,7 @@ final class Store {
             let copy = file.deletingLastPathComponent()
                 .appendingPathComponent("rotina-ilegivel-\(Int(Date().timeIntervalSince1970)).json")
             try? raw.write(to: copy)
-            problem = "Não consegui ler seus dados salvos. Guardei uma cópia; restaure um backup em Mais › Backup."
+            problem = "Não consegui ler seus dados salvos. Guardei uma cópia; restaure um backup em Resumo › Backup."
         }
         loaded = true
     }

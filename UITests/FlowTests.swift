@@ -4,7 +4,10 @@ final class FlowTests: XCTestCase {
     let app = XCUIApplication()
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    override func setUp() { continueAfterFailure = true }
+    override func setUp() {
+        continueAfterFailure = true
+        XCUIDevice.shared.appearance = .light
+    }
 
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -27,47 +30,62 @@ final class FlowTests: XCTestCase {
         app.buttons["Continuar"].tap()
         shot("02-horarios")
         app.buttons["Continuar"].tap()
+        shot("03-avisos")
         app.buttons["Começar"].tap()
         allowNotifications()
-        XCTAssertTrue(app.staticTexts["Almoço"].waitForExistence(timeout: 10))
-        shot("03-primeiro-dia")
+        XCTAssertTrue(app.navigationBars["Hoje"].waitForExistence(timeout: 10))
+        sleep(1)
+        shot("04-primeiro-dia")
+        app.tabBars.buttons["Rotina"].tap()
+        XCTAssertTrue(app.staticTexts["Almoço"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testDailyFlow() {
         app.launchArguments = ["-uiReset", "-uiDemo"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["750 ml de 2,0 L"].waitForExistence(timeout: 10))
-        app.buttons["Registrar 250 mililitros de água"].tap()
-        XCTAssertTrue(app.staticTexts["1,0 L de 2,0 L"].waitForExistence(timeout: 5))
+        let water = app.buttons["Registrar 250 mililitros de água"].firstMatch
+        XCTAssertTrue(water.waitForExistence(timeout: 10))
         shot("10-hoje")
+        water.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '1,0 L'")).firstMatch.waitForExistence(timeout: 5)
+            || (water.value as? String)?.contains("1,0 L") == true)
 
         app.tabBars.buttons["Tarefas"].tap()
-        let field = app.textFields["Nova tarefa"]
-        field.tap()
-        field.typeText("Ligar para o cliente\n")
+        app.buttons["Nova tarefa"].tap()
+        let field = app.textFields["O que precisa ser feito?"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Ligar para o cliente")
+        shot("11-nova-tarefa")
+        app.buttons["Adicionar"].tap()
         XCTAssertTrue(app.staticTexts["Ligar para o cliente"].waitForExistence(timeout: 5))
-        shot("11-tarefas")
-        app.swipeDown()
+        shot("12-tarefas")
 
         app.tabBars.buttons["Rotina"].tap()
         XCTAssertTrue(app.buttons["Novo bloco"].waitForExistence(timeout: 5))
-        shot("12-rotina")
-        app.tabBars.buttons["Mais"].tap()
-        shot("13-mais")
-        app.tabBars.buttons["Foco"].tap()
-        shot("14-foco")
+        shot("13-rotina")
+        app.staticTexts["Treino A"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Salvar"].waitForExistence(timeout: 5))
+        shot("14-editar-bloco")
+        app.buttons["Salvar"].tap()
+        app.tabBars.buttons["Resumo"].tap()
+        sleep(1)
+        shot("15-resumo")
 
         app.tabBars.buttons["Hoje"].tap()
         app.buttons["Iniciar Estudo"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Concluir"].waitForExistence(timeout: 5))
-        shot("15-sessao")
+        sleep(1)
+        shot("16-timer")
+        app.swipeDown(velocity: .fast)
+        sleep(1)
+        shot("17-timer-na-barra")
 
         // Ilha Dinâmica fora do app.
         XCUIDevice.shared.press(.home)
         sleep(3)
         shot("20-ilha-compacta")
-        springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
-        sleep(2)
+        expandIsland()
+        sleep(1)
         shot("21-ilha-expandida")
         let pause = springboard.buttons["Pausar"]
         XCTAssertTrue(pause.waitForExistence(timeout: 5), "a Ilha deveria mostrar os controles da sessão")
@@ -77,20 +95,45 @@ final class FlowTests: XCTestCase {
         let resume = springboard.buttons["Continuar"]
         if !resume.waitForExistence(timeout: 8) {
             // A Ilha pode ter recolhido depois do toque: expande de novo antes de conferir.
-            springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
+            expandIsland()
             _ = resume.waitForExistence(timeout: 8)
         }
         shot("23-ilha-conferida")
         let islandUpdated = resume.exists
 
         app.activate()
-        let appPaused = app.staticTexts["pausado"].waitForExistence(timeout: 10)
-        shot("24-app-apos-ilha")
-        XCTAssertTrue(appPaused, "o app deveria refletir a pausa feita na Ilha")
+        let paused = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Pausado'")).firstMatch
+        XCTAssertTrue(paused.waitForExistence(timeout: 10), "o app deveria refletir a pausa feita na Ilha")
         XCTAssertTrue(islandUpdated, "a Ilha deveria mostrar Continuar depois da pausa")
+        shot("24-app-apos-ilha")
+        if !app.buttons["Concluir"].exists { paused.tap() }
         app.buttons["Concluir"].tap()
-        app.tabBars.buttons["Hoje"].tap()
-        XCTAssertTrue(app.buttons["Desmarcar Estudo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Já passou"].waitForExistence(timeout: 8))
+        sleep(1)
         shot("25-estudo-feito")
+    }
+
+    func testDarkAndLargeText() {
+        XCUIDevice.shared.appearance = .dark
+        app.launchArguments = ["-uiReset", "-uiDemo"]
+        app.launch()
+        sleep(2)
+        shot("30-hoje-escuro")
+        app.tabBars.buttons["Resumo"].tap()
+        sleep(1)
+        shot("31-resumo-escuro")
+        app.terminate()
+        XCUIDevice.shared.appearance = .light
+        app.launchArguments = ["-uiReset", "-uiDemo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        sleep(2)
+        shot("32-hoje-texto-grande")
+        app.buttons["Iniciar Estudo"].firstMatch.tap()
+        sleep(2)
+        shot("33-timer-texto-grande")
+    }
+
+    private func expandIsland() {
+        springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
     }
 }

@@ -1,0 +1,148 @@
+import RotinaCore
+import SwiftUI
+
+/// Presente em todas as abas, como o mini-player do Música: o que está
+/// acontecendo, a ação principal e a água, sempre ao alcance do polegar.
+struct NowAccessory: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+                .tabViewBottomAccessory { NowBar() }
+                .tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Antes do iOS 26 não há acessório de abas: cada tela recebe a barra na própria base.
+    @ViewBuilder func nowBarInset() -> some View {
+        if #available(iOS 26, *) {
+            self
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0) {
+                NowBar().frame(height: 56).background(.regularMaterial, in: .capsule)
+                    .padding(.horizontal, 12).padding(.bottom, 8)
+            }
+        }
+    }
+}
+
+struct NowBar: View {
+    @Environment(Store.self) private var store
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: store.data.session == nil ? 20 : 1)) { _ in
+            let now = Date()
+            HandRow {
+                Button { router.focusOpen = true } label: { info(now).contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Abre o timer")
+            } target: {
+                HStack(spacing: 4) {
+                    mainAction(now)
+                    WaterButton()
+                }
+            }
+            .padding(.horizontal, 10)
+        }
+    }
+
+    private func info(_ now: Date) -> some View {
+        HStack(spacing: 10) {
+            if let s = store.data.session {
+                ZStack {
+                    Ring(value: s.elapsed(now) / s.plannedSeconds, color: s.category.color, width: 3.5)
+                    Image(systemName: s.category.icon).font(.caption.weight(.bold)).foregroundStyle(s.category.color)
+                }
+                .frame(width: 32, height: 32)
+                let rest = s.restEndsAt.flatMap { $0 > now ? $0.timeIntervalSince(now) : nil }
+                texts(s.title, s.isPaused ? "Pausado, \(clockText(s.remaining(now)))"
+                    : s.isOver(now) ? "Tempo concluído" : rest.map { "Descanso, \(clockText($0))" } ?? clockText(s.remaining(now)))
+            } else if let (b, isNow) = block(now) {
+                Image(systemName: b.category.icon).font(.callout.weight(.semibold)).foregroundStyle(b.category.color).frame(width: 32, height: 32)
+                texts(b.title, isNow ? "Agora, até \(hhmm((b.startMinute + b.durationMinutes) % 1440))" : "Próximo, às \(hhmm(b.startMinute))")
+            } else {
+                Image(systemName: "timer").font(.callout.weight(.semibold)).foregroundStyle(.tint).frame(width: 32, height: 32)
+                texts("Foco livre", "Nada mais na rotina de hoje")
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func texts(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text(detail).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+        }
+    }
+
+    @ViewBuilder private func mainAction(_ now: Date) -> some View {
+        if let s = store.data.session {
+            if s.isOver(now) {
+                icon("checkmark", "Concluir \(s.title)") { Task { await Actions.session(.finish) } }
+            } else {
+                icon(s.isPaused ? "play.fill" : "pause.fill", s.isPaused ? "Continuar" : "Pausar") { Task { await Actions.session(.togglePause) } }
+            }
+        } else if let (b, _) = block(now) {
+            if b.category.hasTimer {
+                icon("play.fill", "Iniciar \(b.title)") {
+                    store.apply { d, now, clock in d.startSession(block: b, now, clock) }
+                    router.focusOpen = true
+                }
+            } else {
+                icon("checkmark", "Marcar \(b.title) como feito") { Task { await Actions.complete(b.id) } }
+            }
+        } else {
+            icon("play.fill", "Escolher foco livre") { router.focusOpen = true }
+        }
+    }
+
+    private func block(_ now: Date) -> (RoutineBlock, Bool)? {
+        if let b = store.data.currentBlock(now, store.clock) { return (b, true) }
+        return store.data.nextBlock(now, store.clock).map { ($0, false) }
+    }
+
+    private func icon(_ name: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: name).font(.title3.weight(.semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Toque soma um copo; segurar abre outras quantidades e desfazer.
+struct WaterButton: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        let cup = store.data.settings.cupMl
+        let log = store.data.log(store.today)
+        Menu {
+            Button("Desfazer último copo", systemImage: "arrow.uturn.backward", role: .destructive) {
+                store.apply { d, now, clock in d.undoWater(now, clock) }
+            }.disabled(log.water.isEmpty)
+            ForEach([750, 500, 350, 200].filter { $0 != cup }, id: \.self) { ml in
+                Button("Somar \(ml) ml", systemImage: "drop") { add(ml) }
+            }
+        } label: {
+            ZStack {
+                Ring(value: Double(log.waterMl) / Double(max(1, store.data.settings.waterGoalMl)), color: .agua, width: 3)
+                Image(systemName: "drop.fill").font(.footnote).foregroundStyle(Color.agua)
+                    .symbolEffect(.bounce, value: log.water.count)
+            }
+            .frame(width: 34, height: 34)
+            .frame(width: 44, height: 44).contentShape(.rect)
+        } primaryAction: { add(cup) }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: log.water.count) { $1 > $0 }
+        .accessibilityLabel("Registrar \(cup) mililitros de água")
+        .accessibilityValue("\(litros(log.waterMl)) de \(litros(store.data.settings.waterGoalMl))")
+    }
+    private func add(_ ml: Int) { store.apply { d, now, clock in d.addWater(ml, now, clock) } }
+}

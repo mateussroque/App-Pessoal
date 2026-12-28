@@ -3,11 +3,7 @@ import SwiftUI
 
 struct TasksView: View {
     @Environment(Store.self) private var store
-    @State private var text = ""
-    @State private var due = Due.hoje
-    @FocusState private var typing: Bool
-
-    enum Due: String, CaseIterable { case hoje = "Hoje", amanha = "Amanhã", semData = "Sem data" }
+    @State private var adding = false
 
     var body: some View {
         let today = store.today
@@ -21,54 +17,64 @@ struct TasksView: View {
                 group("Sem data", open.filter { $0.dueDay == nil })
                 group("Concluídas", Array(done.prefix(20)))
             }
+            .animation(.snappy, value: store.data.tasks)
             .overlay {
                 if store.data.tasks.isEmpty {
-                    ContentUnavailableView("Nenhuma tarefa", systemImage: "checklist", description: Text("Escreva a primeira aqui embaixo."))
+                    ContentUnavailableView("Nenhuma tarefa", systemImage: "checklist", description: Text("Toque em + para anotar a primeira."))
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Tarefas")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                AddButton(label: "Nova tarefa") { adding = true }.padding(.horizontal, 20).padding(.bottom, 12)
+            }
+            .nowBarInset()
         }
+        .sheet(isPresented: $adding) { QuickTask() }
     }
 
     @ViewBuilder private func group(_ title: String, _ list: [WorkTask]) -> some View {
         if !list.isEmpty { Section(title) { ForEach(list) { TaskRow(task: $0) } } }
     }
+}
 
-    private var composer: some View {
-        VStack(spacing: 8) {
-            if typing {
-                Picker("Prazo", selection: $due) { ForEach(Due.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.segmented)
-            }
-            HStack(spacing: 10) {
-                TextField("Nova tarefa", text: $text)
-                    .focused($typing)
-                    .submitLabel(.done)
-                    .onSubmit(add)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 52)
-                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
-                Button(action: add) {
-                    Image(systemName: "plus").font(.title3.bold()).foregroundStyle(.white)
-                        .frame(width: 52, height: 52).background(Color.blue.gradient, in: .rect(cornerRadius: 16))
-                }
-                .accessibilityLabel("Adicionar tarefa")
-            }
+/// Folha curta com o teclado já aberto. Retorno adiciona e deixa pronta para a próxima.
+private struct QuickTask: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var due = Due.hoje
+    @State private var added = 0
+    @FocusState private var typing: Bool
+    enum Due: String, CaseIterable { case hoje = "Hoje", amanha = "Amanhã", semData = "Sem data" }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            TextField("O que precisa ser feito?", text: $text)
+                .font(.title3).focused($typing).submitLabel(.next).onSubmit(add)
+                .padding(.top, 28)
+            Picker("Prazo", selection: $due) { ForEach(Due.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
+            Button { add(); dismiss() } label: { WideLabel(text: "Adicionar") }
+                .primaryAction()
+                .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
+        .padding(.horizontal, 20)
+        .onAppear { typing = true }
+        .sensoryFeedback(.success, trigger: added)
+        .presentationDetents([.height(210)])
+        .presentationDragIndicator(.visible)
     }
 
     private func add() {
-        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { typing = true; return }
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         let title = text, choice = due
         store.apply { d, now, clock in
             let today = clock.key(for: now)
             d.addTask(title, due: choice == .hoje ? today : choice == .amanha ? clock.adding(1, to: today) : nil, now)
         }
         text = ""
+        added += 1
+        typing = true
     }
 }
 
@@ -83,7 +89,7 @@ struct TaskRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         if task.important { Image(systemName: "exclamationmark").foregroundStyle(.red).fontWeight(.bold).accessibilityLabel("Importante") }
-                        Text(task.title).strikethrough(task.doneAt != nil)
+                        Text(task.title)
                             .foregroundStyle(task.doneAt == nil ? .primary : .secondary)
                     }
                     if let when { Text(when).font(.subheadline).foregroundStyle(overdue ? .red : .secondary) }
@@ -93,7 +99,7 @@ struct TaskRow: View {
             }
             .buttonStyle(.plain)
         } target: {
-            CheckButton(label: task.title, done: task.doneAt != nil, color: .blue) {
+            CheckButton(label: task.title, done: task.doneAt != nil, color: .accentColor) {
                 store.apply { d, now, _ in d.setTask(task.id, done: task.doneAt == nil, now) }
             }
         }
@@ -114,7 +120,7 @@ struct TaskRow: View {
     private var when: String? {
         guard let day = task.dueDay else { return nil }
         let name = day == store.today ? "Hoje" : day == store.clock.adding(1, to: store.today) ? "Amanhã"
-            : store.clock.midnight(day).formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "pt_BR")))
+            : store.clock.midnight(day).formatted(.dateTime.day().month(.abbreviated).locale(ptBR))
         return task.dueMinute.map { "\(name), \(hhmm($0))" } ?? name
     }
 }
@@ -142,15 +148,13 @@ struct TaskEditor: View {
                 if let m = task.dueMinute { MinutePicker(title: "Horário", minute: Binding(get: { m }, set: { task.dueMinute = $0 })) }
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            ThumbBar {
-                Button("Salvar") {
-                    store.apply { d, _, _ in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i] = task } }
-                    dismiss()
-                }
-                .buttonStyle(BigButtonStyle(color: .blue))
+        .bottomActions {
+            Button {
+                store.apply { d, _, _ in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i] = task } }
+                dismiss()
+            } label: { WideLabel(text: "Salvar") }
+                .primaryAction()
                 .disabled(task.title.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)

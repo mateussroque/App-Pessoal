@@ -20,7 +20,7 @@ enum Actions {
             case .togglePause: d.togglePause(now)
             case .finish: d.endSession(completed: true, now, clock)
             case .extend: d.extendSession(minutes: 5, now)
-            case .rest: d.startRest(seconds: 60, now)
+            case .rest: d.startRest(seconds: d.settings.restSeconds, now)
             }
         }.value
     }

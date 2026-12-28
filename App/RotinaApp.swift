@@ -5,8 +5,10 @@ import SwiftUI
 @MainActor @Observable
 final class Router {
     static let shared = Router()
-    enum Tab: Hashable { case hoje, tarefas, foco, rotina, mais }
+    enum Tab: Hashable { case hoje, tarefas, rotina, resumo }
     var tab: Tab = .hoje
+    /// Folha do timer: em andamento, mostra a sessão; parada, a escolha de foco livre.
+    var focusOpen = false
 }
 
 @main
@@ -28,7 +30,9 @@ struct RotinaApp: App {
                 .environment(Router.shared)
                 .environment(CalendarService.shared)
                 .environment(\.locale, Locale(identifier: "pt_BR"))
-                .onOpenURL { url in Router.shared.tab = url.host() == "foco" ? .foco : .hoje }
+                .onOpenURL { url in
+                    if url.host() == "foco" { Router.shared.focusOpen = true } else { Router.shared.tab = .hoje }
+                }
         }
         .onChange(of: phase) { _, new in
             if new == .active { Store.shared.refresh() }
@@ -58,13 +62,13 @@ struct RootView: View {
             TabView(selection: $router.tab) {
                 TodayView().tabItem { Label("Hoje", systemImage: "sun.max.fill") }.tag(Router.Tab.hoje)
                 TasksView().tabItem { Label("Tarefas", systemImage: "checklist") }.tag(Router.Tab.tarefas)
-                FocusView().tabItem { Label("Foco", systemImage: "timer") }.tag(Router.Tab.foco)
                 RoutineView().tabItem { Label("Rotina", systemImage: "calendar") }.tag(Router.Tab.rotina)
-                MoreView().tabItem { Label("Mais", systemImage: "ellipsis.circle") }.tag(Router.Tab.mais)
+                SummaryView().tabItem { Label("Resumo", systemImage: "chart.bar.fill") }.tag(Router.Tab.resumo)
             }
-            .fontDesign(.rounded)
+            .modifier(NowAccessory())
+            .sheet(isPresented: $router.focusOpen) { FocusSheet() }
         } else {
-            OnboardingView().fontDesign(.rounded)
+            OnboardingView()
         }
     }
 }

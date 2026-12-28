@@ -1,10 +1,17 @@
 import RotinaCore
 import SwiftUI
 
-struct FocusView: View {
+struct FocusSheet: View {
     @Environment(Store.self) private var store
+    @State private var detent = PresentationDetent.medium
+
     var body: some View {
-        if let s = store.data.session { RunningView(session: s) } else { FocusSetup() }
+        Group {
+            if let s = store.data.session { RunningView(session: s) } else { FocusSetup() }
+        }
+        .presentationDetents(store.data.session == nil ? [.medium] : [.large], selection: $detent)
+        .presentationDragIndicator(.visible)
+        .onChange(of: store.data.session == nil, initial: true) { _, idle in detent = idle ? .medium : .large }
     }
 }
 
@@ -14,110 +21,68 @@ private struct FocusSetup: View {
     @State private var minutes = 25
 
     var body: some View {
-        let pending = store.data.blocks(on: store.today, store.clock)
-            .filter { $0.category.hasTimer && store.data.status($0.id, on: store.today) == nil }
-        NavigationStack {
-            List {
-                if !pending.isEmpty {
-                    Section("Da sua rotina") {
-                        ForEach(pending) { b in
-                            Button { store.apply { d, now, clock in d.startSession(block: b, now, clock) } } label: {
-                                HStack(spacing: 12) {
-                                    CategoryBadge(category: b.category)
-                                    VStack(alignment: .leading) {
-                                        Text(b.title).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-                                        Text("\(b.durationMinutes) min").font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "play.circle.fill").font(.title).foregroundStyle(b.category.color)
-                                }
-                            }
-                            .accessibilityLabel("Iniciar \(b.title), \(b.durationMinutes) minutos")
-                        }
-                    }
-                }
+        VStack(spacing: 20) {
+            Text("Foco livre").font(.headline).padding(.top, 24)
+            Picker("Tipo", selection: $category) {
+                ForEach(RotinaCore.Category.allCases.filter(\.hasTimer), id: \.self) { Text($0.label).tag($0) }
             }
-            .overlay {
-                if pending.isEmpty {
-                    ContentUnavailableView("Foco livre", systemImage: "timer", description: Text("Escolha o tipo e o tempo aqui embaixo."))
-                }
+            .pickerStyle(.segmented)
+            Picker("Duração", selection: $minutes) {
+                ForEach(Array(stride(from: 5, through: 180, by: 5)), id: \.self) { Text("\($0) min").tag($0) }
             }
-            .navigationTitle("Foco")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        ForEach(RotinaCore.Category.allCases.filter(\.hasTimer), id: \.self) { c in
-                            chip(c.label, c == category, c.color) { category = c }
-                        }
-                    }
-                    HStack(spacing: 8) {
-                        ForEach([15, 25, 50, 90], id: \.self) { m in
-                            chip("\(m) min", m == minutes, category.color) { minutes = m }
-                        }
-                    }
-                    Button {
-                        let c = category, m = minutes
-                        store.apply { d, now, clock in d.startSession(title: c.label, category: c, minutes: m, now, clock) }
-                    } label: { Label("Iniciar \(minutes) min", systemImage: "play.fill") }
-                        .buttonStyle(BigButtonStyle(color: category.color))
-                }
-                .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
-            }
+            .pickerStyle(.wheel)
+            .frame(maxHeight: .infinity)
+            Button {
+                let c = category, m = minutes
+                store.apply { d, now, clock in d.startSession(title: c.label, category: c, minutes: m, now, clock) }
+            } label: { WideLabel(text: "Iniciar", icon: "play.fill") }
+                .primaryAction()
         }
-    }
-
-    private func chip(_ text: String, _ on: Bool, _ color: Color, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(text).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .foregroundStyle(on ? Color.white : Color.primary)
-                .background(on ? AnyShapeStyle(color) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .rect(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
     }
 }
 
 private struct RunningView: View {
     @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
     @State private var confirmDiscard = false
     var session: ActiveSession
 
     var body: some View {
-        let color = session.category.color
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let now = Date()
             let over = session.isOver(now)
             let rest = session.restEndsAt.flatMap { $0 > now ? $0 : nil }
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(spacing: 24) {
-                        Label(session.title, systemImage: session.category.icon)
-                            .font(.title2.bold()).foregroundStyle(color).padding(.top, 24)
-                        ZStack {
-                            Ring(value: session.elapsed(now) / session.plannedSeconds, color: color, width: 14)
-                            VStack(spacing: 4) {
-                                Text(clockText(rest?.timeIntervalSince(now) ?? session.remaining(now)))
-                                    .font(.system(size: 60, weight: .bold, design: .rounded)).monospacedDigit()
-                                    .minimumScaleFactor(0.6).lineLimit(1)
-                                Text(rest != nil ? "descanso" : over ? "tempo concluído" : session.isPaused ? "pausado"
-                                    : "termina às \(session.endDate.hhmm)")
-                                    .font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .padding(24)
-                        }
-                        .frame(width: 250, height: 250)
-                        steps
-                    }
-                    .frame(maxWidth: .infinity).padding(.horizontal, 16)
+            ScrollView {
+                VStack(spacing: 28) {
+                    Label(session.title, systemImage: session.category.icon)
+                        .font(.title3.weight(.semibold)).foregroundStyle(session.category.color).padding(.top, 36)
+                    dial(now, over: over, rest: rest)
+                    steps
                 }
-                controls(color, over: over)
+                .frame(maxWidth: .infinity).padding(.horizontal, 20)
             }
+            .bottomActions { GlassGroup { controls(over: over) } }
         }
-        .confirmationDialog("Encerrar sem marcar como feito?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Encerrar", role: .destructive) { store.apply { d, now, clock in d.endSession(completed: false, now, clock) } }
-        } message: { Text("O tempo já feito continua no seu histórico.") }
+    }
+
+    private func dial(_ now: Date, over: Bool, rest: Date?) -> some View {
+        ZStack {
+            Ring(value: session.elapsed(now) / session.plannedSeconds, color: session.category.color, width: 12)
+            VStack(spacing: 6) {
+                Text(clockText(rest?.timeIntervalSince(now) ?? session.remaining(now)))
+                    .font(.system(size: 64, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .minimumScaleFactor(0.5).lineLimit(1).contentTransition(.numericText(countsDown: true))
+                Text(rest != nil ? "Descanso" : over ? "Tempo concluído" : session.isPaused ? "Pausado" : "Até \(session.endDate.hhmm)")
+                    .foregroundStyle(.secondary)
+            }
+            .padding(36)
+        }
+        .frame(width: 270, height: 270)
+        .opacity(session.isPaused ? 0.6 : 1)
+        .animation(.snappy, value: session.isPaused)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var steps: some View {
@@ -127,39 +92,53 @@ private struct RunningView: View {
             VStack(spacing: 0) {
                 ForEach(Array(b.steps.enumerated()), id: \.offset) { i, step in
                     HandRow {
-                        Text(step).strikethrough(done.contains(i)).foregroundStyle(done.contains(i) ? .secondary : .primary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(step).foregroundStyle(done.contains(i) ? .secondary : .primary).frame(maxWidth: .infinity, alignment: .leading)
                     } target: {
                         CheckButton(label: step, done: done.contains(i), color: b.category.color) {
                             store.apply { d, _, _ in d.toggleStep(id, i, on: key) }
                         }
                     }
+                    if i < b.steps.count - 1 { Divider() }
                 }
             }
-            .padding(.horizontal, 14)
-            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 18))
+            .padding(.horizontal, 16)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
         }
     }
 
-    private func controls(_ color: Color, over: Bool) -> some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Button { confirmDiscard = true } label: { Image(systemName: "xmark") }
-                    .buttonStyle(BigButtonStyle(color: .gray, filled: false)).frame(width: 64)
-                    .accessibilityLabel("Encerrar sem marcar")
+    private func controls(over: Bool) -> some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                Button { act(.extend) } label: { WideLabel(text: "+5 min") }.secondaryAction()
                 if session.category == .treino, !over, !session.isPaused {
-                    Button { act(.rest) } label: { Text("Descanso 60s") }.buttonStyle(BigButtonStyle(color: color, filled: false))
-                }
-                Button { act(.extend) } label: { Text("+5 min") }.buttonStyle(BigButtonStyle(color: color, filled: false))
-                if !over {
-                    Button { act(.togglePause) } label: { Image(systemName: session.isPaused ? "play.fill" : "pause.fill") }
-                        .buttonStyle(BigButtonStyle(color: color, filled: false))
-                        .accessibilityLabel(session.isPaused ? "Continuar" : "Pausar")
+                    Menu {
+                        ForEach([30, 45, 60, 90, 120, 180], id: \.self) { s in
+                            Button("\(s) segundos") {
+                                store.apply { d, now, _ in d.settings.restSeconds = s; d.startRest(seconds: s, now) }
+                            }
+                        }
+                    } label: { WideLabel(text: "Descanso \(store.data.settings.restSeconds) s") } primaryAction: { act(.rest) }
+                        .secondaryAction()
                 }
             }
-            Button { act(.finish) } label: { Label("Concluir", systemImage: "checkmark") }.buttonStyle(BigButtonStyle(color: color))
+            HStack(spacing: 12) {
+                Button { confirmDiscard = true } label: { Image(systemName: "xmark").font(.headline).frame(width: 32, height: 32) }
+                    .secondaryAction().buttonBorderShape(.circle).accessibilityLabel("Encerrar sem marcar")
+                    .confirmationDialog("Encerrar sem marcar como feito?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button("Encerrar", role: .destructive) {
+                            store.apply { d, now, clock in d.endSession(completed: false, now, clock) }
+                            dismiss()
+                        }
+                    } message: { Text("O tempo já feito continua no seu histórico.") }
+                if !over {
+                    Button { act(.togglePause) } label: {
+                        WideLabel(text: session.isPaused ? "Continuar" : "Pausar", icon: session.isPaused ? "play.fill" : "pause.fill")
+                    }
+                    .secondaryAction()
+                }
+                Button { act(.finish); dismiss() } label: { WideLabel(text: "Concluir", icon: "checkmark") }.primaryAction()
+            }
         }
-        .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
     }
 
     private func act(_ a: SessionAction) { Task { await Actions.session(a) } }

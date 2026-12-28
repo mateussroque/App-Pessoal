@@ -35,10 +35,10 @@
 
 ## Renovar e atualizar
 
-- O app avisa um dia antes de vencer. A data também aparece em **Mais › Instalação**.
+- O app avisa um dia antes de vencer. A data também aparece em **Resumo**.
 - Para renovar ou instalar uma versão nova, repita a instalação **por cima**, com o **mesmo Apple ID** e a mesma ferramenta.
 - Depois de renovar, abra o app uma vez para ele atualizar a data.
-- De vez em quando, use **Mais › Backup › Salvar backup**.
+- De vez em quando, use **Resumo › Backup**.
 
 ## O que testar no primeiro dia
 

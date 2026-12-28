@@ -9,64 +9,82 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var phase
     @State private var editing: RoutineBlock?
     @State private var notificationsOff = false
+    @State private var showDone = false
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
             let now = Date()
+            let groups = Groups(entries(now), now)
             NavigationStack {
                 List {
-                    Section { header(now) }.listRowBackground(Color.clear).listRowInsets(.init())
+                    Section { header(now, missed: groups.missed.count) }
                     notices
-                    timeline(now)
+                    section("Agora", groups.now, now)
+                    section("A seguir", groups.next, now)
                     tasks
+                    section("Ficou em aberto", groups.missed, now)
+                    if !groups.done.isEmpty {
+                        Section {
+                            DisclosureGroup(isExpanded: $showDone) { ForEach(groups.done) { row($0, now) } } label: {
+                                Text("Já passou").badge(groups.done.count)
+                            }
+                        }
+                    }
+                    Section {
+                        Button { router.focusOpen = true } label: {
+                            Label(store.data.session == nil ? "Foco livre" : "Abrir timer", systemImage: "timer")
+                        }
+                    }
                 }
-                .listSectionSpacing(14)
-                .navigationTitle(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "pt_BR"))).capitalizedFirst)
-                .navigationBarTitleDisplayMode(.inline)
-                .safeAreaInset(edge: .bottom, spacing: 0) { bar(now) }
+                .animation(.snappy, value: store.data.days)
+                .navigationTitle("Hoje")
+                .nowBarInset()
             }
         }
         .sheet(item: $editing) { BlockEditor(block: $0) }
         .task(id: "\(store.today)\(store.data.settings.calendarEnabled)\(phase == .active)") {
-            calendar.load(store.today, store.clock, enabled: store.data.settings.calendarEnabled)
+            loadCalendar()
             notificationsOff = !(await Notifier.shared.isAuthorized())
         }
-        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
-            calendar.load(store.today, store.clock, enabled: store.data.settings.calendarEnabled)
-        }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in loadCalendar() }
     }
 
-    // MARK: Topo (só leitura)
+    private func loadCalendar() {
+        calendar.load(store.today, store.clock, enabled: store.data.settings.calendarEnabled)
+    }
 
-    private func header(_ now: Date) -> some View {
-        let log = store.data.log(store.today)
-        let score = store.data.score(store.today) ?? 0
+    // MARK: Resumo do dia
+
+    private func header(_ now: Date, missed: Int) -> some View {
+        let log = store.data.log(store.today), goal = store.data.settings.waterGoalMl
+        let blocks = store.data.blocks(on: store.today, store.clock)
+        let done = blocks.filter { [.done, .offPlan].contains(log.status[$0.id]) }.count
         let streak = store.data.streak(now, store.clock)
-        return HStack(spacing: 18) {
-            ZStack {
-                Ring(value: score, width: 9)
-                Text("\(Int((score * 100).rounded()))%").font(.headline.monospacedDigit())
-            }
-            .frame(width: 78, height: 78)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Progresso do dia: \(Int((score * 100).rounded())) por cento")
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("\(litros(log.waterMl)) de \(litros(store.data.settings.waterGoalMl))", systemImage: "drop.fill")
-                        .foregroundStyle(Color.agua)
-                    Spacer()
-                    if streak > 0 {
-                        Label("\(streak)", systemImage: "flame.fill").foregroundStyle(.orange)
-                            .accessibilityLabel("Sequência de \(streak) dias")
-                    }
+        return HStack(spacing: 14) {
+            PlumbView(pending: missed)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Text(missed == 0 ? "No prumo" : missed == 1 ? "1 em aberto" : "\(missed) em aberto")
+                    .font(.system(.title, design: .rounded, weight: .bold)).contentTransition(.numericText())
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { stats(done, blocks.count, log.waterMl, goal) }
+                    VStack(alignment: .leading, spacing: 4) { stats(done, blocks.count, log.waterMl, goal) }
                 }
-                .font(.subheadline.weight(.semibold))
-                ProgressView(value: min(1, Double(log.waterMl) / Double(max(1, store.data.settings.waterGoalMl))))
-                    .tint(.agua)
+                if streak > 1 { Label("\(streak) dias seguidos", systemImage: "flame.fill").font(.subheadline).foregroundStyle(.orange) }
             }
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func stats(_ done: Int, _ total: Int, _ ml: Int, _ goal: Int) -> some View {
+        Label { Text("\(done) de \(total)") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) }
+            .font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon).lineLimit(1)
+            .accessibilityLabel("\(done) de \(total) blocos")
+        Label { Text("\(litros(ml)) de \(litros(goal))") } icon: { Image(systemName: "drop.fill").foregroundStyle(Color.agua) }
+            .font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon).lineLimit(1)
     }
 
     @ViewBuilder private var notices: some View {
@@ -75,7 +93,7 @@ struct TodayView: View {
         }
         if notificationsOff {
             Section {
-                Button {
+                Button("Ativar lembretes", systemImage: "bell.badge") {
                     Task {
                         if await Notifier.shared.requestPermission() {
                             notificationsOff = false
@@ -84,102 +102,112 @@ struct TodayView: View {
                             await UIApplication.shared.open(url)
                         }
                     }
-                } label: {
-                    Label("Lembretes desligados. Toque para ativar.", systemImage: "bell.slash.fill")
                 }
-            }
+            } footer: { Text("Sem permissão de notificações, o \(AppInfo.name) não consegue te avisar.") }
         }
     }
 
     // MARK: Linha do tempo
 
     private enum Entry: Identifiable {
-        case block(RoutineBlock, Date)
+        case block(RoutineBlock, Date, Date, BlockStatus?)
         case event(CalendarService.Event)
         var id: String {
             switch self {
-            case .block(let b, _): b.id.uuidString
+            case .block(let b, _, _, _): b.id.uuidString
             case .event(let e): e.id
             }
         }
         var start: Date {
             switch self {
-            case .block(_, let d): d
-            case .event(let e): e.allDay ? .distantPast : e.start
+            case .block(_, let s, _, _): s
+            case .event(let e): e.start
+            }
+        }
+        var end: Date {
+            switch self {
+            case .block(_, _, let e, _): e
+            case .event(let e): e.end
             }
         }
     }
 
-    private func timeline(_ now: Date) -> some View {
+    /// O que falta vem primeiro; o que já foi resolvido sai do caminho.
+    private struct Groups {
+        var now: [Entry] = [], next: [Entry] = [], missed: [Entry] = [], done: [Entry] = []
+        init(_ all: [Entry], _ date: Date) {
+            for e in all {
+                if case .block(_, _, _, let status) = e, status != nil { done.append(e) }
+                else if e.start > date { next.append(e) }
+                else if e.end > date { now.append(e) }
+                else if case .block = e { missed.append(e) }
+                else { done.append(e) }
+            }
+        }
+    }
+
+    private func entries(_ now: Date) -> [Entry] {
         let key = store.today, clock = store.clock
-        let entries = (store.data.blocks(on: key, clock).map { Entry.block($0, clock.date(key, minute: $0.startMinute)) }
-            + calendar.events.map(Entry.event)).sorted { $0.start < $1.start }
-        return Section("Rotina de hoje") {
-            if entries.isEmpty {
-                Button { router.tab = .rotina } label: { Label("Nada para hoje. Montar rotina", systemImage: "plus") }
-            }
-            ForEach(entries) { entry in
-                switch entry {
-                case .block(let b, let start): blockRow(b, start, now)
-                case .event(let e): eventRow(e)
-                }
-            }
+        let blocks = store.data.blocks(on: key, clock).map { b -> Entry in
+            let start = clock.date(key, minute: b.startMinute)
+            return .block(b, start, start.addingTimeInterval(Double(b.durationMinutes) * 60), store.data.status(b.id, on: key))
+        }
+        return (blocks + calendar.events.map(Entry.event)).sorted { $0.start < $1.start }
+    }
+
+    @ViewBuilder private func section(_ title: String, _ list: [Entry], _ now: Date) -> some View {
+        if !list.isEmpty { Section(title) { ForEach(list) { row($0, now) } } }
+    }
+
+    @ViewBuilder private func row(_ entry: Entry, _ now: Date) -> some View {
+        switch entry {
+        case .block(let b, let start, let end, let status): blockRow(b, start, end, status)
+        case .event(let e): eventRow(e)
         }
     }
 
-    private func blockRow(_ b: RoutineBlock, _ start: Date, _ now: Date) -> some View {
-        let key = store.today
-        let status = store.data.status(b.id, on: key)
-        let end = start.addingTimeInterval(Double(b.durationMinutes) * 60)
-        let isNow = status == nil && start <= now && now < end
-        let late = status == nil && now >= end
+    private func blockRow(_ b: RoutineBlock, _ start: Date, _ end: Date, _ status: BlockStatus?) -> some View {
         let conflict = status == nil ? calendar.conflict(start, end) : nil
+        let note = status == .offPlan ? "Fora do plano" : status == .skipped ? "Pulado" : nil
         return HandRow {
-            CategoryBadge(category: b.category)
+            CategoryIcon(category: b.category)
             VStack(alignment: .leading, spacing: 2) {
-                Text(b.title).font(.body.weight(.semibold))
-                    .strikethrough(status == .skipped).foregroundStyle(status == nil ? .primary : .secondary)
-                HStack(spacing: 6) {
-                    Text("\(start.hhmm)–\(end.hhmm)").monospacedDigit()
-                    if isNow { Text("agora").fontWeight(.bold).foregroundStyle(b.category.color) }
-                    if late { Text("em aberto").foregroundStyle(.orange) }
-                    if status == .offPlan { Text("fora do plano") }
-                    if status == .skipped { Text("pulado") }
-                }
-                .font(.subheadline).foregroundStyle(.secondary)
+                Text(b.title).foregroundStyle(status == nil ? .primary : .secondary)
+                Text(note ?? "\(start.hhmm) – \(end.hhmm)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                 if let conflict {
-                    Label("Bate com \(conflict.title)", systemImage: "calendar.badge.exclamationmark")
-                        .font(.caption).foregroundStyle(.orange).lineLimit(1)
+                    Label("Bate com \(conflict.title)", systemImage: "calendar.badge.exclamationmark").font(.footnote).foregroundStyle(.orange)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } target: {
-            CheckButton(label: b.title, done: status != nil, color: b.category.color,
-                        icon: status == .skipped ? "forward.circle.fill" : status == .offPlan ? "circle.lefthalf.filled" : "checkmark.circle.fill") {
+            CheckButton(label: b.title, done: status != nil, color: status == .skipped ? .gray : b.category.color,
+                        icon: status == .skipped ? "forward.circle.fill" : "checkmark.circle.fill") {
                 if status != nil { set(b, nil) } else { Task { await Actions.complete(b.id) } }
             }
         }
         .contextMenu {
-            if b.category.hasTimer { Button("Iniciar timer", systemImage: "play.fill") { begin(b) } }
-            if b.category == .refeicao { Button("Fora do plano", systemImage: "arrow.triangle.branch") { set(b, .offPlan) } }
-            Button("Pular hoje", systemImage: "forward.fill") { set(b, .skipped) }
-            Button("Editar", systemImage: "pencil") { editing = b }
+            if status == nil, b.category.hasTimer { Button("Iniciar timer", systemImage: "play.fill") { begin(b) } }
+            if b.category == .refeicao { Button("Comi fora do plano", systemImage: "arrow.triangle.branch") { set(b, .offPlan) } }
+            if status == nil { Button("Pular hoje", systemImage: "forward.fill") { set(b, .skipped) } }
+            Button("Editar bloco", systemImage: "pencil") { editing = b }
         }
         .swipeActions(edge: .trailing) {
-            Button("Pular") { set(b, .skipped) }.tint(.gray)
-            if b.category == .refeicao { Button("Fora do plano") { set(b, .offPlan) }.tint(.orange) }
+            if status == nil {
+                Button("Pular") { set(b, .skipped) }.tint(.gray)
+                if b.category == .refeicao { Button("Fora do plano") { set(b, .offPlan) }.tint(.orange) }
+            }
         }
         .swipeActions(edge: .leading) {
-            if b.category.hasTimer { Button("Iniciar") { begin(b) }.tint(b.category.color) }
+            if status == nil, b.category.hasTimer { Button("Iniciar", systemImage: "play.fill") { begin(b) }.tint(.accentColor) }
         }
     }
 
     private func eventRow(_ e: CalendarService.Event) -> some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 2).fill(e.color).frame(width: 4, height: 34).padding(.horizontal, 18)
+            Image(systemName: "calendar").font(.callout.weight(.semibold)).foregroundStyle(e.color).frame(width: 34)
             VStack(alignment: .leading, spacing: 2) {
-                Text(e.title).font(.body)
-                Text(e.allDay ? "Dia todo" : "\(e.start.hhmm)–\(e.end.hhmm)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                Text(e.title)
+                Text(e.allDay ? "Dia todo" : "\(e.start.hhmm) – \(e.end.hhmm)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .accessibilityElement(children: .combine)
@@ -187,33 +215,7 @@ struct TodayView: View {
 
     @ViewBuilder private var tasks: some View {
         let list = store.data.tasksForToday(store.today)
-        if !list.isEmpty {
-            Section("Tarefas de hoje") { ForEach(list) { TaskRow(task: $0) } }
-        }
-    }
-
-    // MARK: Área do polegar
-
-    private func bar(_ now: Date) -> some View {
-        ThumbBar {
-            WaterButton()
-            if let s = store.data.session {
-                Button { router.tab = .foco } label: { Label(s.title, systemImage: "timer") }
-                    .buttonStyle(BigButtonStyle(color: s.category.color))
-            } else if let b = store.data.currentBlock(now, store.clock) ?? store.data.nextBlock(now, store.clock) {
-                if b.category.hasTimer {
-                    Button { begin(b) } label: { Label("Iniciar \(b.title)", systemImage: "play.fill") }
-                        .buttonStyle(BigButtonStyle(color: b.category.color))
-                } else {
-                    Button { Task { await Actions.complete(b.id) } } label: { Label(b.title, systemImage: "checkmark") }
-                        .buttonStyle(BigButtonStyle(color: b.category.color))
-                        .accessibilityLabel("Marcar \(b.title) como feito")
-                }
-            } else {
-                Button { router.tab = .foco } label: { Label("Foco livre", systemImage: "timer") }
-                    .buttonStyle(BigButtonStyle(color: .indigo))
-            }
-        }
+        if !list.isEmpty { Section("Tarefas") { ForEach(list) { TaskRow(task: $0) } } }
     }
 
     private func set(_ b: RoutineBlock, _ status: BlockStatus?) {
@@ -222,56 +224,6 @@ struct TodayView: View {
 
     private func begin(_ b: RoutineBlock) {
         store.apply { d, now, clock in d.startSession(block: b, now, clock) }
-        router.tab = .foco
+        router.focusOpen = true
     }
-}
-
-/// Toque soma um copo; segurar abre outras quantidades e desfazer.
-struct WaterButton: View {
-    @Environment(Store.self) private var store
-    var body: some View {
-        let cup = store.data.settings.cupMl
-        let count = store.data.log(store.today).water.count
-        Menu {
-            Button("Desfazer último", systemImage: "arrow.uturn.backward", role: .destructive) {
-                store.apply { d, now, clock in d.undoWater(now, clock) }
-            }.disabled(count == 0)
-            ForEach([750, 500, 350, 200].filter { $0 != cup }, id: \.self) { ml in
-                Button("\(ml) ml", systemImage: "drop") { add(ml) }
-            }
-        } label: {
-            Label("\(cup) ml", systemImage: "plus")
-        } primaryAction: { add(cup) }
-        .menuStyle(.button)
-        .buttonStyle(BigButtonStyle(color: .agua, filled: false))
-        .frame(maxWidth: 130)
-        .sensoryFeedback(.success, trigger: count)
-        .accessibilityLabel("Registrar \(cup) mililitros de água")
-    }
-    private func add(_ ml: Int) { store.apply { d, now, clock in d.addWater(ml, now, clock) } }
-}
-
-struct CheckButton: View {
-    var label: String
-    var done: Bool
-    var color: Color
-    var icon = "checkmark.circle.fill"
-    var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: done ? icon : "circle")
-                .font(.system(size: 30))
-                .foregroundStyle(done ? color : Color.secondary.opacity(0.6))
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 52, height: 52)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.success, trigger: done) { _, new in new }
-        .accessibilityLabel(done ? "Desmarcar \(label)" : "Marcar \(label)")
-    }
-}
-
-extension String {
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
