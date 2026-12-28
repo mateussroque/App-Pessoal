@@ -79,6 +79,10 @@ public struct SessionRecord: Codable, Equatable, Sendable {
     public var category: Category
     public var minutes: Int
     public var at: Date
+
+    public init(title: String, category: Category, minutes: Int, at: Date) {
+        self.title = title; self.category = category; self.minutes = minutes; self.at = at
+    }
 }
 
 public struct DayLog: Codable, Equatable, Sendable {
