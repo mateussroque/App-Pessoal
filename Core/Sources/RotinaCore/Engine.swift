@@ -1,0 +1,204 @@
+import Foundation
+
+public extension AppData {
+    // MARK: Consultas
+
+    func blocks(on key: DayKey, _ clock: DayClock) -> [RoutineBlock] {
+        let wd = clock.weekday(key)
+        return blocks.filter { $0.isActive && $0.weekdays.contains(wd) }
+            .sorted { (DayClock.order($0.startMinute), $0.title) < (DayClock.order($1.startMinute), $1.title) }
+    }
+
+    func log(_ key: DayKey) -> DayLog { days[key] ?? DayLog() }
+
+    func status(_ id: UUID, on key: DayKey) -> BlockStatus? { days[key]?.status[id] }
+
+    /// Bloco pendente que está acontecendo agora (o que começou por último vence).
+    func currentBlock(_ now: Date, _ clock: DayClock) -> RoutineBlock? {
+        let key = clock.key(for: now)
+        return blocks(on: key, clock).last {
+            let start = clock.date(key, minute: $0.startMinute)
+            return status($0.id, on: key) == nil && start <= now
+                && now < start.addingTimeInterval(Double($0.durationMinutes) * 60)
+        }
+    }
+
+    func nextBlock(_ now: Date, _ clock: DayClock) -> RoutineBlock? {
+        let key = clock.key(for: now)
+        return blocks(on: key, clock).first {
+            status($0.id, on: key) == nil && clock.date(key, minute: $0.startMinute) > now
+        }
+    }
+
+    /// Tarefas abertas com prazo hoje ou vencidas, importantes primeiro.
+    func tasksForToday(_ key: DayKey) -> [WorkTask] {
+        tasks.filter { $0.doneAt == nil && ($0.dueDay.map { $0 <= key } ?? false) }.sorted(by: Self.taskOrder)
+    }
+
+    static func taskOrder(_ a: WorkTask, _ b: WorkTask) -> Bool {
+        if a.important != b.important { return a.important }
+        let da = a.dueDay ?? "9999", db = b.dueDay ?? "9999"
+        if da != db { return da < db }
+        let ma = a.dueMinute ?? 9999, mb = b.dueMinute ?? 9999
+        if ma != mb { return ma < mb }
+        return a.createdAt < b.createdAt
+    }
+
+    // MARK: Ações
+
+    /// Atualiza o plano de hoje. Dias passados ficam congelados.
+    mutating func refreshPlan(_ now: Date, _ clock: DayClock) {
+        guard onboarded else { return }
+        let key = clock.key(for: now)
+        days[key, default: DayLog()].plannedIDs = blocks(on: key, clock).map(\.id)
+        days[key]!.waterGoalMl = settings.waterGoalMl
+    }
+
+    mutating func setStatus(_ id: UUID, _ status: BlockStatus?, on key: DayKey) {
+        days[key, default: DayLog()].status[id] = status
+        days[key]!.snoozes[id] = nil
+    }
+
+    mutating func toggleStep(_ id: UUID, _ index: Int, on key: DayKey) {
+        var set = days[key]?.stepsDone[id] ?? []
+        if set.remove(index) == nil { set.insert(index) }
+        days[key, default: DayLog()].stepsDone[id] = set
+    }
+
+    mutating func addWater(_ ml: Int, _ now: Date, _ clock: DayClock) {
+        guard ml > 0 else { return }
+        days[clock.key(for: now), default: DayLog()].water.append(WaterEntry(ml: ml, at: now))
+    }
+
+    mutating func undoWater(_ now: Date, _ clock: DayClock) {
+        _ = days[clock.key(for: now)]?.water.popLast()
+    }
+
+    mutating func addTask(_ title: String, due: DayKey?, _ now: Date) {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        tasks.append(WorkTask(title: t, dueDay: due, createdAt: now))
+    }
+
+    mutating func setTask(_ id: UUID, done: Bool, _ now: Date) {
+        guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
+        tasks[i].doneAt = done ? now : nil
+    }
+
+    mutating func snooze(_ id: UUID, minutes: Int, on key: DayKey, _ now: Date) {
+        days[key, default: DayLog()].snoozes[id] = now.addingTimeInterval(Double(minutes) * 60)
+    }
+
+    // MARK: Sessão (uma por vez)
+
+    mutating func startSession(title: String, category: Category, minutes: Int, blockID: UUID? = nil,
+                               _ now: Date, _ clock: DayClock) {
+        if session != nil { endSession(completed: false, now, clock) }
+        session = ActiveSession(blockID: blockID, title: title, category: category,
+                                startedAt: now, plannedSeconds: Double(max(1, minutes)) * 60)
+    }
+
+    mutating func startSession(block: RoutineBlock, _ now: Date, _ clock: DayClock) {
+        startSession(title: block.title, category: block.category, minutes: block.durationMinutes,
+                     blockID: block.id, now, clock)
+    }
+
+    mutating func togglePause(_ now: Date) {
+        guard var s = session else { return }
+        if let p = s.pausedAt {
+            s.pausedSeconds += now.timeIntervalSince(p)
+            s.pausedAt = nil
+        } else if !s.isOver(now) {
+            s.pausedAt = now
+            s.restEndsAt = nil
+        }
+        session = s
+    }
+
+    mutating func extendSession(minutes: Int, _ now: Date) {
+        guard var s = session else { return }
+        // Já tinha acabado: o intervalo parado não conta como tempo feito.
+        if !s.isPaused, now > s.endDate { s.pausedSeconds += now.timeIntervalSince(s.endDate) }
+        s.plannedSeconds += Double(minutes) * 60
+        session = s
+    }
+
+    mutating func startRest(seconds: Int, _ now: Date) {
+        guard let s = session, !s.isPaused, !s.isOver(now) else { return }
+        session?.restEndsAt = now.addingTimeInterval(Double(seconds))
+    }
+
+    /// Encerra e registra o tempo. `completed` também marca o bloco como feito.
+    mutating func endSession(completed: Bool, _ now: Date, _ clock: DayClock) {
+        guard let s = session else { return }
+        let key = clock.key(for: s.startedAt)
+        let seconds = s.elapsed(now)
+        if seconds >= 60 {
+            days[key, default: DayLog()].sessions.append(
+                SessionRecord(title: s.title, category: s.category, minutes: Int(seconds / 60), at: s.startedAt))
+        }
+        if completed, let id = s.blockID { setStatus(id, .done, on: key) }
+        session = nil
+    }
+
+    // MARK: Progresso
+
+    /// 0…1. Cada bloco vale 1 item e a água vale 1 item. nil = dia sem registro.
+    func score(_ key: DayKey) -> Double? {
+        guard let log = days[key], log.waterGoalMl > 0 else { return nil }
+        let blockPoints = log.plannedIDs.reduce(0.0) { $0 + (log.status[$1]?.points ?? 0) }
+        let water = min(1, Double(log.waterMl) / Double(log.waterGoalMl))
+        return (blockPoints + water) / Double(log.plannedIDs.count + 1)
+    }
+
+    static var goodDay: Double { 0.7 }
+
+    /// Dias seguidos com pelo menos 70%. Hoje só soma; não quebra enquanto não acabou.
+    func streak(_ now: Date, _ clock: DayClock) -> Int {
+        var key = clock.key(for: now)
+        var count = (score(key) ?? 0) >= Self.goodDay ? 1 : 0
+        key = clock.adding(-1, to: key)
+        while (score(key) ?? 0) >= Self.goodDay {
+            count += 1
+            key = clock.adding(-1, to: key)
+        }
+        return count
+    }
+
+    func minutes(_ category: Category, lastDays n: Int, _ now: Date, _ clock: DayClock) -> Int {
+        let today = clock.key(for: now)
+        return (0..<n).reduce(0) { sum, i in
+            sum + log(clock.adding(-i, to: today)).sessions
+                .filter { $0.category == category }.reduce(0) { $0 + $1.minutes }
+        }
+    }
+}
+
+public enum Starter {
+    /// Rotina inicial editável, montada a partir dos horários informados.
+    public static func blocks(wake: Int, sleep: Int, categories: Set<Category>) -> [RoutineBlock] {
+        let uteis: Set<Int> = [2, 3, 4, 5, 6]
+        var out: [RoutineBlock] = []
+        if categories.contains(.refeicao) {
+            out += [
+                RoutineBlock(title: "Café da manhã", category: .refeicao, startMinute: (wake + 30) % 1440, durationMinutes: 30, reminderLead: 0),
+                RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 750, durationMinutes: 45, reminderLead: 0),
+                RoutineBlock(title: "Lanche", category: .refeicao, startMinute: 960, durationMinutes: 20, reminderLead: 0),
+                RoutineBlock(title: "Jantar", category: .refeicao, startMinute: 1170, durationMinutes: 40, reminderLead: 0),
+            ]
+        }
+        if categories.contains(.trabalho) {
+            out.append(RoutineBlock(title: "Prioridades do trabalho", category: .trabalho, weekdays: uteis, startMinute: 540, durationMinutes: 50))
+        }
+        if categories.contains(.treino) {
+            out.append(RoutineBlock(title: "Treino", category: .treino, weekdays: [2, 4, 6], startMinute: 1080, durationMinutes: 60, reminderLead: 15))
+        }
+        if categories.contains(.estudo) {
+            out.append(RoutineBlock(title: "Estudo", category: .estudo, weekdays: uteis, startMinute: 1230, durationMinutes: 50))
+        }
+        if categories.contains(.pessoal) {
+            out.append(RoutineBlock(title: "Preparar o amanhã", category: .pessoal, startMinute: (sleep - 45 + 1440) % 1440, durationMinutes: 15))
+        }
+        return out
+    }
+}
