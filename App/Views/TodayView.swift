@@ -14,20 +14,20 @@ struct TodayView: View {
     var body: some View {
         TimelineView(.everyMinute) { _ in
             let now = Date()
-            let groups = Groups(entries(now), now)
+            let groups = Groups(entries(), now)
             NavigationStack {
                 List {
                     Section { header(now, missed: groups.missed.count + overdue) }
                     notices
-                    section("Agora", groups.now, now)
-                    section("Ficou em aberto", groups.missed, now)
-                    section("A seguir", groups.next, now)
-                    section("Dia todo", groups.allDay, now)
+                    section("Agora", groups.now)
+                    section("Ficou em aberto", groups.missed)
+                    section("A seguir", groups.next)
+                    section("Dia todo", groups.allDay)
                     tasks
                     if (groups.now.isEmpty && groups.next.isEmpty) || now >= windDown { tomorrow }
                     if !groups.done.isEmpty {
                         Section {
-                            DisclosureGroup(isExpanded: $showDone) { ForEach(groups.done) { row($0, now) } } label: {
+                            DisclosureGroup(isExpanded: $showDone) { ForEach(groups.done) { row($0) } } label: {
                                 Text("Resolvidos").badge(groups.done.count)
                             }
                         }
@@ -74,8 +74,15 @@ struct TodayView: View {
 
     // MARK: Resumo do dia
 
+    private func headline(missed: Int, off: Bool, free: Bool) -> String {
+        if missed > 0 { return "\(missed) em aberto" }
+        if off { return "Dia de folga" }
+        return free ? "Dia livre" : "No prumo"
+    }
+
     private func header(_ now: Date, missed: Int) -> some View {
-        let log = store.data.log(store.today), goal = store.data.settings.waterGoalMl
+        let log = store.data.log(store.today)
+        let goal = store.data.settings.waterGoalMl
         let blocks = store.data.blocks(on: store.today, store.clock)
         let done = blocks.filter { [.done, .offPlan].contains(log.status[$0.id]) }.count
         let streak = store.data.streak(now, store.clock)
@@ -84,7 +91,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
                     .font(.subheadline).foregroundStyle(.secondary)
-                Text(missed == 0 && log.off ? "Dia de folga" : missed == 0 && blocks.isEmpty ? "Dia livre" : missed == 0 ? "No prumo" : missed == 1 ? "1 em aberto" : "\(missed) em aberto")
+                Text(headline(missed: missed, off: log.off, free: blocks.isEmpty))
                     .font(.system(.title, design: .rounded, weight: .bold)).contentTransition(.numericText())
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 14) { stats(done, blocks.count, log.waterMl, goal) }
@@ -164,7 +171,11 @@ struct TodayView: View {
 
     /// O que falta vem primeiro; o que já foi resolvido sai do caminho.
     private struct Groups {
-        var now: [Entry] = [], next: [Entry] = [], missed: [Entry] = [], done: [Entry] = [], allDay: [Entry] = []
+        var now: [Entry] = []
+        var next: [Entry] = []
+        var missed: [Entry] = []
+        var done: [Entry] = []
+        var allDay: [Entry] = []
         init(_ all: [Entry], _ date: Date) {
             for e in all {
                 if case .block(_, _, _, let status) = e, status != nil { done.append(e) }
@@ -177,7 +188,7 @@ struct TodayView: View {
         }
     }
 
-    private func entries(_ now: Date) -> [Entry] {
+    private func entries() -> [Entry] {
         let key = store.today, clock = store.clock
         let blocks = store.data.blocks(on: key, clock).map { b -> Entry in
             let start = clock.date(key, minute: b.startMinute)
@@ -186,11 +197,11 @@ struct TodayView: View {
         return (blocks + calendar.events.map(Entry.event)).sorted { $0.start < $1.start }
     }
 
-    @ViewBuilder private func section(_ title: String, _ list: [Entry], _ now: Date) -> some View {
-        if !list.isEmpty { Section(title) { ForEach(list) { row($0, now) } } }
+    @ViewBuilder private func section(_ title: String, _ list: [Entry]) -> some View {
+        if !list.isEmpty { Section(title) { ForEach(list) { row($0) } } }
     }
 
-    @ViewBuilder private func row(_ entry: Entry, _ now: Date) -> some View {
+    @ViewBuilder private func row(_ entry: Entry) -> some View {
         switch entry {
         case .block(let b, let start, let end, let status): blockRow(b, start, end, status)
         case .event(let e): eventRow(e)

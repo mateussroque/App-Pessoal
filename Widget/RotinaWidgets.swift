@@ -57,7 +57,8 @@ struct NowWidgetView: View {
 
     var body: some View {
         if let s = entry.snapshot, !s.isExpired(entry.date, DayClock()) {
-            let items = s.upcoming(entry.date), missed = s.missed(entry.date, DayClock())
+            let items = s.upcoming(entry.date)
+            let missed = s.missed(entry.date, DayClock())
             if let first = items.first {
                 if family == .accessoryRectangular {
                     VStack(alignment: .leading) {

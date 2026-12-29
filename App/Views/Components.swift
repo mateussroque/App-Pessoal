@@ -195,7 +195,7 @@ struct BackupImporter: ViewModifier {
                     do { try store.importData(raw); message = "Backup restaurado." } catch { message = "Esse arquivo não é um backup válido." }
                 }
             }
-            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
+            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK", role: .cancel) { message = nil } }
     }
 }
 

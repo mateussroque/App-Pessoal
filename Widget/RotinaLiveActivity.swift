@@ -86,7 +86,10 @@ private struct Countdown: View {
         }
     }
 
-    private var target: Date? { stale ? (s.restEnd == nil ? nil : s.end) : (s.restEnd ?? s.end) }
+    private var target: Date? {
+        guard stale else { return s.restEnd ?? s.end }
+        return s.restEnd == nil ? nil : s.end
+    }
 }
 
 private struct Controls: View {

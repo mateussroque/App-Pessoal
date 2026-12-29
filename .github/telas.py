@@ -1,7 +1,7 @@
 """Mostra as capturas dos testes no log, reduzidas, para conferência sem baixar o artefato."""
-import base64, json, pathlib, subprocess, sys
+import base64, json, pathlib, subprocess
 
-root = pathlib.Path(sys.argv[1])
+root = pathlib.Path(__file__).resolve().parent.parent / "build" / "telas"
 for test in json.loads((root / "manifest.json").read_text()):
     for a in test.get("attachments", []):
         name = a.get("suggestedHumanReadableName", "")

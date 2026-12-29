@@ -52,6 +52,14 @@ struct NowBar: View {
         }
     }
 
+    private func statusText(_ s: ActiveSession, _ now: Date) -> String {
+        let left = clockText(s.remaining(now))
+        if s.isPaused { return "Pausado, \(left)" }
+        if s.isOver(now) { return "Tempo concluído" }
+        if let rest = s.restEndsAt, rest > now { return "Descanso, \(clockText(rest.timeIntervalSince(now)))" }
+        return left
+    }
+
     private func info(_ now: Date) -> some View {
         HStack(spacing: 10) {
             if let s = store.data.session {
@@ -60,9 +68,7 @@ struct NowBar: View {
                     Image(systemName: s.category.icon).font(.caption.weight(.bold)).foregroundStyle(s.category.color)
                 }
                 .frame(width: 32, height: 32)
-                let rest = s.restEndsAt.flatMap { $0 > now ? $0.timeIntervalSince(now) : nil }
-                texts(s.title, s.isPaused ? "Pausado, \(clockText(s.remaining(now)))"
-                    : s.isOver(now) ? "Tempo concluído" : rest.map { "Descanso, \(clockText($0))" } ?? clockText(s.remaining(now)))
+                texts(s.title, statusText(s, now))
             } else if let (b, isNow) = block(now) {
                 Image(systemName: b.category.icon).font(.callout.weight(.semibold)).foregroundStyle(b.category.color).frame(width: 32, height: 32)
                 texts(b.title, isNow ? "Agora, até \(hhmm((b.startMinute + b.durationMinutes) % 1440))" : "Próximo, às \(hhmm(b.startMinute))")

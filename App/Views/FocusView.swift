@@ -71,6 +71,12 @@ private struct RunningView: View {
         }
     }
 
+    private func statusText(over: Bool, resting: Bool) -> String {
+        if resting { return "Descanso" }
+        if over { return "Tempo concluído" }
+        return session.isPaused ? "Pausado" : "Até \(session.endDate.hhmm)"
+    }
+
     private func dial(_ now: Date, over: Bool, rest: Date?) -> some View {
         ZStack {
             Ring(value: session.elapsed(now) / session.plannedSeconds, color: session.category.color, width: 12)
@@ -78,7 +84,7 @@ private struct RunningView: View {
                 Text(clockText(rest?.timeIntervalSince(now) ?? session.remaining(now)))
                     .font(.system(size: 64, weight: .semibold, design: .rounded)).monospacedDigit()
                     .minimumScaleFactor(0.5).lineLimit(1).contentTransition(.numericText(countsDown: true))
-                Text(rest != nil ? "Descanso" : over ? "Tempo concluído" : session.isPaused ? "Pausado" : "Até \(session.endDate.hhmm)")
+                Text(statusText(over: over, resting: rest != nil))
                     .foregroundStyle(.secondary)
             }
             .padding(typeSize.isAccessibilitySize ? 22 : 36)

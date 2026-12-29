@@ -32,7 +32,12 @@ struct SummaryView: View {
             .nowBarInset()
         }
         .modifier(BackupImporter(isPresented: $importing))
-        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
+        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK", role: .cancel) { message = nil } }
+    }
+
+    private func durationText(_ m: Int) -> String {
+        if m < 60 { return "\(m) min" }
+        return m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
     }
 
     private var week: some View {
@@ -53,7 +58,8 @@ struct SummaryView: View {
                 }
                 HStack {
                     ForEach(days, id: \.self) { key in
-                        let score = store.data.score(key), isGood = (score ?? 0) >= AppData.goodDay
+                        let score = store.data.score(key)
+                        let isGood = (score ?? 0) >= AppData.goodDay
                         VStack(spacing: 6) {
                             ZStack {
                                 Ring(value: score ?? 0, color: isGood ? .green : .prumo, width: 5)
@@ -82,7 +88,7 @@ struct SummaryView: View {
                     CategoryIcon(category: c)
                     Text(c.label)
                     Spacer()
-                    Text(m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min").foregroundStyle(.secondary).monospacedDigit()
+                    Text(durationText(m)).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
         }

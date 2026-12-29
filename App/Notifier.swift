@@ -8,8 +8,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private var center: UNUserNotificationCenter { .current() }
 
     private enum Action {
-        static let start = "start", done = "done", offPlan = "offPlan", skip = "skip", snooze = "snooze"
-        static let water = "water", extend = "extend", finish = "finish", resume = "resume", later = "later"
+        static let start = "start"
+        static let done = "done"
+        static let offPlan = "offPlan"
+        static let skip = "skip"
+        static let snooze = "snooze"
+        static let water = "water"
+        static let extend = "extend"
+        static let finish = "finish"
+        static let resume = "resume"
+        static let later = "later"
     }
 
     func setUp() {

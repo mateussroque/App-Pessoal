@@ -81,7 +81,9 @@ private struct QuickTask: View {
 
     private func add() {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        let title = text, choice = due, at = due == .semData ? nil : minute
+        let title = text
+        let choice = due
+        let at = due == .semData ? nil : minute
         store.apply { d, now, clock in
             let today = clock.key(for: now)
             d.addTask(title, due: choice == .hoje ? today : choice == .amanha ? clock.adding(1, to: today) : nil, now)

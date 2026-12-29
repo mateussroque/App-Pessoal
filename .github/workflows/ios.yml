@@ -27,7 +27,7 @@ jobs:
       - name: Gerar projeto
         run: |
           mkdir -p build
-          curl -fsSL -o build/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          curl -fsSL --proto '=https' --tlsv1.2 -o build/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
           unzip -q build/xcodegen.zip -d build && build/xcodegen/bin/xcodegen generate
       - name: Compilar para iPhone
         run: |
@@ -63,7 +63,7 @@ jobs:
         if: always()
         run: |
           xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/telas
-          python3 .github/telas.py build/telas
+          python3 .github/telas.py
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: telas, path: build/telas, if-no-files-found: ignore }
