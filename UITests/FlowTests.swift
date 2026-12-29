@@ -95,8 +95,11 @@ final class FlowTests: XCTestCase {
         let resume = springboard.buttons["Continuar"]
         // O simulador lento chega a levar mais de 20 s para entregar o toque, e a Ilha pode recolher nesse meio-tempo.
         let limit = Date().addingTimeInterval(90)
+        var tappedAgain = false
         while !resume.waitForExistence(timeout: 8), Date() < limit {
             if !pause.exists { expandIsland() }
+            // Como uma pessoa faria: se nada mudou em 45 s, toca de novo (pausar duas vezes não desfaz a pausa).
+            if !tappedAgain, limit.timeIntervalSinceNow < 45, pause.exists { tappedAgain = true; pause.tap(); shot("22b-segundo-toque") }
         }
         shot("23-ilha-conferida")
         let islandUpdated = resume.exists

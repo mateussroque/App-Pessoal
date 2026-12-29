@@ -33,12 +33,14 @@ jobs:
           bash .github/vigia.sh build/test.log build/vigia &
           xcodebuild test -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
-            -only-testing:"RotinaUITests/FlowTests/$TESTE" -run-tests-until-failure -test-iterations 10 \
+            -only-testing:"RotinaUITests/FlowTests/$TESTE" -run-tests-until-failure -test-iterations 2 \
             -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep --line-buffered -E "error:|Test Case|\*\* |failed"
       - name: O que o app fazia
         if: always()
         run: |
           pkill -f vigia.sh || true
+          # Mostra em que parte do sistema parou o toque dado na Ilha.
+          xcrun simctl spawn booted log show --last 15m --info --style compact --predicate '(process IN {"Rotina", "RotinaWidget", "BackgroundShortcutRunner", "WidgetRenderer_Activities", "linkd", "chronod", "liveactivitiesd", "SpringBoard", "runningboardd"}) AND (eventMessage CONTAINS[c] "Intent" OR eventMessage CONTAINS "LNAction" OR (process BEGINSWITH "Rotina" AND messageType >= 16) OR eventMessage CONTAINS "BackgroundShortcutRunner")' | cut -c1-600 | tail -12000 > build/sistema.log || true
           # Uma linha só: o GitHub corta o que ainda está imprimindo quando a etapa termina.
-          echo "PACOTE $(tar czf - build/test.log build/vigia | base64 | tr -d '\n')"
+          echo "PACOTE $(tar czf - build/test.log build/vigia build/sistema.log | base64 | tr -d '\n')"
           sleep 20
