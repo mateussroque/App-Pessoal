@@ -5,6 +5,7 @@ struct OnboardingView: View {
     @Environment(Store.self) private var store
     @State private var step = 0
     @State private var settings = Settings()
+    @State private var restoring = false
     @State private var categories = Set(RotinaCore.Category.allCases)
 
     var body: some View {
@@ -28,10 +29,14 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
+        .modifier(BackupImporter(isPresented: $restoring))
     }
 
     private var categoriesStep: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let problem = store.problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.red)
+            }
             title("O que entra na sua rotina?", "Vou montar uma base com horários. Você ajusta tudo depois.")
             ForEach(RotinaCore.Category.allCases, id: \.self) { c in
                 let on = categories.contains(c)
@@ -48,6 +53,8 @@ struct OnboardingView: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
+            Button("Já uso o \(AppInfo.name): restaurar backup") { restoring = true }
+                .font(.subheadline).frame(maxWidth: .infinity, minHeight: 44)
         }
         .padding(.horizontal, 16).padding(.bottom, 12)
     }

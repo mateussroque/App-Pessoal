@@ -37,9 +37,11 @@ struct NowBar: View {
         TimelineView(.periodic(from: .now, by: store.data.session == nil ? 20 : 1)) { _ in
             let now = Date()
             HandRow {
-                Button { router.focusOpen = true } label: { info(now).contentShape(.rect) }
+                Button {
+                    if store.data.session == nil, let (b, _) = block(now) { router.sheet = .block(b.id, store.today) } else { router.sheet = .focus }
+                } label: { info(now).contentShape(.rect) }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Abre o timer")
+                    .accessibilityHint("Abre os detalhes")
             } target: {
                 HStack(spacing: 4) {
                     mainAction(now)
@@ -66,7 +68,7 @@ struct NowBar: View {
                 texts(b.title, isNow ? "Agora, até \(hhmm((b.startMinute + b.durationMinutes) % 1440))" : "Próximo, às \(hhmm(b.startMinute))")
             } else {
                 Image(systemName: "timer").font(.callout.weight(.semibold)).foregroundStyle(.tint).frame(width: 32, height: 32)
-                texts("Foco livre", "Nada mais na rotina de hoje")
+                texts("Foco livre", store.data.log(store.today).off ? "Hoje é folga" : "Nada mais na rotina de hoje")
             }
             Spacer(minLength: 0)
         }
@@ -87,17 +89,17 @@ struct NowBar: View {
             } else {
                 icon(s.isPaused ? "play.fill" : "pause.fill", s.isPaused ? "Continuar" : "Pausar") { Task { await Actions.session(.togglePause) } }
             }
-        } else if let (b, _) = block(now) {
+        } else if let (b, isNow) = block(now) {
             if b.category.hasTimer {
                 icon("play.fill", "Iniciar \(b.title)") {
                     store.apply { d, now, clock in d.startSession(block: b, now, clock) }
-                    router.focusOpen = true
+                    router.sheet = .focus
                 }
-            } else {
+            } else if isNow { // refeição futura não se marca por engano
                 icon("checkmark", "Marcar \(b.title) como feito") { Task { await Actions.complete(b.id) } }
             }
         } else {
-            icon("play.fill", "Escolher foco livre") { router.focusOpen = true }
+            icon("play.fill", "Escolher foco livre") { router.sheet = .focus }
         }
     }
 

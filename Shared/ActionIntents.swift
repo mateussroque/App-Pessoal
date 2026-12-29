@@ -43,6 +43,23 @@ struct SessionIntent: LiveActivityIntent {
 
 enum SessionAction: String { case togglePause, finish, extend, rest }
 
+struct StartBlockIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Iniciar bloco"
+    static var isDiscoverable = false
+
+    @Parameter(title: "Bloco") var blockID: String
+
+    init() {}
+    init(_ id: String) { blockID = id }
+
+    func perform() async throws -> some IntentResult {
+        #if MAIN_APP
+        if let id = UUID(uuidString: blockID) { await Actions.start(id) }
+        #endif
+        return .result()
+    }
+}
+
 struct CompleteBlockIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Marcar como feito"
     static var isDiscoverable = false

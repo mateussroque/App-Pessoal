@@ -7,8 +7,22 @@ final class Router {
     static let shared = Router()
     enum Tab: Hashable { case hoje, tarefas, rotina, resumo }
     var tab: Tab = .hoje
-    /// Folha do timer: em andamento, mostra a sessão; parada, a escolha de foco livre.
-    var focusOpen = false
+
+    /// Uma folha por vez para o app inteiro. Trocar o valor troca a folha.
+    enum Sheet: Identifiable, Equatable {
+        /// Timer: em andamento, mostra a sessão; parado, a escolha de foco livre.
+        case focus
+        case block(UUID, DayKey)
+        case edit(RoutineBlock, weekday: Int)
+        var id: String {
+            switch self {
+            case .focus: "foco"
+            case .block(let id, let day): "bloco-\(id)-\(day)"
+            case .edit(let b, let wd): "editar-\(b.id)-\(wd)"
+            }
+        }
+    }
+    var sheet: Sheet?
 }
 
 @main
@@ -31,7 +45,7 @@ struct RotinaApp: App {
                 .environment(CalendarService.shared)
                 .environment(\.locale, Locale(identifier: "pt_BR"))
                 .onOpenURL { url in
-                    if url.host() == "foco" { Router.shared.focusOpen = true } else { Router.shared.tab = .hoje }
+                    if url.host() == "foco" { Router.shared.sheet = .focus } else { Router.shared.tab = .hoje }
                 }
         }
         .onChange(of: phase) { _, new in
@@ -73,6 +87,12 @@ struct RootView: View {
                 SummaryView().tabItem { Label("Resumo", systemImage: "chart.bar.fill") }.tag(Router.Tab.resumo)
             }
             .modifier(NowAccessory())
-            .sheet(isPresented: $router.focusOpen) { FocusSheet() }
+            .sheet(item: $router.sheet) { sheet in
+                switch sheet {
+                case .focus: FocusSheet()
+                case .block(let id, let day): BlockSheet(id: id, day: day)
+                case .edit(let b, let wd): BlockEditor(block: b, weekday: wd)
+                }
+            }
     }
 }

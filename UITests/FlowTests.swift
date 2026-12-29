@@ -117,13 +117,13 @@ final class FlowTests: XCTestCase {
         app.buttons["Concluir"].tap()
         sleep(1)
         shot("25-estudo-feito")
-        let past = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Já passou'")).firstMatch
+        let past = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Resolvidos'")).firstMatch
         for _ in 0..<4 where !past.exists { app.swipeUp() }
-        XCTAssertTrue(past.exists, "o estudo concluído deveria ir para Já passou")
+        XCTAssertTrue(past.exists, "o estudo concluído deveria ir para Resolvidos")
     }
 
     func testDarkAndLargeText() {
-        app.launchArguments = ["-uiReset", "-uiDia", "-uiDark"]
+        app.launchArguments = ["-uiReset", "-uiDia", "-uiDark", "-uiExpira"]
         app.launchEnvironment["TZ"] = zone(hour: 20)
         app.launch()
         sleep(2)
@@ -155,6 +155,13 @@ final class FlowTests: XCTestCase {
                 app.buttons["Descanso"].tap()
                 sleep(1)
                 shot("45-treino-descanso")
+                XCUIDevice.shared.press(.home)
+                sleep(5)
+                expandIsland()
+                sleep(1)
+                shot("48-ilha-treino")
+                XCTAssertTrue(springboard.buttons["Descanso"].waitForExistence(timeout: 5))
+                XCTAssertFalse(springboard.buttons["Concluir"].exists, "Concluir não pode ficar ao lado de Descanso no meio do treino")
             }
             if hour == 22 {
                 app.swipeUp()
@@ -168,6 +175,50 @@ final class FlowTests: XCTestCase {
             }
             app.terminate()
         }
+    }
+
+    /// O dia que não sai como planejado: adiar, folgar e mudar só um dia da semana.
+    func testWhenPlansChange() {
+        app.launchArguments = ["-uiReset", "-uiDia"]
+        app.launchEnvironment["TZ"] = zone(hour: 12)
+        app.launch()
+        let snack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lanche'")).firstMatch
+        XCTAssertTrue(snack.waitForExistence(timeout: 10))
+        snack.tap()
+        XCTAssertTrue(app.buttons["+30 min"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("60-bloco")
+        app.buttons["+30 min"].tap()
+        let moved = app.buttons.matching(NSPredicate(format: "label CONTAINS '16:30' AND label CONTAINS 'só hoje'")).firstMatch
+        XCTAssertTrue(moved.waitForExistence(timeout: 5), "adiar deveria mudar o horário só hoje")
+        shot("61-adiado")
+
+        app.tabBars.buttons["Rotina"].tap()
+        let lunch = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Almoço' AND label CONTAINS '12:30' AND label CONTAINS 'min'")).firstMatch
+        XCTAssertTrue(lunch.waitForExistence(timeout: 5))
+        lunch.tap()
+        app.steppers.buttons.element(boundBy: 1).tap()
+        app.buttons["Salvar"].tap()
+        let onlyThisDay = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Só '")).firstMatch
+        XCTAssertTrue(onlyThisDay.waitForExistence(timeout: 5), "deveria perguntar se muda só este dia")
+        sleep(1)
+        shot("62-so-este-dia")
+        onlyThisDay.tap()
+        XCTAssertTrue(app.staticTexts["50 min"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        shot("63-rotina-alterada")
+
+        app.tabBars.buttons["Hoje"].tap()
+        let off = app.buttons["Tirar folga"]
+        for _ in 0..<5 where !off.exists || !off.isHittable { app.swipeUp() }
+        off.tap()
+        sleep(1)
+        shot("64-folga-opcoes")
+        app.buttons["Só hoje"].tap()
+        XCTAssertTrue(app.buttons["Voltar à rotina"].waitForExistence(timeout: 5))
+        app.swipeDown()
+        sleep(1)
+        shot("65-folga")
     }
 
     /// Notificação real: chega com o app fechado e resolve o item sem abri-lo.

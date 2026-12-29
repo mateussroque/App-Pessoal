@@ -18,7 +18,12 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 2. **Durante o dia:** a Ilha mostra o bloco atual ou o próximo. O lembrete permite iniciar, marcar ou adiar sem abrir o app.
 3. **Em foco:** a Ilha mostra a contagem, com pausar, descanso, +5 min e concluir.
 4. **Ao fim do bloco:** se ficou em aberto, o app pergunta uma vez se você conseguiu. Refeição avisa só na hora.
-5. **Noite:** 30 min antes de dormir, chega um aviso com o que ficou pendente.
+5. **Noite:** 30 min antes de dormir, chega um aviso com o que ficou pendente. Duas horas antes, **Hoje** já mostra o amanhã.
+
+**Quando o dia sai do plano**
+- **Atrasou:** toque no bloco e escolha +30 min, +1 h ou um horário. Vale só naquele dia.
+- **Mudou só um dia da semana:** ao salvar em Rotina, escolha entre só aquele dia ou todos.
+- **Doente ou viajando:** em Hoje, **Tirar folga** por 1, 3 ou 7 dias. Os blocos somem, os avisos calam e a sequência não quebra.
 
 ## 3. Telas e uso com uma mão
 
@@ -31,6 +36,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 - **Barra "agora":** fica em todas as abas, acima delas. Mostra o bloco atual ou o timer, com iniciar, pausar e somar água.
 - **Timer:** abre como uma folha. Arraste para baixo e ele continua na barra e na Ilha.
+- **Toque em um bloco** para iniciar, adiar, pular ou editar.
 - O topo das telas só informa. As ações frequentes ficam embaixo.
 - Em **Resumo › Mão que uso**, os botões mudam de lado.
 
@@ -46,18 +52,24 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - Dia bom é 70% ou mais. A sequência conta dias bons seguidos, e o dia de hoje não a quebra antes de acabar.
 
 **Sessões**
-- Só uma por vez. Começar outra guarda o tempo da anterior sem marcá-la como feita.
-- Tempo pausado não conta. Esquecer o timer ligado não infla o histórico.
+- Só uma por vez. Ao começar outra, a anterior vale como feita se o timer tinha chegado ao fim; senão, guarda só o tempo.
+- Tempo pausado não conta. Esquecer o timer ligado não infla o histórico: 1 h depois do fim ele se conclui sozinho.
+- Pausa esquecida gera um único aviso, 15 min depois.
+- Descansar perto do fim do treino soma 5 min.
 - **Concluir** marca o bloco como feito. **Encerrar (X)** guarda só o tempo.
 
 **Notificações**
-- Item feito, pulado ou em andamento não toca.
+- Item feito, pulado ou em andamento não toca. Água não toca durante o timer.
+- "Conseguiu fazer?" chega sem som, e não aparece perto do "Feche o dia".
 - O lembrete de água conta a partir do último copo, para ao bater a meta e cede a vez a outro aviso a menos de 10 min.
 - Água só toca entre acordar e 1 h antes de dormir. Blocos e tarefas tocam no horário que você definir.
 - O iOS guarda no máximo 64 avisos por app, cerca de 2 a 3 dias da sua rotina. A fila é refeita a cada ação. Se você sumir por dias, o último aviso pede para abrir o app.
 
 **Ilha Dinâmica**
 - Prioridade: sessão, depois bloco atual, depois próximo bloco.
+- Contagem só com o timer ligado. Fora dele, aparece a hora do bloco.
+- No meio do treino, os botões são Descanso e Pausar. Concluir aparece no fim ou em pausa, para um toque errado não encerrar tudo.
+- Refeição futura não tem botão Feito.
 - O iOS encerra a atividade após 8 horas. O app renova quando é aberto depois de 4 horas.
 - O app só consegue acender a Ilha quando está aberto, ou por Siri, Atalhos ou botão.
 

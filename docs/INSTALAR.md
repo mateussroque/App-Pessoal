@@ -35,7 +35,7 @@
 
 ## Renovar e atualizar
 
-- O app avisa um dia antes de vencer. A data também aparece em **Resumo**.
+- O app avisa às 19h da véspera e às 9h do dia. Nas últimas 48 horas, **Hoje** mostra o prazo e um botão de backup.
 - Para renovar ou instalar uma versão nova, repita a instalação **por cima**, com o **mesmo Apple ID** e a mesma ferramenta.
 - Depois de renovar, abra o app uma vez para ele atualizar a data.
 - De vez em quando, use **Resumo › Backup**.

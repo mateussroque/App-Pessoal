@@ -61,8 +61,9 @@ extension RotinaActivity.ContentState {
             if pausedRemaining != nil { return "Pausado" }
             if restEnd != nil { return stale ? "Próxima série" : "Descanso" }
             return stale || end <= .now ? "Tempo concluído" : "Até \(end.hhmm)"
-        case .current: return stale ? "Terminou. Conseguiu fazer?" : "Agora, até \(end.hhmm)"
-        case .upcoming: return stale ? "Agora, até \(end.hhmm)" : "Próximo, às \(start.hhmm)"
+        // Textos que continuam verdadeiros mesmo horas depois, sem o app rodar.
+        case .current: return stale ? "Terminou às \(end.hhmm). Conseguiu?" : "Agora, até \(end.hhmm)"
+        case .upcoming: return stale ? "Começou às \(start.hhmm)" : "Próximo, às \(start.hhmm)"
         }
     }
 }
@@ -72,23 +73,20 @@ private struct Countdown: View {
     var stale: Bool
 
     var body: some View {
-        if let p = s.pausedRemaining {
+        if s.mode != .session {
+            // Hora fixa: contagem na Ilha é só para o timer em andamento.
+            Text(s.start.hhmm).monospacedDigit()
+        } else if let p = s.pausedRemaining {
             Text(clockText(p)).monospacedDigit()
         } else if let target, target > .now {
             Text(timerInterval: Date.now...target, countsDown: true, showsHours: true)
                 .monospacedDigit().multilineTextAlignment(.trailing)
         } else {
-            Image(systemName: s.mode == .upcoming ? "bell.fill" : "checkmark")
+            Image(systemName: "checkmark")
         }
     }
 
-    private var target: Date? {
-        switch s.mode {
-        case .session: stale ? (s.restEnd == nil ? nil : s.end) : (s.restEnd ?? s.end)
-        case .current: stale ? nil : s.end
-        case .upcoming: stale ? nil : s.start
-        }
-    }
+    private var target: Date? { stale ? (s.restEnd == nil ? nil : s.end) : (s.restEnd ?? s.end) }
 }
 
 private struct Controls: View {
@@ -99,20 +97,30 @@ private struct Controls: View {
         HStack(spacing: 8) {
             if s.mode == .session {
                 let over = s.pausedRemaining == nil && (s.end <= .now || (stale && s.restEnd == nil))
-                if over {
+                let training = s.category == .treino && s.pausedRemaining == nil
+                if training {
+                    pill("Descanso", "figure.cooldown", SessionIntent(.rest))
+                } else if over {
                     pill("+5 min", "plus", SessionIntent(.extend))
-                } else {
-                    pill(s.pausedRemaining == nil ? "Pausar" : "Continuar", s.pausedRemaining == nil ? "pause.fill" : "play.fill", SessionIntent(.togglePause))
-                    if s.category == .treino, s.pausedRemaining == nil { pill("Descanso", "figure.cooldown", SessionIntent(.rest)) }
                 }
-                pill("Concluir", "checkmark", SessionIntent(.finish))
+                if !over {
+                    pill(s.pausedRemaining == nil ? "Pausar" : "Continuar", s.pausedRemaining == nil ? "pause.fill" : "play.fill", SessionIntent(.togglePause))
+                }
+                // No meio do treino, um toque errado encerraria tudo: Concluir só aparece no fim ou em pausa.
+                if !training || over { pill("Concluir", "checkmark", SessionIntent(.finish)).tint(training ? .gray : s.category.color) }
             } else {
                 Button(intent: LogWaterIntent()) {
                     Label("\(litros(s.waterMl)) de \(litros(s.waterGoalMl))", systemImage: "drop.fill").frame(maxWidth: .infinity)
                 }
                 .tint(.agua)
                 .accessibilityLabel("Registrar um copo de água")
-                if let id = s.blockID { pill("Feito", "checkmark", CompleteBlockIntent(id)) }
+                if let id = s.blockID {
+                    if s.category.hasTimer {
+                        pill("Iniciar", "play.fill", StartBlockIntent(id))
+                    } else if s.mode == .current || stale {
+                        pill("Feito", "checkmark", CompleteBlockIntent(id)) // refeição futura não se marca
+                    }
+                }
             }
         }
         .font(.subheadline.weight(.semibold))
@@ -120,10 +128,11 @@ private struct Controls: View {
         .minimumScaleFactor(0.8)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
+        .tint(s.category.color)
     }
 
     private func pill<I: LiveActivityIntent>(_ text: String, _ icon: String, _ intent: I) -> some View {
-        Button(intent: intent) { Label(text, systemImage: icon).frame(maxWidth: .infinity) }.tint(s.category.color)
+        Button(intent: intent) { Label(text, systemImage: icon).frame(maxWidth: .infinity) }
     }
 }
 

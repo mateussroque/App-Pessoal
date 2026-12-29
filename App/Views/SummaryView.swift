@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 struct SummaryView: View {
     @Environment(Store.self) private var store
     @State private var importing = false
-    @State private var pendingImport: Data?
     @State private var message: String?
 
     var body: some View {
@@ -32,19 +31,7 @@ struct SummaryView: View {
             .navigationTitle("Resumo")
             .nowBarInset()
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            pendingImport = try? Data(contentsOf: url)
-            if pendingImport == nil { message = "Não consegui abrir esse arquivo." }
-        }
-        .confirmationDialog("Substituir tudo pelo backup?", isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }),
-                            titleVisibility: .visible, presenting: pendingImport) { raw in
-            Button("Substituir", role: .destructive) {
-                do { try store.importData(raw); message = "Backup restaurado." } catch { message = "Esse arquivo não é um backup válido." }
-            }
-        }
+        .modifier(BackupImporter(isPresented: $importing))
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
     }
 
@@ -70,6 +57,7 @@ struct SummaryView: View {
                         VStack(spacing: 6) {
                             ZStack {
                                 Ring(value: score ?? 0, color: isGood ? .green : .prumo, width: 5)
+                                if store.data.log(key).off { Image(systemName: "moon.zzz.fill").font(.caption2).foregroundStyle(.secondary) }
                                 if isGood { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.green) }
                             }
                             .frame(width: 34, height: 34)
@@ -78,12 +66,12 @@ struct SummaryView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(RoutineView.short(clock.weekday(key))): \(score.map { "\(Int($0 * 100)) por cento" } ?? "sem registro")")
+                        .accessibilityLabel("\(RoutineView.short(clock.weekday(key))): \(score.map { "\(Int($0 * 100)) por cento" } ?? (store.data.log(key).off ? "folga" : "sem registro"))")
                     }
                 }
             }
             .padding(.vertical, 6)
-        } footer: { Text("Um dia é bom quando você cumpre 70% dos blocos e da água.") }
+        } footer: { Text("Um dia é bom quando você cumpre 70% dos blocos e da água. Folga não quebra a sequência.") }
     }
 
     private var time: some View {

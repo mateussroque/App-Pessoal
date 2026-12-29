@@ -57,14 +57,17 @@ private struct RunningView: View {
             let rest = session.restEndsAt.flatMap { $0 > now ? $0 : nil }
             ScrollView {
                 VStack(spacing: 28) {
-                    Label(session.title, systemImage: session.category.icon)
-                        .font(.title3.weight(.semibold)).foregroundStyle(session.category.color).padding(.top, 36)
+                    HStack(spacing: 8) {
+                        Image(systemName: session.category.icon).foregroundStyle(session.category.color)
+                        Text(session.title)
+                    }
+                    .font(.title3.weight(.semibold)).padding(.top, 36)
                     dial(now, over: over, rest: rest)
                     steps
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 20)
             }
-            .bottomActions { GlassGroup { controls(over: over) } }
+            .bottomActions { GlassGroup { controls(over: over, ending: session.remaining(now) <= 300) } }
         }
     }
 
@@ -107,7 +110,7 @@ private struct RunningView: View {
         }
     }
 
-    private func controls(over: Bool) -> some View {
+    private func controls(over: Bool, ending: Bool) -> some View {
         let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
         return VStack(spacing: 12) {
             HStack(spacing: 12) {
@@ -119,8 +122,16 @@ private struct RunningView: View {
                             dismiss()
                         }
                     } message: { Text("O tempo já feito continua no seu histórico.") }
-                Button { act(.extend) } label: { WideLabel(text: "+5 min") }.secondaryAction()
-                if session.category == .treino, !over, !session.isPaused {
+                // A folha cobre a barra de baixo, então a água vem para cá até a hora de decidir se continua.
+                if ending {
+                    Button { act(.extend) } label: { WideLabel(text: "+5 min") }.secondaryAction()
+                } else {
+                    Button { Task { _ = await Actions.logWater(nil) } } label: { WideLabel(text: "\(store.data.settings.cupMl) ml", icon: "drop.fill") }
+                        .secondaryAction()
+                        .sensoryFeedback(.success, trigger: store.data.log(store.today).water.count)
+                        .accessibilityLabel("Registrar \(store.data.settings.cupMl) mililitros de água")
+                }
+                if session.category == .treino, !session.isPaused {
                     Menu {
                         ForEach([30, 45, 60, 90, 120, 180], id: \.self) { s in
                             Button("\(s) segundos") {

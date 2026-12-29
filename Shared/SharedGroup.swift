@@ -15,7 +15,12 @@ enum SharedGroup {
     }()
 
     /// Quando a assinatura instalada deixa de valer (7 dias na conta gratuita).
-    static var signatureExpiry: Date? { profile?["ExpirationDate"] as? Date }
+    static var signatureExpiry: Date? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiExpira") { return Date(timeIntervalSinceNow: 30 * 3600) }
+        #endif
+        return profile?["ExpirationDate"] as? Date
+    }
 
     private static let container: URL? = {
         let entitlements = profile?["Entitlements"] as? [String: Any]

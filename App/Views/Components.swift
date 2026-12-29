@@ -1,5 +1,6 @@
 import RotinaCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: Botões do sistema (Liquid Glass no iOS 26, equivalentes nos anteriores)
 
@@ -139,13 +140,62 @@ struct CheckButton: View {
 struct MinutePicker: View {
     var title: String
     @Binding var minute: Int
+    var body: some View { DatePicker(title, selection: minuteDate($minute), displayedComponents: .hourAndMinute) }
+}
+
+/// Liga minutos desde 00:00 a um seletor de hora.
+func minuteDate(_ minute: Binding<Int>) -> Binding<Date> {
+    Binding(
+        get: { Calendar.current.date(bySettingHour: minute.wrappedValue / 60, minute: minute.wrappedValue % 60, second: 0, of: Date()) ?? Date() },
+        set: {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+            minute.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        })
+}
+
+/// Fechar e Salvar ao alcance do polegar. Com algo alterado, fechar pergunta antes.
+struct SaveBar: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var asking = false
+    var dirty: Bool
+    var canSave: Bool
+    var save: () -> Void
     var body: some View {
-        DatePicker(title, selection: Binding(
-            get: { Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date() },
-            set: {
-                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
-                minute = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-            }), displayedComponents: .hourAndMinute)
+        GlassGroup {
+            HStack(spacing: 12) {
+                Button { if dirty { asking = true } else { dismiss() } } label: { Image(systemName: "xmark").font(.headline).frame(width: 32, height: 32) }
+                    .secondaryAction().buttonBorderShape(.circle).accessibilityLabel("Fechar")
+                    .confirmationDialog("Descartar as alterações?", isPresented: $asking, titleVisibility: .visible) {
+                        Button("Descartar", role: .destructive) { dismiss() }
+                    }
+                Button(action: save) { WideLabel(text: "Salvar") }.primaryAction().disabled(!canSave)
+            }
+        }
+    }
+}
+
+/// Escolhe um arquivo, confirma e substitui os dados.
+struct BackupImporter: ViewModifier {
+    @Environment(Store.self) private var store
+    @Binding var isPresented: Bool
+    @State private var pending: Data?
+    @State private var message: String?
+    func body(content: Content) -> some View {
+        content
+            .fileImporter(isPresented: $isPresented, allowedContentTypes: [.json]) { result in
+                guard case .success(let url) = result else { return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                pending = try? Data(contentsOf: url)
+                if pending == nil { message = "Não consegui abrir esse arquivo." }
+            }
+            .confirmationDialog("Substituir tudo pelo backup?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                                titleVisibility: .visible, presenting: pending) { raw in
+                Button("Substituir", role: .destructive) {
+                    do { try store.importData(raw); message = "Backup restaurado." } catch { message = "Esse arquivo não é um backup válido." }
+                }
+            }
+            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
     }
 }
 

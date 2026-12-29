@@ -7,7 +7,6 @@ struct TodayView: View {
     @Environment(Router.self) private var router
     @Environment(CalendarService.self) private var calendar
     @Environment(\.scenePhase) private var phase
-    @State private var editing: RoutineBlock?
     @State private var notificationsOff = false
     @State private var showDone = false
 
@@ -17,24 +16,26 @@ struct TodayView: View {
             let groups = Groups(entries(now), now)
             NavigationStack {
                 List {
-                    Section { header(now, missed: groups.missed.count) }
+                    Section { header(now, missed: groups.missed.count + overdue) }
                     notices
                     section("Agora", groups.now, now)
-                    section("A seguir", groups.next, now)
-                    tasks
                     section("Ficou em aberto", groups.missed, now)
-                    if groups.now.isEmpty, groups.next.isEmpty { tomorrow }
+                    section("A seguir", groups.next, now)
+                    section("Dia todo", groups.allDay, now)
+                    tasks
+                    if (groups.now.isEmpty && groups.next.isEmpty) || now >= windDown { tomorrow }
                     if !groups.done.isEmpty {
                         Section {
                             DisclosureGroup(isExpanded: $showDone) { ForEach(groups.done) { row($0, now) } } label: {
-                                Text("Já passou").badge(groups.done.count)
+                                Text("Resolvidos").badge(groups.done.count)
                             }
                         }
                     }
                     Section {
-                        Button { router.focusOpen = true } label: {
+                        Button { router.sheet = .focus } label: {
                             Label(store.data.session == nil ? "Foco livre" : "Abrir timer", systemImage: "timer")
                         }
+                        dayOff
                     }
                 }
                 .animation(.snappy, value: store.data.days)
@@ -42,7 +43,6 @@ struct TodayView: View {
                 .nowBarInset()
             }
         }
-        .sheet(item: $editing) { BlockEditor(block: $0) }
         .task(id: "\(store.today)\(store.data.settings.calendarEnabled)\(phase == .active)") {
             loadCalendar()
             notificationsOff = !(await Notifier.shared.isAuthorized())
@@ -52,6 +52,23 @@ struct TodayView: View {
 
     private func loadCalendar() {
         calendar.load(store.today, store.clock, enabled: store.data.settings.calendarEnabled)
+    }
+
+    /// Duas horas antes de dormir, o amanhã já aparece para ser preparado.
+    private var windDown: Date { store.clock.date(store.today, minute: store.data.settings.sleepMinute).addingTimeInterval(-7200) }
+    private var overdue: Int { store.data.tasks.filter { $0.doneAt == nil && ($0.dueDay ?? "9999") < store.today }.count }
+
+    @ViewBuilder private var dayOff: some View {
+        if store.data.log(store.today).off {
+            Button("Voltar à rotina", systemImage: "arrow.uturn.backward") { store.apply { d, now, clock in d.setOff(days: 0, now, clock) } }
+        } else {
+            Menu {
+                ForEach([1, 3, 7], id: \.self) { n in
+                    Button(n == 1 ? "Só hoje" : "\(n) dias") { store.apply { d, now, clock in d.setOff(days: n, now, clock) } }
+                }
+            } label: { Label("Tirar folga", systemImage: "moon.zzz") }
+                .accessibilityHint("Tira os blocos e silencia os avisos sem quebrar a sequência")
+        }
     }
 
     // MARK: Resumo do dia
@@ -66,7 +83,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
                     .font(.subheadline).foregroundStyle(.secondary)
-                Text(blocks.isEmpty ? "Dia livre" : missed == 0 ? "No prumo" : missed == 1 ? "1 em aberto" : "\(missed) em aberto")
+                Text(missed == 0 && log.off ? "Dia de folga" : missed == 0 && blocks.isEmpty ? "Dia livre" : missed == 0 ? "No prumo" : missed == 1 ? "1 em aberto" : "\(missed) em aberto")
                     .font(.system(.title, design: .rounded, weight: .bold)).contentTransition(.numericText())
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 14) { stats(done, blocks.count, log.waterMl, goal) }
@@ -96,6 +113,12 @@ struct TodayView: View {
     @ViewBuilder private var notices: some View {
         if let problem = store.problem {
             Section { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+        }
+        if let exp = SharedGroup.signatureExpiry, exp.timeIntervalSinceNow < 48 * 3600 {
+            Section {
+                Label("Renove o app até \(exp.formatted(.dateTime.weekday(.wide).hour().minute().locale(ptBR)))", systemImage: "arrow.triangle.2.circlepath")
+                ShareLink(item: BackupFile(), preview: SharePreview("Backup do \(AppInfo.name)")) { Label("Salvar backup", systemImage: "square.and.arrow.up") }
+            } footer: { Text("Renove pelo computador, sem apagar o app.") }
         }
         if notificationsOff {
             Section {
@@ -140,10 +163,11 @@ struct TodayView: View {
 
     /// O que falta vem primeiro; o que já foi resolvido sai do caminho.
     private struct Groups {
-        var now: [Entry] = [], next: [Entry] = [], missed: [Entry] = [], done: [Entry] = []
+        var now: [Entry] = [], next: [Entry] = [], missed: [Entry] = [], done: [Entry] = [], allDay: [Entry] = []
         init(_ all: [Entry], _ date: Date) {
             for e in all {
                 if case .block(_, _, _, let status) = e, status != nil { done.append(e) }
+                else if case .event(let ev) = e, ev.allDay { allDay.append(e) }
                 else if e.start > date { next.append(e) }
                 else if e.end > date { now.append(e) }
                 else if case .block = e { missed.append(e) }
@@ -174,17 +198,26 @@ struct TodayView: View {
 
     private func blockRow(_ b: RoutineBlock, _ start: Date, _ end: Date, _ status: BlockStatus?) -> some View {
         let conflict = status == nil ? calendar.conflict(start, end) : nil
-        let note = status == .offPlan ? "Fora do plano" : status == .skipped ? "Pulado" : nil
+        let note = status == .offPlan || status == .skipped ? status?.label : nil
+        let moved = store.data.log(store.today).moves[b.id] != nil ? " · só hoje" : ""
         return HandRow {
-            CategoryIcon(category: b.category)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(b.title).foregroundStyle(status == nil ? .primary : .secondary)
-                Text(note ?? "\(start.hhmm) – \(end.hhmm)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                if let conflict {
-                    Label("Bate com \(conflict.title)", systemImage: "calendar.badge.exclamationmark").font(.footnote).foregroundStyle(.orange)
+            Button { router.sheet = .block(b.id, store.today) } label: {
+                HStack(spacing: 12) {
+                    CategoryIcon(category: b.category)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(b.title).foregroundStyle(status == nil ? .primary : .secondary)
+                        Text(note ?? "\(start.hhmm) – \(end.hhmm)\(moved)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                        if let conflict {
+                            Label("Bate com \(conflict.title)", systemImage: "calendar.badge.exclamationmark").font(.footnote).foregroundStyle(.orange)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Abre adiar, pular e editar")
         } target: {
             CheckButton(label: b.title, done: status != nil, color: status == .skipped ? .gray : b.category.color,
                         icon: status == .skipped ? "forward.circle.fill" : "checkmark.circle.fill") {
@@ -194,12 +227,15 @@ struct TodayView: View {
         .contextMenu {
             if status == nil, b.category.hasTimer { Button("Iniciar timer", systemImage: "play.fill") { begin(b) } }
             if b.category == .refeicao { Button("Comi fora do plano", systemImage: "arrow.triangle.branch") { set(b, .offPlan) } }
-            if status == nil { Button("Pular hoje", systemImage: "forward.fill") { set(b, .skipped) } }
-            Button("Editar bloco", systemImage: "pencil") { editing = b }
+            if status == nil {
+                Button("Adiar 30 min", systemImage: "clock.arrow.circlepath") { postpone(b) }
+                Button("Pular hoje", systemImage: "forward.fill") { set(b, .skipped) }
+            }
         }
         .swipeActions(edge: .trailing) {
             if status == nil {
                 Button("Pular") { set(b, .skipped) }.tint(.gray)
+                Button("+30 min") { postpone(b) }.tint(.prumo)
                 if b.category == .refeicao { Button("Fora do plano") { set(b, .offPlan) }.tint(.orange) }
             }
         }
@@ -226,20 +262,31 @@ struct TodayView: View {
 
     /// Quando o dia acabou (ou ainda nem começou), a tela mostra o que vem amanhã.
     @ViewBuilder private var tomorrow: some View {
-        let list = store.data.blocks(on: store.clock.adding(1, to: store.today), store.clock)
-        if !list.isEmpty {
+        let key = store.clock.adding(1, to: store.today)
+        let list = store.data.blocks(on: key, store.clock).filter { store.data.status($0.id, on: key) == nil }
+        let due = store.data.tasks.filter { $0.doneAt == nil && $0.dueDay == key }.sorted(by: AppData.taskOrder)
+        if !list.isEmpty || !due.isEmpty {
             Section("Amanhã") {
-                ForEach(list.prefix(3)) { b in
-                    HStack(spacing: 12) {
-                        CategoryIcon(category: b.category)
-                        Text(b.title)
-                        Spacer()
-                        Text(hhmm(b.startMinute)).foregroundStyle(.secondary).monospacedDigit()
+                ForEach(list) { b in
+                    Button { router.sheet = .block(b.id, key) } label: {
+                        HStack(spacing: 12) {
+                            CategoryIcon(category: b.category)
+                            Text(b.title)
+                            Spacer()
+                            Text(hhmm(b.startMinute)).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
                 }
+                ForEach(due) { TaskRow(task: $0) }
             }
         }
+    }
+
+    private func postpone(_ b: RoutineBlock) {
+        store.apply { d, now, clock in d.postpone(b.id, by: 30, on: clock.key(for: now), now, clock) }
     }
 
     private func set(_ b: RoutineBlock, _ status: BlockStatus?) {
@@ -248,6 +295,6 @@ struct TodayView: View {
 
     private func begin(_ b: RoutineBlock) {
         store.apply { d, now, clock in d.startSession(block: b, now, clock) }
-        router.focusOpen = true
+        router.sheet = .focus
     }
 }

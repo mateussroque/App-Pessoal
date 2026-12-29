@@ -40,7 +40,7 @@ final class Store {
             let copy = file.deletingLastPathComponent()
                 .appendingPathComponent("rotina-ilegivel-\(Int(Date().timeIntervalSince1970)).json")
             try? raw.write(to: copy)
-            problem = "Não consegui ler seus dados salvos. Guardei uma cópia; restaure um backup em Resumo › Backup."
+            problem = "Não consegui ler seus dados salvos. Guardei uma cópia. Se você tem um backup, restaure antes de continuar."
         }
         loaded = true
     }
@@ -51,6 +51,7 @@ final class Store {
         guard loaded else { return Task {} }
         var next = data
         let now = Date()
+        next.closeForgottenSession(now, clock)
         change(&next, now, clock)
         next.refreshPlan(now, clock)
         if next != data {

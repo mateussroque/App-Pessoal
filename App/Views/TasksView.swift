@@ -44,6 +44,7 @@ private struct QuickTask: View {
     @State private var text = ""
     @State private var due = Due.hoje
     @State private var added = 0
+    @State private var minute: Int?
     @FocusState private var typing: Bool
     enum Due: String, CaseIterable { case hoje = "Hoje", amanha = "Amanhã", semData = "Sem data" }
 
@@ -53,6 +54,19 @@ private struct QuickTask: View {
                 .font(.title3).focused($typing).submitLabel(.next).onSubmit(add)
                 .padding(.top, 28)
             Picker("Prazo", selection: $due) { ForEach(Due.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
+            if due != .semData {
+                HStack {
+                    if let m = minute {
+                        MinutePicker(title: "Lembrar às", minute: Binding(get: { m }, set: { minute = $0 }))
+                        Button { minute = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44) }
+                            .accessibilityLabel("Tirar horário")
+                    } else {
+                        Button("Lembrar em um horário", systemImage: "bell") { minute = suggestedMinute(due == .hoje, store.clock) }
+                        Spacer()
+                    }
+                }
+                .frame(minHeight: 44)
+            }
             Button { add(); dismiss() } label: { WideLabel(text: "Adicionar") }
                 .primaryAction()
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -61,18 +75,20 @@ private struct QuickTask: View {
         .padding(.horizontal, 20)
         .onAppear { typing = true }
         .sensoryFeedback(.success, trigger: added)
-        .presentationDetents([.height(210)])
+        .presentationDetents([.height(280)])
         .presentationDragIndicator(.visible)
     }
 
     private func add() {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        let title = text, choice = due
+        let title = text, choice = due, at = due == .semData ? nil : minute
         store.apply { d, now, clock in
             let today = clock.key(for: now)
             d.addTask(title, due: choice == .hoje ? today : choice == .amanha ? clock.adding(1, to: today) : nil, now)
+            d.tasks[d.tasks.count - 1].dueMinute = at
         }
         text = ""
+        minute = nil
         added += 1
         typing = true
     }
@@ -119,16 +135,29 @@ struct TaskRow: View {
     private var overdue: Bool { task.doneAt == nil && (task.dueDay ?? "9999") < store.today }
     private var when: String? {
         guard let day = task.dueDay else { return nil }
-        let name = day == store.today ? "Hoje" : day == store.clock.adding(1, to: store.today) ? "Amanhã"
+        // A seção já diz "Hoje".
+        if day == store.today { return task.dueMinute.map(hhmm) }
+        let name = day == store.clock.adding(1, to: store.today) ? "Amanhã"
             : store.clock.midnight(day).formatted(.dateTime.day().month(.abbreviated).locale(ptBR))
         return task.dueMinute.map { "\(name), \(hhmm($0))" } ?? name
     }
 }
 
+/// Próxima hora cheia se for hoje; 09:00 nos outros dias.
+private func suggestedMinute(_ today: Bool, _ clock: DayClock) -> Int {
+    today ? min(23 * 60, (clock.minute(of: Date()) / 60 + 1) * 60) : 9 * 60
+}
+
 struct TaskEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State var task: WorkTask
+    @State private var task: WorkTask
+    private let original: WorkTask
+
+    init(task: WorkTask) {
+        original = task
+        _task = State(initialValue: task)
+    }
 
     var body: some View {
         let clock = store.clock
@@ -144,18 +173,17 @@ struct TaskEditor: View {
                     set: { task.dueDay = clock.key(for: clock.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: $0) ?? $0) }),
                     displayedComponents: .date)
                 Toggle("Lembrar em um horário", isOn: Binding(
-                    get: { task.dueMinute != nil }, set: { task.dueMinute = $0 ? 9 * 60 : nil }))
+                    get: { task.dueMinute != nil }, set: { task.dueMinute = $0 ? suggestedMinute(day == store.today, clock) : nil }))
                 if let m = task.dueMinute { MinutePicker(title: "Horário", minute: Binding(get: { m }, set: { task.dueMinute = $0 })) }
             }
         }
         .bottomActions {
-            Button {
+            SaveBar(dirty: task != original, canSave: !task.title.trimmingCharacters(in: .whitespaces).isEmpty) {
                 store.apply { d, _, _ in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i] = task } }
                 dismiss()
-            } label: { WideLabel(text: "Salvar") }
-                .primaryAction()
-                .disabled(task.title.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
         }
+        .interactiveDismissDisabled(task != original)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }

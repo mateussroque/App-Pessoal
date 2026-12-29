@@ -95,6 +95,10 @@ public struct DayLog: Codable, Equatable, Sendable {
     public var sessions: [SessionRecord] = []
     /// Lembretes adiados (bloco ou tarefa → novo horário).
     public var snoozes: [UUID: Date] = [:]
+    /// Novo início só neste dia (bloco → minuto). A rotina da semana não muda.
+    public var moves: [UUID: Int] = [:]
+    /// Folga: sem blocos nem avisos, e não conta nem quebra a sequência.
+    public var off = false
 
     public var waterMl: Int { water.reduce(0) { $0 + $1.ml } }
     public init() {}
@@ -108,6 +112,8 @@ public struct DayLog: Codable, Equatable, Sendable {
         water = try c.decodeIfPresent([WaterEntry].self, forKey: .water) ?? []
         sessions = try c.decodeIfPresent([SessionRecord].self, forKey: .sessions) ?? []
         snoozes = try c.decodeIfPresent([UUID: Date].self, forKey: .snoozes) ?? [:]
+        moves = try c.decodeIfPresent([UUID: Int].self, forKey: .moves) ?? [:]
+        off = try c.decodeIfPresent(Bool.self, forKey: .off) ?? false
     }
 }
 

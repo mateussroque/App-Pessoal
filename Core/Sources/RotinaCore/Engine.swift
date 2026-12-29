@@ -3,9 +3,18 @@ import Foundation
 public extension AppData {
     // MARK: Consultas
 
+    /// Blocos valendo neste dia, já com o horário trocado se algum foi adiado.
+    /// Para editar a rotina use `blocks`, que guarda o horário original.
     func blocks(on key: DayKey, _ clock: DayClock) -> [RoutineBlock] {
         let wd = clock.weekday(key)
-        return blocks.filter { b in
+        let log = days[key]
+        if log?.off == true { return [] }
+        return blocks.map { b in
+            guard let m = log?.moves[b.id] else { return b }
+            var b = b
+            b.startMinute = m
+            return b
+        }.filter { b in
             guard b.isActive, b.weekdays.contains(wd) else { return false }
             guard let created = b.createdAt else { return true }
             return clock.date(key, minute: b.startMinute).addingTimeInterval(Double(b.durationMinutes) * 60) > created
@@ -93,11 +102,68 @@ public extension AppData {
         days[key, default: DayLog()].snoozes[id] = now.addingTimeInterval(Double(minutes) * 60)
     }
 
+    // MARK: Quando o dia sai do plano
+
+    /// Adia só neste dia. O que já passou da hora conta a partir de agora.
+    mutating func postpone(_ id: UUID, by minutes: Int, on key: DayKey, _ now: Date, _ clock: DayClock) {
+        guard let b = blocks(on: key, clock).first(where: { $0.id == id }) else { return }
+        let nowOrder = key == clock.key(for: now) ? DayClock.order(clock.minute(of: now)) : 0
+        let t = max(DayClock.order(b.startMinute), nowOrder) + minutes
+        let last = 1440 + DayClock.cutoffMinute - 5 // não passa da virada do dia
+        move(id, to: min(last, (t + 4) / 5 * 5) % 1440, on: key)
+    }
+
+    mutating func move(_ id: UUID, to minute: Int?, on key: DayKey) {
+        let original = blocks.first { $0.id == id }?.startMinute
+        days[key, default: DayLog()].moves[id] = minute == original ? nil : minute
+        days[key]!.snoozes[id] = nil
+        days[key]!.status[id] = nil
+    }
+
+    /// Folga a partir de hoje. Zero dias = volta à rotina.
+    mutating func setOff(days n: Int, _ now: Date, _ clock: DayClock) {
+        let today = clock.key(for: now)
+        for key in days.keys where key >= today { days[key]!.off = false }
+        for i in 0..<n { days[clock.adding(i, to: today), default: DayLog()].off = true }
+    }
+
+    // MARK: Editar a rotina
+
+    /// `weekday` preenchido muda só aquele dia da semana: ele sai do bloco original e vira uma cópia.
+    mutating func saveBlock(_ b: RoutineBlock, onlyOn weekday: Int? = nil, _ now: Date, _ clock: DayClock) {
+        let today = clock.key(for: now)
+        guard let i = blocks.firstIndex(where: { $0.id == b.id }) else { blocks.append(b); return }
+        guard let weekday, blocks[i].weekdays.count > 1, blocks[i].weekdays.contains(weekday) else {
+            blocks[i] = b
+            days[today]?.moves[b.id] = nil
+            return
+        }
+        blocks[i].weekdays.remove(weekday)
+        var copy = b
+        copy.id = UUID()
+        copy.weekdays = [weekday]
+        blocks.append(copy)
+        guard clock.weekday(today) == weekday, var log = days[today] else { return }
+        // O que já foi marcado hoje acompanha a cópia.
+        log.status[copy.id] = log.status.removeValue(forKey: b.id)
+        log.stepsDone[copy.id] = log.stepsDone.removeValue(forKey: b.id)
+        log.snoozes[copy.id] = log.snoozes.removeValue(forKey: b.id)
+        log.moves[b.id] = nil
+        days[today] = log
+        if session?.blockID == b.id { session?.blockID = copy.id }
+    }
+
+    mutating func deleteBlock(_ id: UUID, onlyOn weekday: Int? = nil) {
+        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
+        if let weekday, blocks[i].weekdays.count > 1 { blocks[i].weekdays.remove(weekday) } else { blocks.remove(at: i) }
+    }
+
     // MARK: Sessão (uma por vez)
 
     mutating func startSession(title: String, category: Category, minutes: Int, blockID: UUID? = nil,
                                _ now: Date, _ clock: DayClock) {
-        if session != nil { endSession(completed: false, now, clock) }
+        // O timer que chegou ao fim vale como feito, mesmo sem o toque em Concluir.
+        if let s = session { endSession(completed: s.isOver(now), now, clock) }
         session = ActiveSession(blockID: blockID, title: title, category: category,
                                 startedAt: now, plannedSeconds: Double(max(1, minutes)) * 60)
     }
@@ -127,9 +193,22 @@ public extension AppData {
         session = s
     }
 
+    /// Descansar perto do fim (ou depois dele) prova que o treino continua: soma 5 minutos.
     mutating func startRest(seconds: Int, _ now: Date) {
-        guard let s = session, !s.isPaused, !s.isOver(now) else { return }
-        session?.restEndsAt = now.addingTimeInterval(Double(seconds))
+        guard let s = session, !s.isPaused else { return }
+        let end = now.addingTimeInterval(Double(seconds))
+        if end >= s.endDate { extendSession(minutes: 5, now) }
+        session?.restEndsAt = end
+    }
+
+    /// Fecha a sessão esquecida: terminada há mais de 1 h ou deixada aberta de um dia para o outro.
+    mutating func closeForgottenSession(_ now: Date, _ clock: DayClock) {
+        guard let s = session else { return }
+        let over = s.isOver(now)
+        let otherDay = clock.key(for: s.startedAt) != clock.key(for: now)
+        if over ? (otherDay || now.timeIntervalSince(s.endDate) > 3600) : (otherDay && s.isPaused) {
+            endSession(completed: over, now, clock)
+        }
     }
 
     /// Encerra e registra o tempo. `completed` também marca o bloco como feito.
@@ -149,7 +228,7 @@ public extension AppData {
 
     /// 0…1. Cada bloco vale 1 item e a água vale 1 item. nil = dia sem registro.
     func score(_ key: DayKey) -> Double? {
-        guard let log = days[key], log.waterGoalMl > 0 else { return nil }
+        guard let log = days[key], log.waterGoalMl > 0, !log.off else { return nil }
         let blockPoints = log.plannedIDs.reduce(0.0) { $0 + (log.status[$1]?.points ?? 0) }
         let water = min(1, Double(log.waterMl) / Double(log.waterGoalMl))
         return (blockPoints + water) / Double(log.plannedIDs.count + 1)
@@ -162,8 +241,8 @@ public extension AppData {
         var key = clock.key(for: now)
         var count = (score(key) ?? 0) >= Self.goodDay ? 1 : 0
         key = clock.adding(-1, to: key)
-        while (score(key) ?? 0) >= Self.goodDay {
-            count += 1
+        while days[key]?.off == true || (score(key) ?? 0) >= Self.goodDay {
+            if days[key]?.off != true { count += 1 }
             key = clock.adding(-1, to: key)
         }
         return count

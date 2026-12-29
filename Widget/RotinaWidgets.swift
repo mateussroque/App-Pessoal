@@ -30,7 +30,8 @@ struct SnapshotProvider: TimelineProvider {
         }
         // Uma entrada a cada início/fim de bloco e na virada do dia: muda sozinho, sem abrir o app.
         let turn = clock.date(clock.adding(1, to: clock.key(for: now)), minute: DayClock.cutoffMinute)
-        let dates = Set(s.items.flatMap { [$0.start, $0.end] } + [turn]).filter { $0 > now }.sorted().prefix(40)
+        let nextTurn = clock.date(clock.adding(2, to: clock.key(for: now)), minute: DayClock.cutoffMinute)
+        let dates = Set(s.items.flatMap { [$0.start, $0.end] } + [turn, nextTurn]).filter { $0 > now }.sorted().prefix(40)
         completion(.init(entries: ([now] + dates).map { .init(date: $0, snapshot: s) }, policy: .atEnd))
     }
 }
@@ -55,8 +56,8 @@ struct NowWidgetView: View {
     var entry: SnapshotEntry
 
     var body: some View {
-        if let s = entry.snapshot {
-            let items = s.upcoming(entry.date)
+        if let s = entry.snapshot, !s.isExpired(entry.date, DayClock()) {
+            let items = s.upcoming(entry.date), missed = s.missed(entry.date, DayClock())
             if let first = items.first {
                 if family == .accessoryRectangular {
                     VStack(alignment: .leading) {
@@ -96,7 +97,11 @@ struct NowWidgetView: View {
                         }
                     }
                 }
-            } else { Label("Tudo feito", systemImage: "checkmark.seal.fill").font(.headline) }
+            } else if missed > 0 {
+                Label("\(missed) em aberto", systemImage: "circle.dashed").font(.headline)
+            } else {
+                Label("Nada pendente", systemImage: "checkmark.seal.fill").font(.headline)
+            }
         } else { OpenApp() }
     }
 
@@ -131,7 +136,7 @@ struct WaterWidgetView: View {
     @Environment(\.widgetFamily) private var family
     var entry: SnapshotEntry
     var body: some View {
-        if let s = entry.snapshot {
+        if let s = entry.snapshot, !s.isExpired(entry.date, DayClock()) {
             let ml = s.water(entry.date, DayClock())
             let value = min(1, Double(ml) / Double(max(1, s.waterGoalMl)))
             if family == .accessoryCircular {
