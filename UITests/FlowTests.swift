@@ -93,10 +93,10 @@ final class FlowTests: XCTestCase {
         sleep(2)
         shot("22-ilha-apos-pausar")
         let resume = springboard.buttons["Continuar"]
-        if !resume.waitForExistence(timeout: 8) {
-            // A Ilha pode ter recolhido depois do toque: expande de novo antes de conferir.
-            expandIsland()
-            _ = resume.waitForExistence(timeout: 8)
+        // O simulador lento chega a levar mais de 20 s para entregar o toque, e a Ilha pode recolher nesse meio-tempo.
+        let limit = Date().addingTimeInterval(90)
+        while !resume.waitForExistence(timeout: 8), Date() < limit {
+            if !pause.exists { expandIsland() }
         }
         shot("23-ilha-conferida")
         let islandUpdated = resume.exists
@@ -216,8 +216,12 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Só hoje"].waitForExistence(timeout: 8))
         shot("64-folga-opcoes")
         app.buttons["Só hoje"].tap()
-        XCTAssertTrue(app.buttons["Voltar à rotina"].waitForExistence(timeout: 5))
-        app.swipeDown()
+        // Sem os blocos, a lista muda de tamanho e o botão do fim pode ficar fora da tela.
+        let back = app.buttons["Voltar à rotina"]
+        _ = back.waitForExistence(timeout: 5)
+        for _ in 0..<5 where !back.exists { app.swipeUp() }
+        XCTAssertTrue(back.exists, "na folga, deveria dar para voltar à rotina")
+        for _ in 0..<3 { app.swipeDown() }
         sleep(1)
         shot("65-folga")
     }
