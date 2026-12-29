@@ -11,7 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teste: [testDailyFlow, testDailyFlow-2, testWhenPlansChange]
+        teste: [testDailyFlow, testWhenPlansChange]
+        calma: [true, false]
     steps:
       - uses: actions/checkout@v4
       - name: Gerar projeto
@@ -20,23 +21,24 @@ jobs:
           curl -fsSL --proto '=https' --tlsv1.2 -o build/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
           unzip -q build/xcodegen.zip -d build && build/xcodegen/bin/xcodegen generate
       - name: Repetir até falhar
-        env: { TESTE: "${{ matrix.teste }}" }
+        env: { TESTE: "${{ matrix.teste }}", CALMA: "${{ matrix.calma }}" }
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$DEVICE" && xcrun simctl bootstatus "$DEVICE"
+          if [[ "$CALMA" == true ]]; then bash .github/calma.sh; fi
           touch build/test.log
           bash .github/vigia.sh build/test.log build/vigia &
           xcodebuild test -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
-            -only-testing:"RotinaUITests/FlowTests/${TESTE%-2}" -run-tests-until-failure -test-iterations 10 \
+            -only-testing:"RotinaUITests/FlowTests/$TESTE" -run-tests-until-failure -test-iterations 10 \
             -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep -E "error:|Test Case|\*\* |failed"
       - name: O que o app fazia
         if: always()
         run: |
           pkill -f vigia.sh || true
           grep -E "error:| t = " build/test.log | tail -40 | cut -c1-200 || true
-          echo "== CPU"; awk 'NR % 3 == 0' build/vigia/cpu.txt | tail -200
+          echo "== CPU"; tail -400 build/vigia/cpu.txt
           for f in build/vigia/processos-* build/vigia/app-* build/vigia/springboard-*; do
             [[ -f "$f" ]] || continue
             echo "== $f"; grep -A 90 -m1 "Call graph" "$f" | cut -c1-200 || cat "$f"
