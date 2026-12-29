@@ -11,8 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teste: [testDailyFlow, testWhenPlansChange]
-        calma: [true, false]
+        teste: [testDailyFlow]
+        calma: [true]
+        vez: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - name: Gerar projeto
@@ -21,7 +22,8 @@ jobs:
           curl -fsSL --proto '=https' --tlsv1.2 -o build/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
           unzip -q build/xcodegen.zip -d build && build/xcodegen/bin/xcodegen generate
       - name: Repetir até falhar
-        env: { TESTE: "${{ matrix.teste }}", CALMA: "${{ matrix.calma }}" }
+        timeout-minutes: 75
+        env: { TESTE: "${{ matrix.teste }}", CALMA: "${{ matrix.calma }}", NSUnbufferedIO: "YES" }
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
@@ -32,14 +34,11 @@ jobs:
           xcodebuild test -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
             -only-testing:"RotinaUITests/FlowTests/$TESTE" -run-tests-until-failure -test-iterations 10 \
-            -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep -E "error:|Test Case|\*\* |failed"
+            -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep --line-buffered -E "error:|Test Case|\*\* |failed"
       - name: O que o app fazia
         if: always()
         run: |
           pkill -f vigia.sh || true
-          grep -E "error:| t = " build/test.log | tail -40 | cut -c1-200 || true
-          echo "== CPU"; tail -400 build/vigia/cpu.txt
-          for f in build/vigia/processos-* build/vigia/app-* build/vigia/springboard-*; do
-            [[ -f "$f" ]] || continue
-            echo "== $f"; grep -A 90 -m1 "Call graph" "$f" | cut -c1-200 || cat "$f"
-          done
+          # Uma linha só: o GitHub corta o que ainda está imprimindo quando a etapa termina.
+          echo "PACOTE $(tar czf - build/test.log build/vigia | base64 | tr -d '\n')"
+          sleep 20
