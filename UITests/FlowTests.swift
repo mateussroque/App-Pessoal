@@ -57,7 +57,7 @@ final class FlowTests: XCTestCase {
         field.typeText("Ligar para o cliente")
         shot("11-nova-tarefa")
         app.buttons["Adicionar"].tap()
-        XCTAssertTrue(app.staticTexts["Ligar para o cliente"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Ligar para o cliente"].waitForExistence(timeout: 15))
         shot("12-tarefas")
 
         app.tabBars.buttons["Rotina"].tap()
@@ -85,8 +85,7 @@ final class FlowTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(6)
         shot("20-ilha-compacta")
-        expandIsland()
-        sleep(1)
+        expandIsland(until: "Pausar")
         shot("21-ilha-expandida")
         let pause = springboard.buttons["Pausar"]
         XCTAssertTrue(pause.waitForExistence(timeout: 5), "a Ilha deveria mostrar os controles da sessão")
@@ -159,8 +158,7 @@ final class FlowTests: XCTestCase {
                 shot("45-treino-descanso")
                 XCUIDevice.shared.press(.home)
                 sleep(5)
-                expandIsland()
-                sleep(1)
+                expandIsland(until: "Descanso")
                 shot("48-ilha-treino")
                 XCTAssertTrue(springboard.buttons["Descanso"].waitForExistence(timeout: 5))
                 XCTAssertFalse(springboard.buttons["Concluir"].exists, "Concluir não pode ficar ao lado de Descanso no meio do treino")
@@ -269,7 +267,11 @@ final class FlowTests: XCTestCase {
         XCTAssertGreaterThan(Int(px[2]) - Int(px[1]), 50, "botão sem a cor da marca: \(px)", line: line)
     }
 
-    private func expandIsland() {
-        springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
+    /// O simulador lento às vezes ignora o primeiro toque longo.
+    private func expandIsland(until button: String? = nil) {
+        for _ in 0..<3 {
+            springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
+            guard let button, !springboard.buttons[button].waitForExistence(timeout: 5) else { return }
+        }
     }
 }

@@ -9,6 +9,7 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var phase
     @State private var notificationsOff = false
     @State private var showDone = false
+    @State private var askingOff = false
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
@@ -62,12 +63,12 @@ struct TodayView: View {
         if store.data.log(store.today).off {
             Button("Voltar à rotina", systemImage: "arrow.uturn.backward") { store.apply { d, now, clock in d.setOff(days: 0, now, clock) } }
         } else {
-            Menu {
-                ForEach([1, 3, 7], id: \.self) { n in
-                    Button(n == 1 ? "Só hoje" : "\(n) dias") { store.apply { d, now, clock in d.setOff(days: n, now, clock) } }
-                }
-            } label: { Label("Tirar folga", systemImage: "moon.zzz") }
-                .accessibilityHint("Tira os blocos e silencia os avisos sem quebrar a sequência")
+            Button("Tirar folga", systemImage: "moon.zzz") { askingOff = true }
+                .confirmationDialog("Folga por quanto tempo?", isPresented: $askingOff, titleVisibility: .visible) {
+                    ForEach([1, 3, 7], id: \.self) { n in
+                        Button(n == 1 ? "Só hoje" : "\(n) dias") { store.apply { d, now, clock in d.setOff(days: n, now, clock) } }
+                    }
+                } message: { Text("Os blocos saem, os avisos param e sua sequência continua.") }
         }
     }
 
