@@ -66,6 +66,17 @@ jobs:
             sleep 4
           done
           python3 android/aparelho.py Prumo.apk
+      - name: Capturas no registro
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob("aparelho/*.png")):
+              i = Image.open(f).convert("RGB"); i.thumbnail((500, 1000)); b = io.BytesIO(); i.save(b, "JPEG", quality=60)
+              print("TELA", f.split("/")[-1][:-4], base64.b64encode(b.getvalue()).decode())
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: aparelho, path: kotlin/aparelho, if-no-files-found: ignore }

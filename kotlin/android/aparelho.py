@@ -79,7 +79,9 @@ tela("3-inicio-do-celular")
 adb("shell", "cmd", "statusbar", "expand-notifications")
 time.sleep(2)
 tela("4-notificacoes")
-print("atividade ao vivo:", "PROMOTED_ONGOING" in avisos())
+fixo = next((r for r in avisos().split("NotificationRecord(") if "channel=andamento" in r), "")
+print("Android", adb("shell", "getprop", "ro.build.version.sdk_full").strip(), "| atividade ao vivo:", "PROMOTED_ONGOING" in fixo)
+print("\n".join(l.strip()[:200] for l in fixo.splitlines() if re.search(r"flags|romot|ritical", l)))
 adb("shell", "cmd", "statusbar", "collapse")
 
 # 26 minutos depois, sem abrir o app
