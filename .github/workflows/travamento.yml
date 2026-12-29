@@ -40,7 +40,7 @@ jobs:
         run: |
           pkill -f vigia.sh || true
           # Mostra em que parte do sistema parou o toque dado na Ilha.
-          xcrun simctl spawn booted log show --last 15m --info --style compact --predicate '(process IN {"Rotina", "RotinaWidget", "BackgroundShortcutRunner", "WidgetRenderer_Activities", "linkd", "chronod", "liveactivitiesd", "SpringBoard", "runningboardd"}) AND (eventMessage CONTAINS[c] "Intent" OR eventMessage CONTAINS "LNAction" OR (process BEGINSWITH "Rotina" AND messageType >= 16) OR eventMessage CONTAINS "BackgroundShortcutRunner")' | cut -c1-600 | tail -12000 > build/sistema.log || true
+          xcrun simctl spawn booted log show --last 45m --info --style compact --predicate '(process IN {"Rotina", "RotinaWidget", "BackgroundShortcutRunner", "WidgetRenderer_Activities", "linkd", "chronod", "liveactivitiesd", "SpringBoard", "runningboardd"}) AND (eventMessage CONTAINS[c] "Intent" OR eventMessage CONTAINS "LNAction" OR (process BEGINSWITH "Rotina" AND messageType >= 16) OR eventMessage CONTAINS "BackgroundShortcutRunner")' | cut -c1-600 | tail -12000 > build/sistema.log || true
           # Uma linha só: o GitHub corta o que ainda está imprimindo quando a etapa termina.
           echo "PACOTE $(tar czf - build/test.log build/vigia build/sistema.log | base64 | tr -d '\n')"
           sleep 20
