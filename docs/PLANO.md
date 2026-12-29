@@ -83,7 +83,11 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 | Apple Saúde | Fora por enquanto |
 | Servidor, login ou nuvem | Não existe. Os dados ficam só no iPhone, com backup manual em arquivo. |
 
-**Automação sugerida:** no app Atalhos, crie *Quando o alarme for desligado → Começar meu dia*, com execução imediata. A ideia é a Ilha acender sem você abrir o app.
+**No Android:** a notificação fixa faz o papel da Ilha, e no Android 16 ou mais novo o timer pode aparecer no alto da tela. Não há fila de 64 avisos: o app marca um despertador por vez e o refaz ao reiniciar o celular. Calendário só para leitura; atalhos ao segurar o ícone.
+
+**No Windows:** os avisos dependem de o Prumo estar aberto, nem que seja só ao lado do relógio. Sem calendário por enquanto.
+
+**Automação sugerida no iPhone:** no app Atalhos, crie *Quando o alarme for desligado → Começar meu dia*, com execução imediata. A ideia é a Ilha acender sem você abrir o app.
 
 ## 6. Do código ao iPhone
 
@@ -91,7 +95,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 Código → GitHub testa e compila em um Mac → arquivo Prumo.ipa → AltStore ou Sideloadly no PC → iPhone
 ```
 
-O passo a passo está em [INSTALAR.md](INSTALAR.md).
+O passo a passo está em [INSTALAR.md](INSTALAR.md). Android e Windows têm instaladores próprios: [INSTALAR-ANDROID-WINDOWS.md](INSTALAR-ANDROID-WINDOWS.md).
 
 ## 7. Organização do código
 
@@ -102,11 +106,15 @@ O passo a passo está em [INSTALAR.md](INSTALAR.md).
 | `Shared/` | O que o app e os widgets compartilham |
 | `Widget/` | Ilha Dinâmica, tela bloqueada e widgets |
 | `UITests/` | Teste que usa o app no simulador, inclusive a Ilha |
+| `kotlin/` | Android e Windows: `core` (regras), `ui` (telas comuns), `android` e `desktop` |
+
+Uma regra que mudar em `Core/` precisa mudar também em `kotlin/core/`. Os testes dos dois lados cobrem os mesmos casos.
 
 O repositório é **público**. Não coloque aqui dados pessoais nem backups do app.
 
 ## 8. Próximas ideias
 
+- Sincronizar os aparelhos
 - Apple Saúde
 - Registro de carga no treino
 - TestFlight, se você decidir pagar a conta da Apple: acaba a renovação de 7 dias

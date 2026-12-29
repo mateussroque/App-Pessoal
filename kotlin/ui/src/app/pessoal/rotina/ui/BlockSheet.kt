@@ -1,0 +1,82 @@
+package app.pessoal.rotina.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.pessoal.rotina.core.BlockStatus
+import app.pessoal.rotina.core.Category
+import app.pessoal.rotina.core.DayKey
+import app.pessoal.rotina.core.blocksOn
+import app.pessoal.rotina.core.hhmm
+import app.pessoal.rotina.core.move
+import app.pessoal.rotina.core.postpone
+import app.pessoal.rotina.core.setStatus
+import app.pessoal.rotina.core.status
+import java.util.UUID
+
+/** Tudo o que dá para fazer com um bloco num dia: começar, adiar, pular. As ações ficam na altura do polegar. */
+@Composable
+fun BlockSheet(id: UUID, day: DayKey) {
+    val store = LocalStore.current
+    val router = LocalRouter.current
+    val isToday = day == store.today
+    val b = store.data.blocksOn(day, store.clock).firstOrNull { it.id == id } ?: return
+    val original = store.data.blocks.first { it.id == id }
+    val status = store.data.status(id, day)
+    var picking by remember { mutableStateOf(false) }
+
+    fun close() { router.sheet = null }
+    fun set(s: BlockStatus?) { if (s == BlockStatus.DONE) store.complete(id) else store.apply { _, _ -> setStatus(id, s, day) }; close() }
+    fun postpone(m: Int) { store.apply { now, clock -> postpone(id, m, day, now, clock) }; close() }
+    fun move(m: Int?) { store.apply { _, _ -> move(id, m, day) }; close() }
+
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(bottom = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            CategoryIcon(b.category, 52.dp)
+            Column(Modifier.weight(1f)) {
+                Text(b.title, style = type.headlineSmall)
+                Text(status?.label ?: ((if (isToday) "" else "Amanhã, ") + "${hhmm(b.startMinute)} – ${hhmm((b.startMinute + b.durationMinutes) % 1440)}"),
+                    style = type.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        if (status == null) {
+            Text(if (isToday) "Mais tarde, só hoje" else "Outro horário, só amanhã", style = type.titleSmall, color = colors.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OptionButton("+30 min", Modifier.weight(1f)) { postpone(30) }
+                OptionButton("+1 h", Modifier.weight(1f)) { postpone(60) }
+                OptionButton("Horário", Modifier.weight(1f)) { picking = true }
+            }
+            if (original.startMinute != b.startMinute) OptionButton("Voltar para ${hhmm(original.startMinute)}", Modifier.fillMaxWidth()) { move(null) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (b.category == Category.REFEICAO && isToday) OptionButton("Fora do plano", Modifier.weight(1f)) { set(BlockStatus.OFF_PLAN) }
+                OptionButton(if (isToday) "Pular hoje" else "Pular amanhã", Modifier.weight(1f)) { set(BlockStatus.SKIPPED) }
+                if (b.category.hasTimer && isToday) OptionButton("Já fiz", Modifier.weight(1f)) { set(BlockStatus.DONE) }
+            }
+        }
+        TextButton({ close(); router.cover = Cover.EditBlock(original, store.clock.weekday(day)) }, Modifier.align(Alignment.CenterHorizontally)) {
+            Icon(Icons.Edit, null, Modifier.padding(end = 8.dp))
+            Text("Editar na rotina", style = type.labelLarge)
+        }
+        val wide = Modifier.fillMaxWidth()
+        when {
+            status != null -> MainButton("Desmarcar", wide, Icons.Undo) { set(null) }
+            !isToday -> MainButton("Pronto", wide) { close() }
+            b.category.hasTimer -> MainButton("Iniciar timer", wide, Icons.Play) { store.start(b); router.focus(true) }
+            else -> MainButton("Feito", wide, Icons.Check) { set(BlockStatus.DONE) }
+        }
+    }
+    if (picking) TimeDialog("Novo horário", b.startMinute, { picking = false }) { picking = false; move(it) }
+}

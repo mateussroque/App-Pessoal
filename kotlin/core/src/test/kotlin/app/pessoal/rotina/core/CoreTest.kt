@@ -303,4 +303,36 @@ class CoreTest {
         assertEquals(d, appDataFromJson(d.toJson()))
     }
     // endregion
+    // region Despertador
+
+    @Test fun `entrega o que venceu e esquece o muito atrasado`() {
+        val d = base.copy(blocks = listOf(block("Estudo", Category.ESTUDO, 600, 60, lead = 0)))
+        assertEquals(1, Wake.due(d, clock, at(9, 59), at(10)).size)
+        assertEquals(0, Wake.due(d, clock, at(10), at(10, 1)).size, "não repete")
+        assertEquals(1, Wake.due(d, clock, at(8), at(10, 10)).size)
+        assertEquals(0, Wake.due(d, clock, at(8), at(10, 30)).size, "aparelho ficou desligado")
+    }
+
+    @Test fun `acorda no lembrete no inicio no fim e na virada`() {
+        val d = base.copy(blocks = listOf(block("Estudo", Category.ESTUDO, 600, 60, lead = 5)))
+        assertEquals(at(9, 55), Wake.next(d, clock, at(9)))
+        assertEquals(at(10), Wake.next(d, clock, at(9, 55)))
+        assertEquals(at(11), Wake.next(d, clock, at(10)))
+        assertEquals(clock.date(tomorrow, DayClock.CUTOFF_MINUTE), Wake.next(d, clock, at(11)))
+    }
+
+    @Test fun `aviso resolvido sai da central`() {
+        val b = block("Estudo", Category.ESTUDO, 600, 60, lead = 0)
+        val d = base.copy(blocks = listOf(b))
+        val n = Wake.due(d, clock, at(9, 59), at(10)).single()
+        assertFalse(Wake.isSettled(n, d, at(10, 1)))
+        assertTrue(Wake.isSettled(n, d.setStatus(b.id, BlockStatus.DONE, day), at(10, 1)))
+        assertTrue(Wake.isSettled(n, d.copy(session = ActiveSession(b.id, "Estudo", Category.ESTUDO, at(10), 3600.0)), at(10, 1)))
+        val end = PlannedNotification(Kind.SESSION_END, at(11), "", "", b.id, day, at(10))
+        val running = d.copy(session = ActiveSession(b.id, "Estudo", Category.ESTUDO, at(10), 3600.0))
+        assertFalse(Wake.isSettled(end, running, at(11)))
+        assertTrue(Wake.isSettled(end, running.extendSession(5, at(11)), at(11)), "ganhou mais 5 min")
+        assertTrue(Wake.isSettled(end, d, at(11)), "sessão encerrada")
+    }
+    // endregion
 }

@@ -1,16 +1,28 @@
-fun RepositoryHandler.googleOnly() = google {
-    content {
-        includeGroupByRegex("androidx.*")
-        includeGroupByRegex("com\\.android.*")
-        includeGroupByRegex("com\\.google.*")
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("androidx.*")
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
     }
 }
-
-pluginManagement {
-    repositories { mavenCentral(); gradlePluginPortal(); google() }
-}
 dependencyResolutionManagement {
-    repositories { googleOnly(); mavenCentral() }
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("androidx.*")
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+            }
+        }
+        mavenCentral()
+    }
 }
 rootProject.name = "prumo"
-include(":core")
+// ui/ não é um módulo: é a pasta de telas que android/ e desktop/ compilam, cada um para a sua plataforma.
+include(":core", ":android", ":desktop")

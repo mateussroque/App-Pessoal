@@ -1,0 +1,148 @@
+package app.pessoal.rotina
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.CalendarContract.Instances
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import app.pessoal.rotina.ui.CalendarEvent
+import app.pessoal.rotina.ui.CalendarSource
+import app.pessoal.rotina.ui.Fonts
+import app.pessoal.rotina.ui.Host
+import app.pessoal.rotina.ui.PrumoApp
+import app.pessoal.rotina.ui.PrumoTheme
+import app.pessoal.rotina.ui.Sheet
+import app.pessoal.rotina.ui.Tab
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+val androidFonts = Fonts(
+    FontFamily(Font(R.font.text_regular, FontWeight.Normal), Font(R.font.text_medium, FontWeight.Medium),
+        Font(R.font.text_semibold, FontWeight.SemiBold), Font(R.font.text_bold, FontWeight.Bold)),
+    FontFamily(Font(R.font.display_semibold, FontWeight.SemiBold), Font(R.font.display_bold, FontWeight.Bold)),
+)
+
+class MainActivity : ComponentActivity(), Host, CalendarSource {
+    private var answer: CompletableDeferred<Boolean>? = null
+    private val permission = registerForActivityResult(RequestPermission()) { answer?.complete(it) }
+    private var toSave = ""
+    private val save = registerForActivityResult(CreateDocument("application/json")) { uri ->
+        if (uri != null) prumo.router.message = if (runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(toSave.toByteArray()) } }.isSuccess)
+            "Backup salvo." else "Não consegui salvar o backup."
+    }
+    private var onText: (String?) -> Unit = {}
+    private val open = registerForActivityResult(OpenDocument()) { uri ->
+        if (uri != null) onText(runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull())
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        // Girar a tela recria a janela com o mesmo pedido: só vale na primeira vez.
+        if (savedInstanceState == null) follow(intent)
+        val still = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        setContent { PrumoTheme(androidFonts, reduceMotion = still) { PrumoApp(prumo.store, prumo.router, this) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        prumo.store.refresh()
+        prumo.router.resumed++
+    }
+
+    /** Toque em aviso, widget ou atalho do ícone. */
+    private fun follow(intent: Intent) {
+        val path = intent.data?.takeIf { it.scheme == "prumo" }?.pathSegments ?: return
+        if (flags(intent) || !prumo.store.data.onboarded) return
+        val router = prumo.router
+        val store = prumo.store
+        router.cover = null
+        router.sheet = null
+        router.tab = Tab.TODAY
+        when (path.firstOrNull()) {
+            "foco" -> router.focus(store.data.session != null)
+            "tarefas" -> router.tab = Tab.TASKS
+            "nova-tarefa" -> { router.tab = Tab.TASKS; router.sheet = Sheet.NewTask }
+            "agua" -> router.message = store.water()
+            "bloco" -> if (path[1] == store.today) router.sheet = Sheet.Block(UUID.fromString(path[2]), path[1])
+        }
+    }
+
+    /** Reaberto pela lista de apps recentes: o pedido antigo não vale mais. */
+    private fun flags(intent: Intent) = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
+    // region O que é do Android
+
+    override val device = "celular"
+    override val calendar: CalendarSource get() = this
+    override val notificationsOn: Boolean get() = prumo.notifier.allowed
+
+    private suspend fun ask(name: String): Boolean {
+        if (checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED) return true
+        val wait = CompletableDeferred<Boolean>().also { answer = it }
+        permission.launch(name)
+        return wait.await()
+    }
+
+    override suspend fun askNotifications() {
+        if (notificationsOn) return
+        val start = System.currentTimeMillis()
+        if (Build.VERSION.SDK_INT >= 33 && ask(Manifest.permission.POST_NOTIFICATIONS)) return
+        // Resposta imediata = o sistema nem perguntou, porque já foi negado antes.
+        if (prumo.store.data.onboarded && System.currentTimeMillis() - start < 400) {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+    }
+
+    override fun saveBackup(json: String) { toSave = json; save.launch("prumo-backup.json") }
+    override fun openBackup(onText: (String?) -> Unit) { this.onText = onText; open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
+    @Composable override fun OnBack(enabled: Boolean, action: () -> Unit) = BackHandler(enabled, action)
+
+    override suspend fun allow(): Boolean = ask(Manifest.permission.READ_CALENDAR)
+
+    override suspend fun events(from: Instant, to: Instant): List<CalendarEvent> = withContext(Dispatchers.IO) {
+        if (checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return@withContext emptyList()
+        val today = from.atZone(ZoneId.systemDefault()).toLocalDate()
+        // Um dia de folga na busca: eventos de dia inteiro são gravados no horário de Londres.
+        val uri = Instances.CONTENT_URI.buildUpon().appendPath("${from.minusSeconds(86_400).toEpochMilli()}").appendPath("${to.plusSeconds(86_400).toEpochMilli()}").build()
+        val columns = arrayOf(Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.SELF_ATTENDEE_STATUS)
+        buildList {
+            contentResolver.query(uri, columns, "${Instances.VISIBLE} = 1", null, Instances.BEGIN)?.use { c ->
+                while (c.moveToNext()) {
+                    if (c.getInt(4) == Instances.STATUS_CANCELED) continue // recusado pela pessoa
+                    val e = CalendarEvent(c.getString(0) ?: "Compromisso", Instant.ofEpochMilli(c.getLong(1)), Instant.ofEpochMilli(c.getLong(2)), c.getInt(3) == 1)
+                    val first = e.start.atZone(ZoneOffset.UTC).toLocalDate()
+                    val after = e.end.atZone(ZoneOffset.UTC).toLocalDate()
+                    if (if (e.allDay) first <= today && after > today else e.start < to && e.end > from) add(e)
+                }
+            }
+        }
+    }
+
+    // endregion
+}

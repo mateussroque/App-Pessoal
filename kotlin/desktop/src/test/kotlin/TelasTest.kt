@@ -1,0 +1,70 @@
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import app.pessoal.rotina.core.*
+import app.pessoal.rotina.ui.*
+import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.TimeZone
+import kotlin.test.Test
+import org.jetbrains.skia.EncodedImageFormat
+
+/** Desenha as telas em arquivos, para conferir o visual sem abrir um aparelho. */
+class TelasTest {
+    private val out = File("build/telas").apply { mkdirs() }
+
+    private object Silent : Effects {
+        override fun deliver(data: AppData, clock: DayClock, now: Instant) = Unit
+        override fun sync(data: AppData, clock: DayClock, now: Instant) = Unit
+    }
+
+    /** Escolhe a hora do dia pelo fuso. */
+    private fun at(minute: Int) {
+        val utc = Instant.now().atZone(ZoneOffset.UTC).let { it.hour * 60 + it.minute }
+        TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(((minute - utc + 2160) % 1440 - 720) * 60)))
+    }
+
+    private fun shot(name: String, dark: Boolean = false, width: Int = 412, height: Int = 892, scale: Float = 1f, data: AppData? = null, prepare: (Store, Router) -> Unit = { _, _ -> }) {
+        val store = Store(File.createTempFile("prumo", ".json").apply { delete() }, Silent)
+        val now = store.time()
+        store.apply { _, clock -> data ?: demoDay(now, clock) }
+        val router = Router()
+        prepare(store, router)
+        val density = 1.5f
+        val scene = ImageComposeScene((width * density).toInt(), (height * density).toInt(), Density(density, scale)) {
+            PrumoTheme(desktopFonts, dark) { PrumoApp(store, router, DesktopHost) }
+        }
+        try {
+            for (t in 0..60) scene.render(t * 33_000_000L)
+            File(out, "$name.png").writeBytes(scene.render(2_100_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally { scene.close() }
+    }
+
+    @Test fun hoje() { at(14 * 60 + 10); shot("hoje"); shot("hoje-escuro", dark = true); shot("hoje-fonte", scale = 1.6f); shot("hoje-largo", width = 1000, height = 760) }
+    @Test fun noite() { at(20 * 60 + 50); shot("noite") }
+    @Test fun inicio() { shot("inicio", data = AppData()) }
+    @Test fun abas() {
+        at(14 * 60 + 10)
+        shot("tarefas") { _, r -> r.tab = Tab.TASKS }
+        shot("rotina") { _, r -> r.tab = Tab.ROUTINE }
+        shot("resumo") { _, r -> r.tab = Tab.SUMMARY }
+        shot("resumo-escuro", dark = true) { _, r -> r.tab = Tab.SUMMARY }
+    }
+    @Test fun timer() {
+        at(18 * 60 + 5)
+        val run: (Store, Router) -> Unit = { s, r -> s.start(s.data.blocks.first { it.title == "Treino" }); s.apply { _, _ -> copy(session = session!!.copy(startedAt = session!!.startedAt.minusSeconds(1300))) }; r.focus(true) }
+        shot("timer", prepare = run); shot("timer-escuro", dark = true, prepare = run); shot("timer-fonte", scale = 1.6f, prepare = run)
+        shot("timer-pausado") { s, r -> run(s, r); s.session(SessionAction.TOGGLE_PAUSE) }
+        shot("barra") { s, r -> run(s, r); r.cover = null }
+    }
+    @Test fun folhas() {
+        at(14 * 60 + 10)
+        shot("bloco") { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Treino" }.id, s.today) }
+        shot("refeicao") { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Jantar" }.id, s.today) }
+        shot("foco") { _, r -> r.focus(false) }
+        shot("nova-tarefa") { _, r -> r.sheet = Sheet.NewTask }
+        shot("ajustes") { _, r -> r.sheet = Sheet.Settings(SettingsPage.HOURS) }
+        shot("editor") { s, r -> r.cover = Cover.EditBlock(s.data.blocks.first { it.title == "Treino" }, 2) }
+        shot("editor-tarefa") { s, r -> r.cover = Cover.EditTask(s.data.tasks.first()) }
+    }
+}

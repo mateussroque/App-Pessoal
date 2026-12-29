@@ -1,0 +1,95 @@
+name: Android e Windows
+on:
+  push:
+    branches: [main]
+    paths: ["kotlin/**", ".github/workflows/kotlin.yml", "!**.md"]
+  workflow_dispatch:
+concurrency:
+  group: kotlin-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: kotlin
+    shell: bash
+env:
+  # Sem a chave, o app é montado e testado, mas não publicado: outra assinatura não atualizaria o app já instalado.
+  TEM_CHAVE: ${{ secrets.PRUMO_KEYSTORE_BASE64 != '' }}
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: ./gradlew :core:test :desktop:test :android:testDebugUnitTest --console=plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: telas-kotlin, path: kotlin/*/build/telas, if-no-files-found: ignore }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Montar o instalador
+        env:
+          CHAVE: ${{ secrets.PRUMO_KEYSTORE_BASE64 }}
+          PRUMO_KEYSTORE_PASSWORD: ${{ secrets.PRUMO_KEYSTORE_PASSWORD }}
+        run: |
+          if [ "$TEM_CHAVE" = true ]; then
+            echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/prumo.jks"
+            export PRUMO_KEYSTORE="$RUNNER_TEMP/prumo.jks"
+          fi
+          ./gradlew :android:assembleRelease --console=plain
+          cp android/build/outputs/apk/release/android-release.apk Prumo.apk
+      - name: Usar em um Android de verdade (emulado)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          IMAGEM="system-images;android-36;google_apis;x86_64"
+          (yes || true) | sdkmanager --licenses > /dev/null
+          sdkmanager emulator platform-tools "$IMAGEM" > /dev/null
+          echo no | avdmanager create avd -n prumo -k "$IMAGEM" -d pixel_7
+          nohup emulator -avd prumo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulador.log" 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          python3 android/aparelho.py Prumo.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: aparelho, path: kotlin/aparelho, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: kotlin/Prumo.apk }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Montar o instalador
+        run: |
+          # Este passo não monta o app Android.
+          ./gradlew :desktop:packageMsi --console=plain
+          cp desktop/build/compose/binaries/main/msi/*.msi Prumo.msi
+      - uses: actions/upload-artifact@v4
+        with: { name: msi, path: kotlin/Prumo.msi }
+  publicar:
+    needs: [testes, android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "{apk,msi}", merge-multiple: true, path: kotlin/pronto }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          [ "$TEM_CHAVE" = true ] || rm pronto/Prumo.apk
+          gh release delete android-windows --cleanup-tag --yes || true
+          gh release create android-windows pronto/* --target "$GITHUB_SHA" --prerelease \
+            --title "Prumo para Android e Windows (versão ${{ github.run_number }})" \
+            --notes "Passo a passo em docs/INSTALAR-ANDROID-WINDOWS.md."

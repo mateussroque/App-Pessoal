@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Prumo</string>
+    <string name="widget_now">Agora na rotina</string>
+    <string name="widget_now_about">Bloco atual ou próximo, timer e água</string>
+    <string name="widget_water">Água de hoje</string>
+    <string name="widget_water_about">Registre um copo em um toque</string>
+    <string name="shortcut_water">Registrar água</string>
+    <string name="shortcut_focus">Iniciar foco</string>
+    <string name="shortcut_task">Nova tarefa</string>
+
+    <color name="background">#F6F2FD</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#1B1B23</color>
+    <color name="muted">#55535F</color>
+    <color name="primary">#4F47C7</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="water">#00708A</color>
+    <color name="water_soft">#D3E9EE</color>
+
+    <style name="Prumo" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorPrimary">@color/primary</item>
+        <item name="android:colorAccent">@color/primary</item>
+    </style>
+</resources>

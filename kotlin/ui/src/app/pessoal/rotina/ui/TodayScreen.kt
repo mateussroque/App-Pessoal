@@ -1,0 +1,269 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package app.pessoal.rotina.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.pessoal.rotina.core.BlockStatus
+import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.RoutineBlock
+import app.pessoal.rotina.core.APP_NAME
+import app.pessoal.rotina.core.blocksOn
+import app.pessoal.rotina.core.hhmm
+import app.pessoal.rotina.core.litros
+import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.setOff
+import app.pessoal.rotina.core.setStatus
+import app.pessoal.rotina.core.status
+import app.pessoal.rotina.core.streak
+import app.pessoal.rotina.core.taskOrder
+import app.pessoal.rotina.core.tasksForToday
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+
+val BlockStatus.label: String get() = when (this) {
+    BlockStatus.DONE -> "Feito"
+    BlockStatus.OFF_PLAN -> "Fora do plano"
+    BlockStatus.SKIPPED -> "Pulado"
+}
+
+private sealed interface Entry {
+    val start: Instant
+    val end: Instant
+    data class Block(val b: RoutineBlock, override val start: Instant, override val end: Instant, val status: BlockStatus?) : Entry
+    data class Event(val e: CalendarEvent) : Entry {
+        override val start get() = e.start
+        override val end get() = e.end
+    }
+}
+
+/** O que falta vem primeiro; o que já foi resolvido sai do caminho. */
+private class Groups(all: List<Entry>, now: Instant) {
+    val done = mutableListOf<Entry>()
+    val allDay = mutableListOf<Entry>()
+    val next = mutableListOf<Entry>()
+    val current = mutableListOf<Entry>()
+    val missed = mutableListOf<Entry>()
+
+    init {
+        for (e in all) when {
+            e is Entry.Block && e.status != null -> done
+            e is Entry.Event && e.e.allDay -> allDay
+            e.start > now -> next
+            e.end > now -> current
+            e is Entry.Block -> missed
+            else -> done
+        } += e
+    }
+}
+
+@Composable
+fun TodayScreen(inner: PaddingValues) {
+    val store = LocalStore.current
+    val router = LocalRouter.current
+    val host = LocalHost.current
+    val now by rememberNow(60_000)
+    val data = store.data
+    val clock = store.clock
+    val today = clock.key(now)
+    var events by remember { mutableStateOf(emptyList<CalendarEvent>()) }
+    LaunchedEffect(today, data.settings.calendarEnabled, router.resumed) {
+        val from = clock.date(today, DayClock.CUTOFF_MINUTE)
+        val to = clock.date(clock.adding(1, today), DayClock.CUTOFF_MINUTE)
+        events = if (data.settings.calendarEnabled) host.calendar?.events(from, to).orEmpty() else emptyList()
+    }
+
+    val blocks = data.blocksOn(today, clock)
+    val groups = Groups((blocks.map {
+        val start = clock.date(today, it.startMinute)
+        Entry.Block(it, start, start.plusSeconds(it.durationMinutes * 60L), data.status(it.id, today))
+    } + events.map(Entry::Event)).sortedBy { it.start }, now)
+    val tasks = data.tasksForToday(today)
+    val overdue = data.tasks.count { it.doneAt == null && (it.dueDay ?: "9999") < today }
+
+    @Composable fun list(title: String, entries: List<Entry>) {
+        if (entries.isNotEmpty()) Section(title) { entries.forEachIndexed { i, e -> EntryRow(e, i, entries.size, events) } }
+    }
+
+    Page(null, inner) {
+        Header(now, groups.missed.size + overdue, blocks)
+        Notices()
+        list("Agora", groups.current)
+        list("Ficou em aberto", groups.missed)
+        list("A seguir", groups.next)
+        list("Dia todo", groups.allDay)
+        if (tasks.isNotEmpty()) Section("Tarefas") { tasks.forEachIndexed { i, t -> key(t.id) { TaskRow(t, i, tasks.size) } } }
+        // Duas horas antes de dormir, o amanhã já aparece para ser preparado.
+        val windDown = clock.date(today, data.settings.sleepMinute).minusSeconds(7200)
+        if (groups.current.isEmpty() && groups.next.isEmpty() || now >= windDown) Tomorrow()
+        if (groups.done.isNotEmpty()) Resolved(groups.done, events)
+        Section {
+            Cell(0, 2, onClick = { router.focus(data.session != null) }) {
+                Icon(Icons.Timer, null, tint = colors.primary)
+                Text(if (data.session == null) "Foco livre" else "Abrir timer", style = type.bodyLarge)
+            }
+            DayOff()
+        }
+    }
+}
+
+@Composable
+private fun Header(now: Instant, missed: Int, blocks: List<RoutineBlock>) {
+    val store = LocalStore.current
+    val log = store.data.log(store.today)
+    val done = blocks.count { log.status[it.id] == BlockStatus.DONE || log.status[it.id] == BlockStatus.OFF_PLAN }
+    val streak = store.data.streak(now, store.clock)
+    Row(Modifier.padding(start = 4.dp, top = 20.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Plumb(missed)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(LocalDate.parse(store.today).text("EEEE, d 'de' MMMM"), style = type.titleSmall, color = colors.onSurfaceVariant)
+            Text(when {
+                missed > 0 -> "$missed em aberto"
+                log.off -> "Dia de folga"
+                blocks.isEmpty() -> "Dia livre"
+                else -> "No prumo"
+            }, style = type.displaySmall)
+            FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(14.dp), Arrangement.spacedBy(4.dp)) {
+                if (blocks.isNotEmpty()) Stat(Icons.CheckCircle, colors.primary, "$done de ${blocks.size}")
+                Stat(Icons.Drop, accents.water, "${litros(log.waterMl)} de ${litros(store.data.settings.waterGoalMl)}")
+                if (streak > 1) Stat(Icons.Fire, accents.workout, "$streak dias seguidos")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(icon: ImageVector, color: Color, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(18.dp), tint = color)
+        Text(text, style = type.titleSmall)
+    }
+}
+
+@Composable
+private fun Notices() {
+    val store = LocalStore.current
+    val host = LocalHost.current
+    val router = LocalRouter.current
+    val scope = rememberCoroutineScope()
+    store.problem?.let {
+        Section { Cell(color = colors.errorContainer) { Icon(Icons.Warning, null, tint = colors.onErrorContainer); Text(it, color = colors.onErrorContainer) } }
+    }
+    // Lido de novo a cada volta ao app.
+    val on = remember(router.resumed) { host.notificationsOn }
+    if (!on) Section(footer = "Sem permissão de notificações, o $APP_NAME não consegue te avisar.") {
+        Cell(onClick = { scope.launch { host.askNotifications(); router.resumed++; store.refresh() } }, color = colors.primaryContainer) {
+            Icon(Icons.BellFill, null, tint = colors.onPrimaryContainer)
+            Text("Ativar lembretes", style = type.titleMedium, color = colors.onPrimaryContainer)
+        }
+    }
+}
+
+@Composable
+private fun EntryRow(entry: Entry, index: Int, count: Int, events: List<CalendarEvent>) {
+    val store = LocalStore.current
+    val router = LocalRouter.current
+    val zone = store.clock.zone
+    fun time(i: Instant) = i.atZone(zone).toLocalTime().let { hhmm(it.hour * 60 + it.minute) }
+    val span = "${time(entry.start)} – ${time(entry.end)}"
+    when (entry) {
+        is Entry.Event -> Cell(index, count) {
+            Icon(Icons.Event, null, Modifier.padding(8.dp), tint = colors.onSurfaceVariant)
+            Texts(entry.e.title, if (entry.e.allDay) "Dia todo" else span)
+        }
+        is Entry.Block -> {
+            val b = entry.b
+            val status = entry.status
+            val conflict = if (status == null) events.firstOrNull { !it.allDay && it.start < entry.end && it.end > entry.start } else null
+            val moved = if (b.id in store.data.log(store.today).moves) " · só hoje" else ""
+            Cell(index, count, onClick = { router.sheet = Sheet.Block(b.id, store.today) }, clickLabel = "Adiar, pular ou editar") {
+                Handed(target = {
+                    Check(b.title, status != null, if (status == BlockStatus.SKIPPED) colors.outline else accents.of(b.category),
+                        if (status == BlockStatus.SKIPPED) Icons.Skip else Icons.Check) {
+                        if (status != null) store.apply { _, _ -> setStatus(b.id, null, store.today) } else store.complete(b.id)
+                    }
+                }) {
+                    CategoryIcon(b.category)
+                    Column(Modifier.weight(1f)) {
+                        Text(b.title, style = type.titleMedium, color = if (status == null) colors.onSurface else colors.onSurfaceVariant)
+                        Text(if (status == null || status == BlockStatus.DONE) span + moved else status.label, style = type.bodyMedium, color = colors.onSurfaceVariant)
+                        if (conflict != null) Text("Bate com ${conflict.title}", style = type.bodySmall, color = colors.tertiary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Resolved(done: List<Entry>, events: List<CalendarEvent>) {
+    var open by remember { mutableStateOf(false) }
+    Section(modifier = Modifier.animateContentSize()) {
+        val count = if (open) done.size + 1 else 1
+        Cell(0, count, onClick = { open = !open }, clickLabel = if (open) "Recolher" else "Mostrar") {
+            Icon(Icons.CheckCircle, null, tint = accents.good)
+            Text("Resolvidos", Modifier.weight(1f), style = type.bodyLarge)
+            Text("${done.size}", style = type.titleMedium, color = colors.onSurfaceVariant)
+        }
+        if (open) done.forEachIndexed { i, e -> EntryRow(e, i + 1, count, events) }
+    }
+}
+
+/** Quando o dia acabou (ou ainda nem começou), a tela mostra o que vem amanhã. */
+@Composable
+private fun Tomorrow() {
+    val store = LocalStore.current
+    val router = LocalRouter.current
+    val day = store.clock.adding(1, store.today)
+    val blocks = store.data.blocksOn(day, store.clock).filter { store.data.status(it.id, day) == null }
+    val tasks = store.data.tasks.filter { it.doneAt == null && it.dueDay == day }.sortedWith(taskOrder)
+    val count = blocks.size + tasks.size
+    if (count > 0) Section("Amanhã") {
+        blocks.forEachIndexed { i, b ->
+            Cell(i, count, onClick = { router.sheet = Sheet.Block(b.id, day) }) {
+                CategoryIcon(b.category)
+                Text(b.title, Modifier.weight(1f), style = type.titleMedium)
+                Text(hhmm(b.startMinute), style = type.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        tasks.forEachIndexed { i, t -> TaskRow(t, blocks.size + i, count, showsDay = false) }
+    }
+}
+
+@Composable
+private fun DayOff() {
+    val store = LocalStore.current
+    var asking by remember { mutableStateOf(false) }
+    val off = store.data.log(store.today).off
+    Cell(1, 2, onClick = { if (off) store.apply { now, clock -> setOff(0, now, clock) } else asking = true }) {
+        Icon(if (off) Icons.Undo else Icons.Night, null, tint = colors.primary)
+        Text(if (off) "Voltar à rotina" else "Tirar folga", style = type.bodyLarge)
+    }
+    if (asking) OptionsDialog("Folga por quanto tempo?", "Os blocos saem, os avisos param e sua sequência continua.",
+        listOf(1, 3, 7).map { n -> (if (n == 1) "Só hoje" else "$n dias") to { store.apply { now, clock -> setOff(n, now, clock) } } }) { asking = false }
+}

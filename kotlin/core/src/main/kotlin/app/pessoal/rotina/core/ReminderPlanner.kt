@@ -148,3 +148,42 @@ object ReminderPlanner {
         return listOfNotNull(end, rest)
     }
 }
+
+/**
+ * No Android e no computador não existe fila no sistema: o app guarda um despertador só,
+ * o próximo. Ao acordar, entrega o que venceu e marca o seguinte.
+ */
+object Wake {
+    /** O que venceu desde a última conferência. Aviso muito atrasado (aparelho desligado) já não ajuda. */
+    fun due(data: AppData, clock: DayClock, since: Instant, now: Instant): List<PlannedNotification> =
+        ReminderPlanner.plan(data, clock, maxOf(since, now.plusMinutes(-15)), limit = Int.MAX_VALUE).filter { it.date <= now }
+
+    /** Próximo aviso ou próxima mudança do que aparece na notificação fixa e nos widgets. */
+    fun next(data: AppData, clock: DayClock, now: Instant): Instant {
+        val today = clock.key(now)
+        val edges = data.blocksOn(today, clock).flatMap {
+            val start = clock.date(today, it.startMinute)
+            listOf(start, start.plusMinutes(it.durationMinutes))
+        }
+        val turn = clock.date(clock.adding(1, today), DayClock.CUTOFF_MINUTE)
+        val reminder = ReminderPlanner.plan(data, clock, now, limit = 1).firstOrNull()?.date
+        return (edges + listOfNotNull(turn, reminder, data.session?.restEndsAt)).filter { it > now }.min()
+    }
+
+    /** Aviso já resolvido, que pode sair da central. */
+    fun isSettled(n: PlannedNotification, data: AppData, now: Instant): Boolean {
+        val s = data.session
+        return when {
+            n.kind == PlannedNotification.Kind.WATER -> data.log(n.day).water.any { it.at > n.date }
+            // Avisos de timer só valem para a sessão atual; o do descanso, só para o último descanso.
+            n.session != null -> s == null || s.startedAt != n.session || when (n.kind) {
+                PlannedNotification.Kind.REST_END -> s.restEndsAt != n.date
+                PlannedNotification.Kind.PAUSED -> !s.isPaused
+                else -> s.endDate > now
+            }
+            n.target == null -> false
+            else -> data.status(n.target, n.day) != null || data.log(n.day).off ||
+                s?.blockID == n.target || data.tasks.any { it.id == n.target && it.doneAt != null }
+        }
+    }
+}
