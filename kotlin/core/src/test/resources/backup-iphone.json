@@ -1,0 +1,114 @@
+{
+  "blocks" : [
+    {
+      "category" : "treino",
+      "createdAt" : 820148400,
+      "durationMinutes" : 60,
+      "id" : "93F37B4C-7627-49FB-8EB9-62C08E2AD4DC",
+      "isActive" : true,
+      "reminderLead" : 15,
+      "startMinute" : 1080,
+      "steps" : [
+        "Agachamento",
+        "Supino"
+      ],
+      "title" : "Treino",
+      "weekdays" : [
+        6,
+        4,
+        2
+      ]
+    },
+    {
+      "category" : "estudo",
+      "durationMinutes" : 50,
+      "id" : "84245F70-8E8B-4442-909C-89378F73AF12",
+      "isActive" : true,
+      "startMinute" : 600,
+      "steps" : [
+
+      ],
+      "title" : "Estudo",
+      "weekdays" : [
+        7,
+        2,
+        6,
+        5,
+        4,
+        3,
+        1
+      ]
+    }
+  ],
+  "days" : {
+    "2026-12-28" : {
+      "moves" : [
+        "93F37B4C-7627-49FB-8EB9-62C08E2AD4DC",
+        700
+      ],
+      "off" : false,
+      "plannedIDs" : [
+        "84245F70-8E8B-4442-909C-89378F73AF12",
+        "93F37B4C-7627-49FB-8EB9-62C08E2AD4DC"
+      ],
+      "sessions" : [
+
+      ],
+      "snoozes" : [
+        "E3A3D4C8-77F4-4D29-8FA3-225325158109",
+        820152600
+      ],
+      "status" : [
+        "93F37B4C-7627-49FB-8EB9-62C08E2AD4DC",
+        "done"
+      ],
+      "stepsDone" : [
+        "93F37B4C-7627-49FB-8EB9-62C08E2AD4DC",
+        [
+          0,
+          1
+        ]
+      ],
+      "water" : [
+        {
+          "at" : 820152000,
+          "ml" : 250
+        }
+      ],
+      "waterGoalMl" : 2000
+    }
+  },
+  "onboarded" : true,
+  "session" : {
+    "blockID" : "84245F70-8E8B-4442-909C-89378F73AF12",
+    "category" : "estudo",
+    "pausedSeconds" : 0,
+    "plannedSeconds" : 3000,
+    "startedAt" : 820155600,
+    "title" : "Estudo"
+  },
+  "settings" : {
+    "blockReminders" : true,
+    "calendarEnabled" : false,
+    "cupMl" : 250,
+    "dailySummaries" : true,
+    "followUps" : true,
+    "islandDay" : true,
+    "leftHanded" : false,
+    "restSeconds" : 60,
+    "sleepMinute" : 1350,
+    "wakeMinute" : 390,
+    "waterEveryMinutes" : 90,
+    "waterGoalMl" : 2000,
+    "waterReminders" : true
+  },
+  "tasks" : [
+    {
+      "createdAt" : 820148400,
+      "dueDay" : "2026-12-28",
+      "id" : "E3A3D4C8-77F4-4D29-8FA3-225325158109",
+      "important" : false,
+      "title" : "Enviar relatório"
+    }
+  ]
+}

@@ -2,7 +2,7 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "kotlin/**", ".github/workflows/kotlin.yml"]
   workflow_dispatch:
 concurrency:
   group: ios-${{ github.ref }}
