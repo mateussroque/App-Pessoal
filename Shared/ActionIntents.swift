@@ -41,7 +41,9 @@ struct SessionIntent: LiveActivityIntent {
     }
 }
 
-enum SessionAction: String { case togglePause, finish, extend, rest }
+/// Na Ilha, pausar e continuar são ações distintas: se o iOS atrasar a entrega e a
+/// pessoa tocar de novo, o segundo toque não desfaz o primeiro.
+enum SessionAction: String { case togglePause, pause, resume, finish, extend, rest }
 
 struct StartBlockIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Iniciar bloco"

@@ -280,7 +280,7 @@ struct TodayView: View {
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
                 }
-                ForEach(due) { TaskRow(task: $0) }
+                ForEach(due) { TaskRow(task: $0, showsDay: false) }
             }
         }
     }

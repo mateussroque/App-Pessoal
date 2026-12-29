@@ -104,7 +104,7 @@ private struct Controls: View {
                     pill("+5 min", "plus", SessionIntent(.extend))
                 }
                 if !over {
-                    pill(s.pausedRemaining == nil ? "Pausar" : "Continuar", s.pausedRemaining == nil ? "pause.fill" : "play.fill", SessionIntent(.togglePause))
+                    pill(s.pausedRemaining == nil ? "Pausar" : "Continuar", s.pausedRemaining == nil ? "pause.fill" : "play.fill", SessionIntent(s.pausedRemaining == nil ? .pause : .resume))
                 }
                 // No meio do treino, um toque errado encerraria tudo: Concluir só aparece no fim ou em pausa.
                 if !training || over { pill("Concluir", "checkmark", SessionIntent(.finish)).tint(training ? .gray : s.category.color) }

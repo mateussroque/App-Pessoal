@@ -10,7 +10,7 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PlumbView(pending: 2 - step).scaleEffect(1.5).frame(width: 114, height: 132).padding(.top, 36)
+            PlumbView(pending: 2 - step).scaleEffect(1.1).frame(width: 84, height: 97).padding(.top, 24)
             ScrollView {
                 switch step {
                 case 0: categoriesStep
@@ -18,7 +18,7 @@ struct OnboardingView: View {
                 default: permissionStep
                 }
             }
-            .defaultScrollAnchor(.bottom)
+            .modifier(BottomAligned())
             .scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 12) {
                 if step > 0 {
@@ -108,5 +108,12 @@ struct OnboardingView: View {
                 d.onboarded = true
             }
         }
+    }
+}
+
+/// Conteúdo curto encosta embaixo, perto do polegar; se não couber, começa pelo título.
+private struct BottomAligned: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) { content.defaultScrollAnchor(.bottom, for: .alignment) } else { content }
     }
 }

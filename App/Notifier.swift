@@ -113,7 +113,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         switch action {
         case Action.water: _ = await Actions.logWater(nil)
         case Action.extend: await Actions.session(.extend, started: session)
-        case Action.resume: if store.data.session?.isPaused == true { await Actions.session(.togglePause, started: session) }
+        case Action.resume: await Actions.session(.resume, started: session)
         case Action.finish:
             // Já começou outra sessão: conclui o bloco do aviso, não o atual.
             if await !Actions.session(.finish, started: session), let target { await Actions.complete(target, day: day) }

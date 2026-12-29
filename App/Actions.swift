@@ -21,6 +21,8 @@ enum Actions {
         await store.apply { d, now, clock in
             switch action {
             case .togglePause: d.togglePause(now)
+            case .pause: if d.session?.isPaused == false { d.togglePause(now) }
+            case .resume: if d.session?.isPaused == true { d.togglePause(now) }
             case .finish: d.endSession(completed: true, now, clock)
             case .extend: d.extendSession(minutes: 5, now)
             case .rest: d.startRest(seconds: d.settings.restSeconds, now)

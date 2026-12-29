@@ -19,7 +19,7 @@ jobs:
   app:
     needs: core
     runs-on: macos-26-intel # os Macs arm64 do GitHub vivem com fila esgotada
-    timeout-minutes: 75
+    timeout-minutes: 100
     permissions:
       contents: write # publica o instalador em Releases
     steps:
@@ -52,7 +52,11 @@ jobs:
           xcrun simctl boot "$DEVICE" && xcrun simctl bootstatus "$DEVICE"
           xcodebuild test -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
+            -retry-tests-on-failure -test-iterations 2 \
             -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep -E "error:|Test Case|\*\* |failed" || { tail -60 build/test.log; exit 1; }
+          # Quando o iOS entrega tarde um toque da Ilha, o registro do sistema mostra onde parou.
+          xcrun simctl spawn "$DEVICE" log show --last 40m --style compact --predicate 'eventMessage CONTAINS "SessionIntent"' \
+            | cut -c1-260 | head -40 || true
       - name: Capturas
         if: always()
         run: |

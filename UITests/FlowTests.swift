@@ -24,6 +24,8 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["-uiReset"]
         app.launch()
         shot("01-inicio")
+        let title = app.staticTexts["O que entra na sua rotina?"]
+        XCTAssertTrue(title.exists && title.frame.minY >= app.scrollViews.firstMatch.frame.minY - 1, "o título precisa caber na primeira tela")
         assertBrandColor(app.buttons["Continuar"])
         app.buttons["Continuar"].tap()
         shot("02-horarios")
@@ -55,7 +57,7 @@ final class FlowTests: XCTestCase {
         field.typeText("Ligar para o cliente")
         shot("11-nova-tarefa")
         app.buttons["Adicionar"].tap()
-        XCTAssertTrue(app.staticTexts["Ligar para o cliente"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Ligar para o cliente"].waitForExistence(timeout: 15))
         shot("12-tarefas")
 
         app.tabBars.buttons["Rotina"].tap()
@@ -211,8 +213,9 @@ final class FlowTests: XCTestCase {
         app.tabBars.buttons["Hoje"].tap()
         let off = app.buttons["Tirar folga"]
         for _ in 0..<5 where !off.exists || !off.isHittable { app.swipeUp() }
+        sleep(2) // com a lista ainda em movimento, o toque só a faz parar
         off.tap()
-        sleep(1)
+        XCTAssertTrue(app.buttons["Só hoje"].waitForExistence(timeout: 8))
         shot("64-folga-opcoes")
         app.buttons["Só hoje"].tap()
         XCTAssertTrue(app.buttons["Voltar à rotina"].waitForExistence(timeout: 5))

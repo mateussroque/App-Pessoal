@@ -98,6 +98,8 @@ struct TaskRow: View {
     @Environment(Store.self) private var store
     @State private var editing = false
     var task: WorkTask
+    /// Falso quando o título da seção já diz o dia.
+    var showsDay = true
 
     var body: some View {
         HandRow {
@@ -136,7 +138,7 @@ struct TaskRow: View {
     private var when: String? {
         guard let day = task.dueDay else { return nil }
         // A seção já diz "Hoje".
-        if day == store.today { return task.dueMinute.map(hhmm) }
+        if day == store.today || !showsDay { return task.dueMinute.map(hhmm) }
         let name = day == store.clock.adding(1, to: store.today) ? "Amanhã"
             : store.clock.midnight(day).formatted(.dateTime.day().month(.abbreviated).locale(ptBR))
         return task.dueMinute.map { "\(name), \(hhmm($0))" } ?? name
