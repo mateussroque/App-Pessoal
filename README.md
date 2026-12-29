@@ -15,7 +15,7 @@ App de iPhone para organizar a rotina de ponta a ponta com uma mão: estudos, tr
 ## Documentação
 
 - [Mapa do app: fluxo, regras e integrações](docs/PLANO.md)
-- [Como instalar no iPhone pelo Windows](docs/INSTALAR.md)
+- [Como instalar no iPhone pelo Windows](docs/INSTALAR.md) e a [alternativa com o xtool](docs/INSTALAR-XTOOL.md)
 
 ## Tecnologia
 

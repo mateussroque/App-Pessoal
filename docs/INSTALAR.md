@@ -2,6 +2,8 @@
 
 > **A regra dos 7 dias vale para o app inteiro**, não só para a Ilha Dinâmica. Com Apple ID gratuito, a assinatura vence em 7 dias e o app deixa de abrir até ser renovado. Os dados continuam no iPhone, **desde que você não apague o app**.
 
+> **Erro -20970 no AltServer?** É uma falha conhecida desde 25/12/2026. Enquanto ela não for corrigida, tente [instalar com o xtool](INSTALAR-XTOOL.md).
+
 ## Antes de começar (uma vez)
 
 1. No PC, instale o **iTunes**, abra e entre com seu Apple ID.
