@@ -1,6 +1,7 @@
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +25,7 @@ import app.pessoal.rotina.core.APP_NAME
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.DayClock
 import app.pessoal.rotina.core.Wake
+import app.pessoal.rotina.core.toJson
 import app.pessoal.rotina.ui.CalendarSource
 import app.pessoal.rotina.ui.Effects
 import app.pessoal.rotina.ui.Fonts
@@ -36,6 +38,7 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.channels.FileLock
 import java.time.Duration
 import java.time.Instant
 import javax.imageio.ImageIO
@@ -64,13 +67,14 @@ object DesktopHost : Host {
     override val calendar: CalendarSource? = null
     override suspend fun askNotifications() = Unit
 
-    override fun saveBackup(json: String) {
-        choose(FileDialog.SAVE, "prumo-backup.json")?.writeText(json)
+    override fun saveBackup(store: Store, router: Router) {
+        val file = choose(FileDialog.SAVE, "prumo-backup.json") ?: return
+        router.say(if (runCatching { file.writeText(store.data.toJson()) }.isSuccess) "Backup salvo." else "Não consegui salvar o backup.")
     }
 
-    override fun openBackup(onText: (String?) -> Unit) {
+    override fun openBackup(router: Router) {
         val file = choose(FileDialog.LOAD, "*.json") ?: return
-        onText(runCatching { file.readText() }.getOrNull())
+        router.backup = runCatching { file.readText() }.getOrDefault("")
     }
 
     private fun choose(mode: Int, name: String): File? = FileDialog(null as Frame?, "$APP_NAME: backup", mode)
@@ -99,10 +103,16 @@ private fun dataFolder(): File {
     return File(base, APP_NAME).apply { mkdirs() }
 }
 
+/** Presa enquanto o programa viver: sem esta referência, o sistema soltaria a trava. */
+private var lock: FileLock? = null
+
 fun main() {
     val folder = dataFolder()
-    // Dois ao mesmo tempo gravariam um por cima do outro.
-    if (RandomAccessFile(File(folder, "aberto.lock"), "rw").channel.tryLock() == null) exitProcess(0)
+    val call = File(folder, "mostrar")
+    // Dois ao mesmo tempo gravariam um por cima do outro: o segundo só pede ao primeiro que apareça.
+    lock = RandomAccessFile(File(folder, "aberto.lock"), "rw").channel.tryLock()
+    if (lock == null) { call.writeText(""); exitProcess(0) }
+    call.delete()
     val tray = TrayState()
     val effects = DesktopEffects { title, body, quiet ->
         tray.sendNotification(Notification(title, body, if (quiet) Notification.Type.None else Notification.Type.Info))
@@ -113,6 +123,14 @@ fun main() {
 
     application {
         var open by remember { mutableStateOf(true) }
+        var called by remember { mutableIntStateOf(0) }
+        val window = rememberWindowState(width = 480.dp, height = 860.dp)
+        LaunchedEffect(Unit) {
+            while (true) {
+                if (call.delete()) { open = true; window.isMinimized = false; called++ }
+                delay(500)
+            }
+        }
         LaunchedEffect(Unit) { store.refresh() }
         LaunchedEffect(effects.wake) {
             // O computador pode dormir no meio: confere o relógio de minuto em minuto.
@@ -125,11 +143,14 @@ fun main() {
             Item("Sair") { exitApplication() }
         }
         if (open) Window(
-            { if (isTraySupported) open = false else exitApplication() }, rememberWindowState(width = 480.dp, height = 860.dp), title = APP_NAME, icon = icon,
+            { if (isTraySupported) open = false else exitApplication() }, window, title = APP_NAME, icon = icon,
             onPreviewKeyEvent = { e ->
                 val action = DesktopHost.back.lastOrNull()
                 (e.key == Key.Escape && e.type == KeyEventType.KeyDown && action != null && router.sheet == null).also { if (it) action?.invoke() }
             },
-        ) { PrumoTheme(desktopFonts) { PrumoApp(store, router, DesktopHost) } }
+        ) {
+            LaunchedEffect(called) { this@Window.window.toFront(); this@Window.window.requestFocus() }
+            PrumoTheme(desktopFonts) { PrumoApp(store, router, DesktopHost) }
+        }
     }
 }

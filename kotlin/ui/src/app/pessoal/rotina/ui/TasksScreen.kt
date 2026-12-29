@@ -4,6 +4,7 @@ package app.pessoal.rotina.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,8 +35,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.Category
+import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.DayKey
+import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.setTask
@@ -97,7 +100,10 @@ fun TaskRow(task: WorkTask, index: Int, count: Int, showsDay: Boolean = true) {
     }
     Cell(index, count, onClick = { router.cover = Cover.EditTask(task) }, clickLabel = "Editar") {
         Handed(target = {
-            Check(task.title, done, colors.primary) { store.apply { now, _ -> setTask(task.id, !done, now) } }
+            Check(task.title, done, colors.primary) {
+                store.apply { now, _ -> setTask(task.id, !done, now) }
+                if (!done) router.say("Tarefa concluída.") { store.apply { now, _ -> setTask(task.id, false, now) } }
+            }
         }) {
             if (task.important) Icon(Icons.Important, "Importante", tint = colors.error)
             Texts(task.title, detail, muted = done, detailColor = if (overdue) colors.error else colors.onSurfaceVariant)
@@ -105,56 +111,65 @@ fun TaskRow(task: WorkTask, index: Int, count: Int, showsDay: Boolean = true) {
     }
 }
 
-/** Próxima hora cheia se for hoje; 09:00 nos outros dias. */
-private fun suggestedMinute(today: Boolean, store: Store): Int =
-    if (today) minOf(23 * 60, (store.clock.minute(Instant.now()) / 60 + 1) * 60) else 9 * 60
+/** Próxima hora cheia se for hoje; 09:00 nos outros dias. null = o dia está virando, só amanhã. */
+private fun suggestedMinute(today: Boolean, store: Store): Int? {
+    if (!today) return 9 * 60
+    val hour = store.clock.minute(Instant.now()) / 60
+    return if ((hour + 1) * 60 == DayClock.CUTOFF_MINUTE) null else (hour + 1) % 24 * 60
+}
+
+@Composable
+private fun PastWarning(day: DayKey, minute: Int) {
+    val store = LocalStore.current
+    if (store.clock.date(day, minute) <= Instant.now())
+        Text("Esse horário já passou: não vai tocar.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = type.bodyMedium, color = colors.error)
+}
 
 /** Folha curta com o teclado já aberto. Enter adiciona e deixa pronta para a próxima. */
 @Composable
-fun QuickTask() {
+fun ColumnScope.QuickTask() {
     val store = LocalStore.current
     val router = LocalRouter.current
     val haptic = LocalHapticFeedback.current
     val focus = remember { FocusRequester() }
-    var text by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("Hoje") }
     var minute by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
+    val text = router.draft
+    val dueDay = when (due) { "Hoje" -> store.today; "Amanhã" -> store.clock.adding(1, store.today); else -> null }
     fun add() {
         if (text.isBlank()) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-        val task = WorkTask(title = text.trim(), createdAt = store.time(), dueMinute = minute.takeIf { due != "Sem data" },
-            dueDay = when (due) { "Hoje" -> store.today; "Amanhã" -> store.clock.adding(1, store.today); else -> null })
+        val task = WorkTask(title = text.trim(), createdAt = store.time(), dueMinute = minute.takeIf { dueDay != null }, dueDay = dueDay)
         store.apply { _, _ -> copy(tasks = tasks + task) }
-        text = ""
+        router.draft = ""
         minute = null
     }
 
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp), Arrangement.spacedBy(14.dp)) {
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text("O que precisa ser feito?") },
+    SheetBody(14.dp, { MainButton("Adicionar", Modifier.fillMaxWidth(), enabled = text.isNotBlank()) { add(); router.sheet = null } }) {
+        OutlinedTextField(text, { router.draft = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text("O que precisa ser feito?") },
             singleLine = true, shape = segment(0, 1), textStyle = type.bodyLarge,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), keyboardActions = KeyboardActions { add() })
         Choice(listOf("Hoje", "Amanhã", "Sem data"), due, { it }) { due = it }
-        if (due != "Sem data") {
+        if (dueDay != null) {
             val m = minute
-            if (m == null) TextButton({ minute = suggestedMinute(due == "Hoje", store) }) { Icon(Icons.Bell, null, Modifier.padding(end = 8.dp)); Text("Lembrar em um horário") }
-            else TimeCell("Lembrar às", m) { minute = it }
+            if (m == null) TextButton({ minute = suggestedMinute(due == "Hoje", store) ?: run { due = "Amanhã"; 9 * 60 } }) { Icon(Icons.Bell, null, Modifier.padding(end = 8.dp)); Text("Lembrar em um horário") }
+            else Column { TimeCell("Lembrar às", m) { minute = it }; PastWarning(dueDay, m) }
         }
-        MainButton("Adicionar", Modifier.fillMaxWidth(), enabled = text.isNotBlank()) { add(); router.sheet = null }
     }
 }
 
 @Composable
 fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
     val store = LocalStore.current
+    val router = LocalRouter.current
     var task by remember { mutableStateOf(original) }
     var dating by remember { mutableStateOf(false) }
     val day = task.dueDay
-    EditorFrame("Editar tarefa", task != original, task.title.isNotBlank(), onClose, {
-        store.apply { _, _ -> copy(tasks = tasks.map { if (it.id == task.id) task.copy(title = task.title.trim()) else it }) }
-        onClose()
-    }) {
+    val tomorrow = store.clock.adding(1, store.today)
+    fun save(t: WorkTask) = store.apply { _, _ -> copy(tasks = tasks.map { if (it.id == t.id) t else it }) }
+    EditorFrame("Editar tarefa", task != original, task.title.isNotBlank(), onClose, { save(task.copy(title = task.title.trim())); onClose() }) {
         Section {
             OutlinedTextField(task.title, { task = task.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Tarefa") }, shape = segment(0, 1),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
@@ -166,13 +181,31 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
             if (day != null) {
                 ValueCell("Data", LocalDate.parse(day).text("EEE, d 'de' MMM"), 1, rows) { dating = true }
                 SwitchCell("Lembrar em um horário", task.dueMinute != null, 2, rows) {
-                    task = task.copy(dueMinute = if (it) suggestedMinute(day == store.today, store) else null)
+                    val minute = suggestedMinute(day == store.today, store)
+                    task = when {
+                        !it -> task.copy(dueMinute = null)
+                        minute == null -> task.copy(dueDay = tomorrow, dueMinute = 9 * 60)
+                        else -> task.copy(dueMinute = minute)
+                    }
                 }
-                task.dueMinute?.let { m -> TimeCell("Horário", m, 3, rows) { task = task.copy(dueMinute = it) } }
+                task.dueMinute?.let { m -> TimeCell("Horário", m, 3, rows) { task = task.copy(dueMinute = it) }; PastWarning(day, m) }
             }
         }
         Section {
-            Cell(onClick = { store.apply { _, _ -> copy(tasks = tasks.filter { it.id != original.id }) }; onClose() }) {
+            val movable = original.doneAt == null && day != tomorrow
+            if (movable) Cell(0, 2, onClick = {
+                save(task.copy(title = task.title.trim().ifEmpty { original.title }, dueDay = tomorrow))
+                onClose()
+                router.say("Passou para amanhã.") { save(original) }
+            }) {
+                Icon(Icons.Skip, null, tint = colors.primary)
+                Text("Passar para amanhã", style = type.bodyLarge)
+            }
+            Cell(if (movable) 1 else 0, if (movable) 2 else 1, onClick = {
+                store.apply { _, _ -> copy(tasks = tasks.filter { it.id != original.id }) }
+                onClose()
+                router.say("Tarefa apagada.") { store.apply { _, _ -> copy(tasks = tasks + original) } }
+            }) {
                 Icon(Icons.Delete, null, tint = colors.error)
                 Text("Apagar tarefa", style = type.bodyLarge, color = colors.error)
             }

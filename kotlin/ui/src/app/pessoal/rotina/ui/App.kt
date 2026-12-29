@@ -38,14 +38,17 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -77,9 +80,9 @@ interface Host {
     val notificationsOn: Boolean
     /** Pede a permissão ou, se já foi negada, abre os ajustes. */
     suspend fun askNotifications()
-    fun saveBackup(json: String)
-    /** Devolve null se o arquivo não abriu; não chama nada se a pessoa desistiu. */
-    fun openBackup(onText: (String?) -> Unit)
+    fun saveBackup(store: Store, router: Router)
+    /** Entrega o conteúdo em [Router.backup]; não faz nada se a pessoa desistiu. */
+    fun openBackup(router: Router)
     /** null = este sistema não tem agenda para ler. */
     val calendar: CalendarSource?
     /** Gesto ou botão de voltar do sistema. */
@@ -115,13 +118,24 @@ sealed interface Cover {
     data class EditTask(val task: WorkTask) : Cover
 }
 
+data class Message(val text: String, val undo: (() -> Unit)? = null)
+
 class Router {
     var tab by mutableStateOf(Tab.TODAY)
     var sheet by mutableStateOf<Sheet?>(null)
     var cover by mutableStateOf<Cover?>(null)
-    var message by mutableStateOf<String?>(null)
+    var message by mutableStateOf<Message?>(null)
+    /** Arquivo escolhido para restaurar, à espera da confirmação. Vazio = não abriu. */
+    var backup by mutableStateOf<String?>(null)
+    /** Tarefa em digitação: fica guardada se a folha fechar sem querer. */
+    var draft by mutableStateOf("")
+    /** Há um editor aberto com algo não salvo. */
+    var editing = false
     /** Sobe a cada volta ao app, para reler permissões e agenda. */
     var resumed by mutableIntStateOf(0)
+
+    /** Mensagem curta. A folha aberta sai da frente para ela aparecer. */
+    fun say(text: String, undo: (() -> Unit)? = null) { sheet = null; message = Message(text, undo) }
 
     /** Timer em andamento vai para a tela cheia; sem timer, escolhe um foco. */
     fun focus(running: Boolean) {
@@ -139,19 +153,32 @@ fun PrumoApp(store: Store, router: Router, host: Host) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             if (!store.data.onboarded) Onboarding() else Box {
                 val cover = router.cover
-                Box(if (cover != null) Modifier.clearAndSetSemantics {} else Modifier) { Main() }
+                val snackbar = remember { SnackbarHostState() }
+                router.message?.let { m ->
+                    LaunchedEffect(m) {
+                        val answer = snackbar.showSnackbar(m.text, if (m.undo != null) "Desfazer" else null,
+                            duration = if (m.undo != null) SnackbarDuration.Long else SnackbarDuration.Short)
+                        if (answer == SnackbarResult.ActionPerformed) m.undo?.invoke()
+                        router.message = null
+                    }
+                }
+                Box(if (cover != null) Modifier.clearAndSetSemantics {} else Modifier) { Main { if (cover == null) SnackbarHost(snackbar) } }
                 Covers(cover)
-                router.sheet?.let { key(it) { SheetHost(it) } }
+                // Por cima do timer, acima dos botões dele.
+                if (cover != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(WindowInsets.safeDrawing.asPaddingValues()).padding(bottom = 148.dp))
+                // A folha só sai da tela depois de terminar de descer.
+                var shown by remember { mutableStateOf(router.sheet) }
+                LaunchedEffect(router.sheet) { router.sheet?.let { shown = it } }
+                shown?.let { key(it) { SheetHost(it) { if (shown == it) shown = null } } }
             }
+            RestoreDialog()
         }
     }
 }
 
 @Composable
-private fun Main() {
+private fun Main(snackbar: @Composable () -> Unit) {
     val router = LocalRouter.current
-    val snackbar = remember { SnackbarHostState() }
-    router.message?.let { text -> LaunchedEffect(text) { snackbar.showSnackbar(text); router.message = null } }
     LocalHost.current.OnBack(router.tab != Tab.TODAY && router.cover == null) { router.tab = Tab.TODAY }
 
     BoxWithConstraints {
@@ -165,7 +192,7 @@ private fun Main() {
             Scaffold(
                 containerColor = colors.background,
                 contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = snackbar,
                 floatingActionButton = { Fab() },
                 floatingActionButtonPosition = if (LocalStore.current.data.settings.leftHanded) androidx.compose.material3.FabPosition.Start else androidx.compose.material3.FabPosition.End,
                 bottomBar = {
@@ -177,7 +204,7 @@ private fun Main() {
                         NowBar(Modifier.widthIn(max = 640.dp).padding(horizontal = 12.dp, vertical = 8.dp))
                         if (!wide) NavigationBar(containerColor = colors.surfaceContainer) {
                             Tab.entries.forEach { t ->
-                                NavigationBarItem(router.tab == t, { router.tab = t }, { TabIcon(t, router.tab == t) }, label = { Text(t.label) })
+                                NavigationBarItem(router.tab == t, { router.tab = t }, { TabIcon(t, router.tab == t) }, label = { FitText(t.label, type.labelMedium) })
                             }
                         }
                     }
@@ -231,9 +258,10 @@ private fun Covers(cover: Cover?) {
 }
 
 @Composable
-private fun SheetHost(sheet: Sheet) {
+private fun SheetHost(sheet: Sheet, onGone: () -> Unit) {
     val router = LocalRouter.current
     val state = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    LaunchedEffect(router.sheet) { if (router.sheet != sheet) { state.hide(); onGone() } }
     ModalBottomSheet({ if (router.sheet == sheet) router.sheet = null }, sheetState = state, containerColor = colors.surfaceContainerHigh, sheetMaxWidth = 560.dp) {
         when (sheet) {
             Sheet.FocusSetup -> FocusSetup()
@@ -249,6 +277,8 @@ private fun SheetHost(sheet: Sheet) {
 fun EditorFrame(title: String, dirty: Boolean, canSave: Boolean, onClose: () -> Unit, onSave: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     var asking by remember { mutableStateOf(false) }
     fun close() { if (dirty) asking = true else onClose() }
+    val router = LocalRouter.current
+    DisposableEffect(dirty) { router.editing = dirty; onDispose { router.editing = false } }
     LocalHost.current.OnBack(true) { close() }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     Column(Modifier.fillMaxSize().padding(insets), horizontalAlignment = Alignment.CenterHorizontally) {

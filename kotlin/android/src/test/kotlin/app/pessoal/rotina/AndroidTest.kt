@@ -20,6 +20,7 @@ import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.Settings
 import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.postpone
 import app.pessoal.rotina.core.status
 import app.pessoal.rotina.ui.SessionAction
 import app.pessoal.rotina.ui.Store
@@ -113,6 +114,34 @@ class AndroidTest {
         store.start(b)
         old.press("Pausar")
         assertEquals(false, store.data.session!!.isPaused)
+    }
+
+    @Test fun `treino tem descanso e nao tem concluir no meio`() {
+        val b = startingNow(Category.TREINO)
+        store.start(b)
+        val n = shown("agora")!!
+        assertEquals(listOf("Descanso", "Pausar", "Bebi um copo"), n.actions.map { it.title.toString() })
+        n.press("Descanso")
+        assertNotNull(store.data.session!!.restEndsAt)
+        shown("agora")!!.press("Pausar")
+        assertEquals(listOf("Continuar", "Concluir", "Bebi um copo"), shown("agora")!!.actions.map { it.title.toString() })
+    }
+
+    @Test fun `aviso de ontem nao mexe em hoje`() {
+        val b = startingNow(Category.ESTUDO)
+        val yesterday = store.clock.adding(-1, store.today)
+        for (act in listOf(Act.LATER, Act.SNOOZE, Act.START)) Notifier.action(app, act, b.id, yesterday).send()
+        ShadowLooper.idleMainLooper()
+        assertNull(store.data.session)
+        assertTrue(store.data.log(store.today).moves.isEmpty() && store.data.log(store.today).snoozes.isEmpty())
+    }
+
+    @Test fun `adiar no app tira o aviso velho da central`() {
+        val b = startingNow(Category.ESTUDO)
+        store.refresh()
+        assertNotNull(shown(b.id.toString()))
+        store.apply { now, clock -> postpone(b.id, 30, clock.key(now), now, clock) }
+        assertNull(shown(b.id.toString()))
     }
 
     @Test fun `fica um despertador marcado para o proximo`() {

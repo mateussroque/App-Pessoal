@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +21,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,17 +45,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
@@ -64,15 +73,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.hhmm
 import java.time.Instant
@@ -226,6 +238,14 @@ fun Check(label: String, done: Boolean, color: Color, icon: ImageVector = Icons.
 // endregion
 // region Botões
 
+/** Texto de uma linha que encolhe para caber, em vez de ser cortado, quando a letra do sistema é grande. */
+@Composable
+fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+    val smallest = with(LocalDensity.current) { 11.dp.toSp() }
+    Text(text, modifier, color, autoSize = if (smallest < style.fontSize) TextAutoSize.StepBased(smallest, style.fontSize, .5.sp) else null,
+        style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+}
+
 /** Ação principal da tela. Uma por contexto. */
 @Composable
 fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
@@ -240,14 +260,14 @@ fun SideButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? =
 @Composable
 fun OptionButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(onClick, ButtonDefaults.shapes(), modifier.heightIn(min = 48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
-        Text(text, style = type.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(text, type.labelLarge)
     }
 }
 
 @Composable
 private fun ButtonText(text: String, icon: ImageVector?) {
     if (icon != null) Icon(icon, null, Modifier.padding(end = 8.dp).size(22.dp))
-    Text(text, style = type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    FitText(text, type.titleMedium)
 }
 
 @Composable
@@ -263,8 +283,9 @@ fun <T> Choice(options: List<T>, selected: T, text: (T) -> String, modifier: Mod
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
         options.forEach { o ->
             ToggleButton(o == selected, { if (it) onSelect(o) }, Modifier.weight(1f).heightIn(min = 48.dp),
+                colors = ToggleButtonDefaults.colors(containerColor = accents.card),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) {
-                Text(text(o), style = type.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                FitText(text(o), type.labelLarge)
             }
         }
     }
@@ -286,16 +307,40 @@ fun SwitchCell(text: String, checked: Boolean, index: Int = 0, count: Int = 1, o
 }
 
 @Composable
-fun StepperCell(text: String, value: Int, range: IntRange, step: Int, index: Int = 0, count: Int = 1, onChange: (Int) -> Unit) {
+fun StepperCell(text: (Int) -> String, value: Int, range: IntRange, step: Int, index: Int = 0, count: Int = 1, onChange: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    fun set(v: Int) { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); onChange(v.coerceIn(range)) }
+    // Enquanto segura, só o número na tela corre; o valor é entregue ao soltar.
+    var shown by remember(value) { mutableIntStateOf(value) }
+    fun move(by: Int) {
+        val v = (shown + by).coerceIn(range)
+        if (v != shown) { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); shown = v }
+    }
     Cell(index, count) {
-        Text(text, Modifier.weight(1f), style = type.bodyLarge)
+        Text(text(shown), Modifier.weight(1f), style = type.bodyLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            FilledTonalIconButton({ set(value - step) }, Modifier.size(48.dp), enabled = value > range.first) { Icon(Icons.Remove, "Diminuir: $text") }
-            FilledTonalIconButton({ set(value + step) }, Modifier.size(48.dp), enabled = value < range.last) { Icon(Icons.Add, "Aumentar: $text") }
+            StepButton(Icons.Remove, "Diminuir: ${text(shown)}", shown > range.first, { move(-step) }) { if (shown != value) onChange(shown) }
+            StepButton(Icons.Add, "Aumentar: ${text(shown)}", shown < range.last, { move(step) }) { if (shown != value) onChange(shown) }
         }
     }
+}
+
+/** Um toque muda um passo; segurar continua mudando. */
+@Composable
+private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, onStep: () -> Unit, onEnd: () -> Unit) {
+    val touches = remember { MutableInteractionSource() }
+    val pressed by touches.collectIsPressedAsState()
+    var held by remember { mutableStateOf(false) }
+    val step by rememberUpdatedState(onStep)
+    val end by rememberUpdatedState(onEnd)
+    LaunchedEffect(pressed) {
+        if (pressed) {
+            delay(400)
+            held = true
+            while (true) { step(); delay(80) }
+        } else if (held) { held = false; end() }
+    }
+    // Nos limites o botão só parece desligado: desligar de verdade engoliria o soltar do dedo.
+    FilledTonalIconButton({ if (!held) { step(); end() } }, Modifier.size(48.dp).alpha(if (enabled) 1f else .4f), interactionSource = touches) { Icon(icon, label) }
 }
 
 @Composable
@@ -330,11 +375,18 @@ fun <T> PickCell(text: String, options: List<T>, selected: T, label: (T) -> Stri
     if (open) OptionsDialog(text, null, options.map { o -> label(o) to { onPick(o) } }) { open = false }
 }
 
+/** Folha: o conteúdo rola se faltar altura e o botão principal fica sempre à vista. */
+@Composable
+fun ColumnScope.SheetBody(spacing: Dp, button: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(spacing), content = content)
+    Box(Modifier.padding(start = 20.dp, end = 20.dp, top = spacing, bottom = 16.dp)) { button() }
+}
+
 /** Diálogo com as opções uma embaixo da outra, fáceis de acertar com o polegar. */
 @Composable
 fun OptionsDialog(title: String, message: String?, options: List<Pair<String, () -> Unit>>, destructive: Boolean = false, onDismiss: () -> Unit) {
     AlertDialog(onDismiss, title = { Text(title, style = type.titleLarge) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             if (message != null) Text(message, Modifier.padding(bottom = 8.dp), style = type.bodyMedium)
             options.forEach { (text, act) ->
                 Button({ onDismiss(); act() }, ButtonDefaults.shapes(), Modifier.fillMaxWidth().heightIn(min = 52.dp),

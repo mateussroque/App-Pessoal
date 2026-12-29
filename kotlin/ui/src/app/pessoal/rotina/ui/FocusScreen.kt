@@ -2,22 +2,29 @@
 
 package app.pessoal.rotina.ui
 
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -28,17 +35,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import app.pessoal.rotina.core.ActiveSession
 import app.pessoal.rotina.core.Category
@@ -50,23 +70,27 @@ import app.pessoal.rotina.core.startSession
 import app.pessoal.rotina.core.toggleStep
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** Escolher tipo e tempo, sem rolar: as durações mais usadas em um toque e o ajuste fino ao lado. */
 @Composable
-fun FocusSetup() {
+fun ColumnScope.FocusSetup() {
     val store = LocalStore.current
     val router = LocalRouter.current
     var category by remember { mutableStateOf(Category.ESTUDO) }
     var minutes by remember { mutableIntStateOf(25) }
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
-        Text("Foco livre", style = type.headlineMedium)
-        CategoryPicker(category, Category.entries.filter { it.hasTimer }) { category = it }
-        StepperCell("$minutes minutos", minutes, 5..180, 5) { minutes = it }
-        Choice(listOf(15, 25, 50, 90), minutes, { "$it min" }) { minutes = it }
+    SheetBody(16.dp, {
         MainButton("Iniciar", Modifier.fillMaxWidth(), Icons.Play) {
             store.apply { now, clock -> startSession(category.label, category, minutes, now, clock) }
             router.focus(true)
         }
+    }) {
+        Text("Foco livre", style = type.headlineMedium)
+        CategoryPicker(category, Category.entries.filter { it.hasTimer }) { category = it }
+        StepperCell(::durationText, minutes, 5..180, 5) { minutes = it }
+        Choice(listOf(15, 25, 50, 90), minutes, { "$it min" }) { minutes = it }
     }
 }
 
@@ -84,7 +108,8 @@ fun FocusScreen(onClose: () -> Unit) {
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(WindowInsets.safeDrawing.asPaddingValues())) {
         val dial = minOf(300.dp, maxWidth - 64.dp, maxHeight * .45f)
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        val pull = rememberPull(onClose)
+        Column(Modifier.fillMaxSize().offset { IntOffset(0, pull.offset.roundToInt()) }.nestedScroll(pull), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(onClose, Modifier.padding(top = 4.dp).size(48.dp)) { Icon(Icons.Down, "Minimizar", tint = colors.onSurfaceVariant) }
                 Row(Modifier.padding(top = 8.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -97,6 +122,40 @@ fun FocusScreen(onClose: () -> Unit) {
             Controls(s, over, ending = s.remaining(now) <= 300, onClose)
         }
     }
+}
+
+/** Puxar para baixo a partir do topo guarda o timer na barra. */
+private class Pull(private val scope: CoroutineScope, private val limit: Float, private val enabled: Boolean, private val onClose: () -> Unit) : NestedScrollConnection {
+    var offset by mutableFloatStateOf(0f)
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (offset <= 0f || available.y >= 0f) return Offset.Zero
+        val used = maxOf(-offset, available.y)
+        offset += used
+        return Offset(0f, used)
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (!enabled || source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+        offset += available.y
+        return Offset(0f, available.y)
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (offset <= 0f) return Velocity.Zero
+        if (offset > limit) onClose() else scope.launch { animate(offset, 0f) { v, _ -> offset = v } }
+        return available
+    }
+}
+
+@Composable
+private fun rememberPull(onClose: () -> Unit): Pull {
+    val scope = rememberCoroutineScope()
+    val limit = with(LocalDensity.current) { 110.dp.toPx() }
+    val close by rememberUpdatedState(onClose)
+    // No computador, quem rola é a roda do mouse, que não tem soltar.
+    val touch = LocalHost.current.device == "celular"
+    return remember { Pull(scope, limit, touch) { close() } }
 }
 
 /** A onda anda enquanto o tempo corre e se acalma na pausa. */
@@ -135,8 +194,9 @@ private fun Steps(s: ActiveSession) {
     val done = store.data.log(day).stepsDone[block.id].orEmpty()
     Section(modifier = Modifier.widthIn(max = 560.dp).padding(bottom = 16.dp)) {
         block.steps.forEachIndexed { i, step ->
-            Cell(i, block.steps.size) {
-                Handed(target = { Check(step, i in done, accents.of(s.category)) { store.apply { _, _ -> toggleStep(block.id, i, day) } } }) {
+            fun toggle() = store.apply { _, _ -> toggleStep(block.id, i, day) }
+            Cell(i, block.steps.size, onClick = ::toggle, clickLabel = "Marcar") {
+                Handed(target = { Check(step, i in done, accents.of(s.category), onToggle = ::toggle) }) {
                     Text(step, Modifier.weight(1f), style = type.bodyLarge, color = if (i in done) colors.onSurfaceVariant else colors.onSurface)
                 }
             }
@@ -148,6 +208,7 @@ private fun Steps(s: ActiveSession) {
 private fun Controls(s: ActiveSession, over: Boolean, ending: Boolean, onClose: () -> Unit) {
     val store = LocalStore.current
     val router = LocalRouter.current
+    val haptic = LocalHapticFeedback.current
     var discarding by remember { mutableStateOf(false) }
     var resting by remember { mutableStateOf(false) }
     Column(Modifier.widthIn(max = 560.dp).padding(16.dp, 12.dp), Arrangement.spacedBy(10.dp)) {
@@ -155,8 +216,8 @@ private fun Controls(s: ActiveSession, over: Boolean, ending: Boolean, onClose: 
             RoundButton(Icons.Close, "Encerrar sem marcar") { discarding = true }
             // A água fica aqui até a hora de decidir se continua.
             if (ending) SideButton("+5 min", Modifier.weight(1f)) { store.session(SessionAction.EXTEND) }
-            else SideButton("${store.data.settings.cupMl} ml", Modifier.weight(1f), Icons.Drop) { router.message = store.water() }
-            if (s.category == Category.TREINO && !s.isPaused) SideButton("Descanso", Modifier.weight(1f)) { resting = true }
+            else SideButton("${store.data.settings.cupMl} ml", Modifier.weight(1f), Icons.Drop) { haptic.performHapticFeedback(HapticFeedbackType.Confirm); router.say(store.water()) }
+            if (s.category == Category.TREINO && !s.isPaused) RestButton(store.data.settings.restSeconds, Modifier.weight(1f), { resting = true }) { store.session(SessionAction.REST) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!over) SideButton(if (s.isPaused) "Continuar" else "Pausar", Modifier.weight(1f), if (s.isPaused) Icons.Play else Icons.Pause) {
@@ -170,4 +231,17 @@ private fun Controls(s: ActiveSession, over: Boolean, ending: Boolean, onClose: 
     if (resting) OptionsDialog("Descanso de quanto tempo?", null, listOf(30, 60, 90, 120, 180).sortedByDescending { it == store.data.settings.restSeconds }.map { sec ->
         "$sec segundos" to { store.apply { now, _ -> copy(settings = settings.copy(restSeconds = sec)).startRest(sec, now) } }
     }) { resting = false }
+}
+
+/** Toque começa o último tempo usado; segurar escolhe outro. */
+@Composable
+private fun RestButton(seconds: Int, modifier: Modifier, onChoose: () -> Unit, onStart: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    Column(modifier.heightIn(min = 56.dp).clip(CircleShape).background(colors.secondaryContainer)
+        .combinedClickable(role = Role.Button, onLongClickLabel = "Escolher outro tempo",
+            onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onChoose() }, onClick = onStart)
+        .padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        FitText("Descanso", type.titleMedium, color = colors.onSecondaryContainer)
+        FitText("$seconds segundos", type.labelMedium, color = colors.onSecondaryContainer)
+    }
 }

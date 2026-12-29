@@ -28,10 +28,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.pessoal.rotina.core.APP_NAME
 import app.pessoal.rotina.core.BlockStatus
 import app.pessoal.rotina.core.DayClock
 import app.pessoal.rotina.core.RoutineBlock
-import app.pessoal.rotina.core.APP_NAME
 import app.pessoal.rotina.core.blocksOn
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.litros
@@ -44,6 +44,7 @@ import app.pessoal.rotina.core.taskOrder
 import app.pessoal.rotina.core.tasksForToday
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.launch
 
 val BlockStatus.label: String get() = when (this) {
@@ -63,7 +64,7 @@ private sealed interface Entry {
 }
 
 /** O que falta vem primeiro; o que já foi resolvido sai do caminho. */
-private class Groups(all: List<Entry>, now: Instant) {
+private class Groups(all: List<Entry>, now: Instant, running: UUID?) {
     val done = mutableListOf<Entry>()
     val allDay = mutableListOf<Entry>()
     val next = mutableListOf<Entry>()
@@ -74,6 +75,8 @@ private class Groups(all: List<Entry>, now: Instant) {
         for (e in all) when {
             e is Entry.Block && e.status != null -> done
             e is Entry.Event && e.e.allDay -> allDay
+            // Com o timer ligado, é o que está acontecendo, mesmo fora do horário.
+            e is Entry.Block && e.b.id == running -> current
             e.start > now -> next
             e.end > now -> current
             e is Entry.Block -> missed
@@ -102,7 +105,7 @@ fun TodayScreen(inner: PaddingValues) {
     val groups = Groups((blocks.map {
         val start = clock.date(today, it.startMinute)
         Entry.Block(it, start, start.plusSeconds(it.durationMinutes * 60L), data.status(it.id, today))
-    } + events.map(Entry::Event)).sortedBy { it.start }, now)
+    } + events.map(Entry::Event)).sortedBy { it.start }, now, data.session?.blockID)
     val tasks = data.tasksForToday(today)
     val overdue = data.tasks.count { it.doneAt == null && (it.dueDay ?: "9999") < today }
 
@@ -264,6 +267,8 @@ private fun DayOff() {
         Icon(if (off) Icons.Undo else Icons.Night, null, tint = colors.primary)
         Text(if (off) "Voltar à rotina" else "Tirar folga", style = type.bodyLarge)
     }
-    if (asking) OptionsDialog("Folga por quanto tempo?", "Os blocos saem, os avisos param e sua sequência continua.",
-        listOf(1, 3, 7).map { n -> (if (n == 1) "Só hoje" else "$n dias") to { store.apply { now, clock -> setOff(n, now, clock) } } }) { asking = false }
+    // De madrugada, "hoje" ainda é o dia que começou ontem.
+    val lateNight = store.clock.minute(Instant.now()) < DayClock.CUTOFF_MINUTE
+    if (asking) OptionsDialog("Folga por quanto tempo?", "Os blocos saem, os avisos da rotina param e sua sequência continua. Tarefas com horário ainda avisam.",
+        listOf(1, 3, 7).map { n -> (if (n > 1) "$n dias" else if (lateNight) "Só até as 04:00" else "Só hoje") to { store.apply { now, clock -> setOff(n, now, clock) } } }) { asking = false }
 }

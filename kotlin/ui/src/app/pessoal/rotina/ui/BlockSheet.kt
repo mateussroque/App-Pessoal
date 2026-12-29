@@ -2,6 +2,7 @@ package app.pessoal.rotina.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,13 +30,17 @@ import java.util.UUID
 
 /** Tudo o que dá para fazer com um bloco num dia: começar, adiar, pular. As ações ficam na altura do polegar. */
 @Composable
-fun BlockSheet(id: UUID, day: DayKey) {
+fun ColumnScope.BlockSheet(id: UUID, day: DayKey) {
     val store = LocalStore.current
     val router = LocalRouter.current
     val isToday = day == store.today
-    val b = store.data.blocksOn(day, store.clock).firstOrNull { it.id == id } ?: return
-    val original = store.data.blocks.first { it.id == id }
-    val status = store.data.status(id, day)
+    // Ao fechar, guarda o que estava na tela: a folha desce sem trocar de conteúdo.
+    val live = router.sheet == Sheet.Block(id, day)
+    var data by remember { mutableStateOf(store.data) }
+    if (live) data = store.data
+    val b = data.blocksOn(day, store.clock).firstOrNull { it.id == id } ?: return
+    val original = data.blocks.first { it.id == id }
+    val status = data.status(id, day)
     var picking by remember { mutableStateOf(false) }
 
     fun close() { router.sheet = null }
@@ -43,7 +48,15 @@ fun BlockSheet(id: UUID, day: DayKey) {
     fun postpone(m: Int) { store.apply { now, clock -> postpone(id, m, day, now, clock) }; close() }
     fun move(m: Int?) { store.apply { _, _ -> move(id, m, day) }; close() }
 
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+    SheetBody(12.dp, {
+        val wide = Modifier.fillMaxWidth()
+        when {
+            status != null -> MainButton("Desmarcar", wide, Icons.Undo) { set(null) }
+            !isToday -> MainButton("Pronto", wide) { close() }
+            b.category.hasTimer -> MainButton("Iniciar timer", wide, Icons.Play) { store.start(b); router.focus(true) }
+            else -> MainButton("Feito", wide, Icons.Check) { set(BlockStatus.DONE) }
+        }
+    }) {
         Row(Modifier.padding(bottom = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             CategoryIcon(b.category, 52.dp)
             Column(Modifier.weight(1f)) {
@@ -69,13 +82,6 @@ fun BlockSheet(id: UUID, day: DayKey) {
         TextButton({ close(); router.cover = Cover.EditBlock(original, store.clock.weekday(day)) }, Modifier.align(Alignment.CenterHorizontally)) {
             Icon(Icons.Edit, null, Modifier.padding(end = 8.dp))
             Text("Editar na rotina", style = type.labelLarge)
-        }
-        val wide = Modifier.fillMaxWidth()
-        when {
-            status != null -> MainButton("Desmarcar", wide, Icons.Undo) { set(null) }
-            !isToday -> MainButton("Pronto", wide) { close() }
-            b.category.hasTimer -> MainButton("Iniciar timer", wide, Icons.Play) { store.start(b); router.focus(true) }
-            else -> MainButton("Feito", wide, Icons.Check) { set(BlockStatus.DONE) }
         }
     }
     if (picking) TimeDialog("Novo horário", b.startMinute, { picking = false }) { picking = false; move(it) }

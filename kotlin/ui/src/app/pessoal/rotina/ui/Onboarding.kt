@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 fun Onboarding() {
     val store = LocalStore.current
     val host = LocalHost.current
+    val router = LocalRouter.current
     val scope = rememberCoroutineScope()
     var step by remember { mutableIntStateOf(0) }
     var settings by remember { mutableStateOf(Settings()) }
@@ -78,15 +79,15 @@ fun Onboarding() {
                                     }
                                 }
                             }
-                            RestoreButton { open -> TextButton(open, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) { Text("Já uso o $APP_NAME: restaurar backup") } }
+                            TextButton({ host.openBackup(router) }, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) { Text("Já uso o $APP_NAME: restaurar backup") }
                         }
                         1 -> {
                             Title("Seus horários e sua água", "Os avisos de água só tocam nesse intervalo.")
                             Section {
                                 TimeCell("Acordo às", settings.wakeMinute, 0, 4) { settings = settings.copy(wakeMinute = maxOf(DayClock.CUTOFF_MINUTE, it)) }
                                 TimeCell("Durmo às", settings.sleepMinute, 1, 4) { settings = settings.copy(sleepMinute = it) }
-                                StepperCell("Meta de água: ${litros(settings.waterGoalMl)}", settings.waterGoalMl, 500..6000, 100, 2, 4) { settings = settings.copy(waterGoalMl = it) }
-                                StepperCell("Meu copo: ${settings.cupMl} ml", settings.cupMl, 100..1000, 50, 3, 4) { settings = settings.copy(cupMl = it) }
+                                StepperCell({ "Meta de água: ${litros(it)}" }, settings.waterGoalMl, 500..6000, 100, 2, 4) { settings = settings.copy(waterGoalMl = it) }
+                                StepperCell({ "Meu copo: $it ml" }, settings.cupMl, 100..1000, 50, 3, 4) { settings = settings.copy(cupMl = it) }
                             }
                         }
                         else -> {

@@ -86,7 +86,7 @@ fun Weekdays(selected: Set<Int>, modifier: Modifier = Modifier, onToggle: (Int) 
                     .background(if (on) colors.primary else colors.surfaceContainerHighest)
                     .toggleable(on, role = Role.Checkbox) { onToggle(wd) }.semantics { contentDescription = shortWeekday(wd) },
                 Alignment.Center,
-            ) { Text(shortWeekday(wd), style = type.labelMedium, color = if (on) colors.onPrimary else colors.onSurface, maxLines = 1) }
+            ) { FitText(shortWeekday(wd), type.labelMedium, color = if (on) colors.onPrimary else colors.onSurface) }
         }
     }
 }
@@ -121,7 +121,7 @@ fun BlockEditor(original: RoutineBlock, weekday: Int, onClose: () -> Unit) {
         }
         Section("Horário") {
             TimeCell("Início", block.startMinute, 0, 3) { block = block.copy(startMinute = it) }
-            StepperCell("${block.durationMinutes} minutos", block.durationMinutes, 5..480, 5, 1, 3) { block = block.copy(durationMinutes = it) }
+            StepperCell(::durationText, block.durationMinutes, 5..480, 5, 1, 3) { block = block.copy(durationMinutes = it) }
             PickCell("Lembrete", listOf(null, 0, 5, 10, 15, 30, 60), block.reminderLead, {
                 when (it) { null -> "Nenhum"; 0 -> "Na hora"; else -> "$it min antes" }
             }, 2, 3) { block = block.copy(reminderLead = it) }
@@ -157,7 +157,7 @@ fun CategoryPicker(selected: Category, options: List<Category> = Category.entrie
                 Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
             ) {
                 Icon(c.icon, null, tint = accents.of(c))
-                Text(c.label, style = type.labelMedium, maxLines = 1, color = if (on) colors.onSurface else colors.onSurfaceVariant)
+                FitText(c.label, type.labelMedium, Modifier.padding(horizontal = 4.dp), color = if (on) colors.onSurface else colors.onSurfaceVariant)
             }
         }
     }

@@ -45,6 +45,10 @@ def avisos():
     return adb("shell", "dumpsys", "notification", "--noredact")
 
 
+def dados():
+    return adb("shell", "cat", f"/data/data/{APP}/files/rotina.json", check=False).replace(" ", "")
+
+
 def abre(onde):
     adb("shell", "am", "start", "-W", "-n", TELA, "-d", f"prumo://abrir/{onde}")
 
@@ -62,7 +66,8 @@ time.sleep(2)
 tela("1-hoje")
 
 abre("agua")
-espera("atalho registra água", lambda: acha("Anotado. 250 ml de 2 L.") or acha("250 ml de 2 L"))
+espera("atalho registra água", lambda: '"ml":250' in dados())
+tela("1b-agua")
 
 abre("foco")
 toca("Iniciar")

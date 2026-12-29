@@ -57,6 +57,19 @@ class TelasTest {
         shot("timer-pausado") { s, r -> run(s, r); s.session(SessionAction.TOGGLE_PAUSE) }
         shot("barra") { s, r -> run(s, r); r.cover = null }
     }
+    /** Letra do sistema no máximo em celular estreito, e celular deitado. */
+    @Test fun extremos() {
+        at(18 * 60 + 5)
+        val treino: (Store, Router) -> Unit = { s, r -> s.start(s.data.blocks.first { it.title == "Treino" }); r.focus(true) }
+        val folha: (Store, Router) -> Unit = { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Estudo" }.id, s.today) }
+        for ((name, prepare) in listOf("timer" to treino, "folha" to folha, "hoje" to { _, _ -> }, "foco" to { _, r -> r.sheet = Sheet.FocusSetup },
+            "rotina" to { _, r -> r.tab = Tab.ROUTINE }, "editor" to { s, r -> r.cover = Cover.EditBlock(s.data.blocks[1], 3) })) {
+            shot("enorme-$name", width = 360, height = 780, scale = 2f, prepare = prepare)
+            shot("deitado-$name", width = 892, height = 380, prepare = prepare)
+        }
+        shot("mensagem-timer") { s, r -> treino(s, r); r.say(s.water()) }
+        shot("mensagem-tarefa") { _, r -> r.say("Tarefa concluída.") {} }
+    }
     @Test fun folhas() {
         at(14 * 60 + 10)
         shot("bloco") { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Treino" }.id, s.today) }

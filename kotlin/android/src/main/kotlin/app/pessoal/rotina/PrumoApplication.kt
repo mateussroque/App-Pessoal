@@ -40,7 +40,7 @@ class AndroidEffects(private val app: PrumoApplication) : Effects {
     }
 
     override fun sync(data: AppData, clock: DayClock, now: Instant) {
-        app.notifier.clearSettled(data, now)
+        app.notifier.clearSettled(data, clock, now)
         app.notifier.showOngoing(data, clock, now)
         Widgets.update(app, data, clock, now)
         schedule(Wake.next(data, clock, now))

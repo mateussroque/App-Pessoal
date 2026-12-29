@@ -3,6 +3,7 @@ package app.pessoal.rotina
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -19,13 +20,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import app.pessoal.rotina.core.toJson
 import app.pessoal.rotina.ui.CalendarEvent
 import app.pessoal.rotina.ui.CalendarSource
 import app.pessoal.rotina.ui.Fonts
 import app.pessoal.rotina.ui.Host
 import app.pessoal.rotina.ui.PrumoApp
 import app.pessoal.rotina.ui.PrumoTheme
+import app.pessoal.rotina.ui.Router
 import app.pessoal.rotina.ui.Sheet
+import app.pessoal.rotina.ui.Store
 import app.pessoal.rotina.ui.Tab
 import java.time.Instant
 import java.time.ZoneId
@@ -44,24 +48,33 @@ val androidFonts = Fonts(
 class MainActivity : ComponentActivity(), Host, CalendarSource {
     private var answer: CompletableDeferred<Boolean>? = null
     private val permission = registerForActivityResult(RequestPermission()) { answer?.complete(it) }
-    private var toSave = ""
+    // O resultado pode chegar a uma janela recriada: nada aqui depende do que ela guardava.
     private val save = registerForActivityResult(CreateDocument("application/json")) { uri ->
-        if (uri != null) prumo.router.message = if (runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(toSave.toByteArray()) } }.isSuccess)
-            "Backup salvo." else "Não consegui salvar o backup."
+        if (uri != null) prumo.router.say(if (runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(prumo.store.data.toJson().toByteArray()) } }.isSuccess)
+            "Backup salvo." else "Não consegui salvar o backup.")
     }
-    private var onText: (String?) -> Unit = {}
     private val open = registerForActivityResult(OpenDocument()) { uri ->
-        if (uri != null) onText(runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull())
+        if (uri != null) prumo.router.backup = runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrDefault("")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        drawEdgeToEdge()
         // Girar a tela recria a janela com o mesmo pedido: só vale na primeira vez.
         if (savedInstanceState == null) follow(intent)
         val still = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         setContent { PrumoTheme(androidFonts, reduceMotion = still) { PrumoApp(prumo.store, prumo.router, this) } }
+    }
+
+    /** Girar a tela ou anoitecer não recria a janela: o que estava sendo digitado continua. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        drawEdgeToEdge()
+    }
+
+    private fun drawEdgeToEdge() {
+        enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -81,6 +94,8 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
         if (flags(intent) || !prumo.store.data.onboarded) return
         val router = prumo.router
         val store = prumo.store
+        if (path.firstOrNull() == "agua") return router.say(store.water())
+        if (router.editing) return router.say("Salve ou feche a edição antes de sair daqui.")
         router.cover = null
         router.sheet = null
         router.tab = Tab.TODAY
@@ -88,7 +103,6 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
             "foco" -> router.focus(store.data.session != null)
             "tarefas" -> router.tab = Tab.TASKS
             "nova-tarefa" -> { router.tab = Tab.TASKS; router.sheet = Sheet.NewTask }
-            "agua" -> router.message = store.water()
             "bloco" -> if (path[1] == store.today) router.sheet = Sheet.Block(UUID.fromString(path[2]), path[1])
         }
     }
@@ -119,8 +133,8 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
         }
     }
 
-    override fun saveBackup(json: String) { toSave = json; save.launch("prumo-backup.json") }
-    override fun openBackup(onText: (String?) -> Unit) { this.onText = onText; open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
+    override fun saveBackup(store: Store, router: Router) = save.launch("prumo-backup.json")
+    override fun openBackup(router: Router) = open.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
     @Composable override fun OnBack(enabled: Boolean, action: () -> Unit) = BackHandler(enabled, action)
 
     override suspend fun allow(): Boolean = ask(Manifest.permission.READ_CALENDAR)

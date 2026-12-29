@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,8 +132,8 @@ fun SettingsSheet(page: SettingsPage) {
                     TimeCell("Durmo", s.sleepMinute, 1, 2) { store.set { copy(sleepMinute = it) } }
                 }
                 Section("Água") {
-                    StepperCell("Meta: ${litros(s.waterGoalMl)}", s.waterGoalMl, 500..6000, 100, 0, 2) { store.set { copy(waterGoalMl = it) } }
-                    StepperCell("Copo: ${s.cupMl} ml", s.cupMl, 100..1000, 50, 1, 2) { store.set { copy(cupMl = it) } }
+                    StepperCell({ "Meta: ${litros(it)}" }, s.waterGoalMl, 500..6000, 100, 0, 2) { store.set { copy(waterGoalMl = it) } }
+                    StepperCell({ "Copo: $it ml" }, s.cupMl, 100..1000, 50, 1, 2) { store.set { copy(cupMl = it) } }
                 }
             }
             SettingsPage.ALERTS -> {
@@ -161,7 +162,7 @@ fun SettingsSheet(page: SettingsPage) {
                             scope.launch {
                                 val ok = on && calendar.allow()
                                 store.set { copy(calendarEnabled = ok) }
-                                if (on && !ok) router.message = "Permita o acesso à agenda nos ajustes do ${host.device}."
+                                if (on && !ok) router.say("Permita o acesso à agenda nos ajustes do ${host.device}.")
                             }
                         }
                     }
@@ -170,8 +171,8 @@ fun SettingsSheet(page: SettingsPage) {
             SettingsPage.BACKUP -> {
                 SheetTitle("Backup")
                 Section(footer = "Seus dados ficam só neste ${host.device}. Apagar o app apaga tudo; guarde um backup de vez em quando. O arquivo também abre no Prumo do iPhone.") {
-                    Cell(0, 2, onClick = { host.saveBackup(store.data.toJson()) }) { Icon(Icons.Upload, null, tint = colors.primary); Text("Salvar backup", style = type.bodyLarge) }
-                    RestoreButton { open -> Cell(1, 2, onClick = open) { Icon(Icons.Download, null, tint = colors.primary); Text("Restaurar backup", style = type.bodyLarge) } }
+                    Cell(0, 2, onClick = { host.saveBackup(store, router) }) { Icon(Icons.Upload, null, tint = colors.primary); Text("Salvar backup", style = type.bodyLarge) }
+                    Cell(1, 2, onClick = { host.openBackup(router) }) { Icon(Icons.Download, null, tint = colors.primary); Text("Restaurar backup", style = type.bodyLarge) }
                 }
             }
         }
@@ -181,19 +182,18 @@ fun SettingsSheet(page: SettingsPage) {
 @Composable
 private fun SheetTitle(text: String) = Text(text, Modifier.padding(start = 4.dp), style = type.headlineMedium)
 
-/** Escolhe um arquivo, confirma e substitui os dados. */
+/** Arquivo escolhido: confirma antes de substituir os dados. */
 @Composable
-fun RestoreButton(button: @Composable (open: () -> Unit) -> Unit) {
+fun RestoreDialog() {
     val store = LocalStore.current
-    val host = LocalHost.current
     val router = LocalRouter.current
-    var pending by remember { mutableStateOf<String?>(null) }
-    var failed by remember { mutableStateOf<String?>(null) }
-    button { host.openBackup { if (it != null) pending = it else failed = "Não consegui abrir esse arquivo." } }
-    pending?.let { json ->
-        OptionsDialog("Substituir tudo pelo backup?", "O que está no app agora será trocado pelo conteúdo do arquivo.", listOf("Substituir" to {
-            if (store.restore(json)) { router.sheet = null; router.message = "Backup restaurado." } else failed = "Esse arquivo não é um backup válido."
-        }), destructive = true) { pending = null }
+    var failed by remember { mutableStateOf(false) }
+    val json = router.backup
+    if (json != null) {
+        if (json.isBlank()) { SideEffect { router.backup = null; failed = true } }
+        else OptionsDialog("Substituir tudo pelo backup?", "O que está no app agora será trocado pelo conteúdo do arquivo.", listOf("Substituir" to {
+            if (store.restore(json)) router.say("Backup restaurado.") else failed = true
+        }), destructive = true) { router.backup = null }
     }
-    failed?.let { OptionsDialog(it, null, emptyList()) { failed = null } }
+    if (failed) OptionsDialog("Não consegui abrir esse backup", "Escolha o arquivo prumo-backup.json salvo pelo app.", emptyList()) { failed = false }
 }

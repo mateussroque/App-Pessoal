@@ -123,7 +123,8 @@ fun AppData.saveBlock(b: RoutineBlock, onlyOn: Int?, now: Instant, clock: DayClo
     val old = blocks.firstOrNull { it.id == b.id } ?: return copy(blocks = blocks + b)
     if (onlyOn == null || old.weekdays.size <= 1 || onlyOn !in old.weekdays) {
         val saved = copy(blocks = blocks.map { if (it.id == b.id) b else it })
-        return if (today in days) saved.onDay(today) { copy(moves = moves - b.id) } else saved
+        // Só um horário novo desfaz o adiamento de hoje.
+        return if (today in days && b.startMinute != old.startMinute) saved.onDay(today) { copy(moves = moves - b.id) } else saved
     }
     val twin = b.copy(id = UUID.randomUUID(), weekdays = setOf(onlyOn))
     val split = copy(blocks = blocks.map { if (it.id == b.id) old.copy(weekdays = old.weekdays - onlyOn) else it } + twin)
@@ -131,7 +132,8 @@ fun AppData.saveBlock(b: RoutineBlock, onlyOn: Int?, now: Instant, clock: DayClo
     // O que já foi marcado hoje acompanha a cópia.
     fun <V> Map<UUID, V>.follow() = with(twin.id, this[b.id]) - b.id
     return split.copy(session = session?.let { if (it.blockID == b.id) it.copy(blockID = twin.id) else it }).onDay(today) {
-        copy(status = status.follow(), stepsDone = stepsDone.follow(), snoozes = snoozes.follow(), moves = moves - b.id)
+        copy(status = status.follow(), stepsDone = stepsDone.follow(), snoozes = snoozes.follow(),
+            moves = if (b.startMinute == old.startMinute) moves.follow() else moves - b.id)
     }
 }
 

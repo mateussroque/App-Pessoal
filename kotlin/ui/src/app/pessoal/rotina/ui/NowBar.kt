@@ -69,7 +69,7 @@ fun NowBar(modifier: Modifier = Modifier) {
         category?.let { accents.of(it).copy(alpha = .16f) } ?: colors.secondaryContainer, MaterialTheme.motionScheme.defaultEffectsSpec())
 
     Surface(modifier.fillMaxWidth(), RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh, shadowElevation = 3.dp) {
-        Row(Modifier.background(fill).heightIn(min = 68.dp).padding(horizontal = 10.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        Row(Modifier.background(fill).heightIn(min = 68.dp).padding(horizontal = 10.dp, vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Handed(target = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     when {
@@ -96,13 +96,13 @@ fun NowBar(modifier: Modifier = Modifier) {
                     else Box(Modifier.size(40.dp), Alignment.Center) { Icon(Icons.Timer, null, tint = colors.primary) }
                     Column {
                         Text(s?.title ?: block?.title ?: "Foco livre", style = type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(when {
+                        FitText(when {
                             s != null -> s.statusText(now)
                             current != null -> "Agora, até ${hhmm((current.startMinute + current.durationMinutes) % 1440)}"
                             block != null -> "Próximo, às ${hhmm(block.startMinute)}"
                             data.log(store.today).off -> "Hoje é folga"
                             else -> "Nada mais na rotina de hoje"
-                        }, style = type.bodyMedium.tabular(), color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }, if (s != null) type.bodyMedium.tabular() else type.bodyMedium, color = colors.onSurfaceVariant)
                     }
                 }
             }

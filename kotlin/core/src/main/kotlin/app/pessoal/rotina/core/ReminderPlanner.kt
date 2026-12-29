@@ -167,11 +167,13 @@ object Wake {
         }
         val turn = clock.date(clock.adding(1, today), DayClock.CUTOFF_MINUTE)
         val reminder = ReminderPlanner.plan(data, clock, now, limit = 1).firstOrNull()?.date
-        return (edges + listOfNotNull(turn, reminder, data.session?.restEndsAt)).filter { it > now }.min()
+        // O timer esquecido se encerra uma hora depois do fim.
+        val forgotten = data.session?.takeIf { !it.isPaused }?.endDate?.plusSeconds(3601)
+        return (edges + listOfNotNull(turn, reminder, data.session?.restEndsAt, forgotten)).filter { it > now }.min()
     }
 
     /** Aviso já resolvido, que pode sair da central. */
-    fun isSettled(n: PlannedNotification, data: AppData, now: Instant): Boolean {
+    fun isSettled(n: PlannedNotification, data: AppData, clock: DayClock, now: Instant): Boolean {
         val s = data.session
         return when {
             n.kind == PlannedNotification.Kind.WATER -> data.log(n.day).water.any { it.at > n.date }
@@ -182,8 +184,17 @@ object Wake {
                 else -> s.endDate > now
             }
             n.target == null -> false
-            else -> data.status(n.target, n.day) != null || data.log(n.day).off ||
-                s?.blockID == n.target || data.tasks.any { it.id == n.target && it.doneAt != null }
+            else -> {
+                val task = data.tasks.firstOrNull { it.id == n.target }
+                val block = data.blocksOn(n.day, clock).firstOrNull { it.id == n.target }
+                // Horário mudado para mais tarde: quem vale é o próximo aviso, não este.
+                val planned = when {
+                    task != null -> if (task.dueDay != null && task.dueMinute != null) clock.date(task.dueDay, task.dueMinute) else null
+                    block != null -> clock.date(n.day, block.startMinute).plusMinutes(-(block.reminderLead ?: 0))
+                    else -> return true
+                }
+                task?.doneAt != null || data.status(n.target, n.day) != null || s?.blockID == n.target || planned != null && planned > n.date
+            }
         }
     }
 }

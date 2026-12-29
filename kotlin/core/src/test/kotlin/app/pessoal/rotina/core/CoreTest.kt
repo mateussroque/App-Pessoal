@@ -325,14 +325,48 @@ class CoreTest {
         val b = block("Estudo", Category.ESTUDO, 600, 60, lead = 0)
         val d = base.copy(blocks = listOf(b))
         val n = Wake.due(d, clock, at(9, 59), at(10)).single()
-        assertFalse(Wake.isSettled(n, d, at(10, 1)))
-        assertTrue(Wake.isSettled(n, d.setStatus(b.id, BlockStatus.DONE, day), at(10, 1)))
-        assertTrue(Wake.isSettled(n, d.copy(session = ActiveSession(b.id, "Estudo", Category.ESTUDO, at(10), 3600.0)), at(10, 1)))
+        assertFalse(Wake.isSettled(n, d, clock, at(10, 1)))
+        assertTrue(Wake.isSettled(n, d.setStatus(b.id, BlockStatus.DONE, day), clock, at(10, 1)))
+        assertTrue(Wake.isSettled(n, d.copy(session = ActiveSession(b.id, "Estudo", Category.ESTUDO, at(10), 3600.0)), clock, at(10, 1)))
         val end = PlannedNotification(Kind.SESSION_END, at(11), "", "", b.id, day, at(10))
         val running = d.copy(session = ActiveSession(b.id, "Estudo", Category.ESTUDO, at(10), 3600.0))
-        assertFalse(Wake.isSettled(end, running, at(11)))
-        assertTrue(Wake.isSettled(end, running.extendSession(5, at(11)), at(11)), "ganhou mais 5 min")
-        assertTrue(Wake.isSettled(end, d, at(11)), "sessão encerrada")
+        assertFalse(Wake.isSettled(end, running, clock, at(11)))
+        assertTrue(Wake.isSettled(end, running.extendSession(5, at(11)), clock, at(11)), "ganhou mais 5 min")
+        assertTrue(Wake.isSettled(end, d, clock, at(11)), "sessão encerrada")
+    }
+
+    @Test fun `aviso de bloco adiado ou retirado sai da central`() {
+        val b = block("Estudo", Category.ESTUDO, 600, 60, lead = 5)
+        val d = base.copy(blocks = listOf(b))
+        val n = Wake.due(d, clock, at(9, 54), at(9, 55)).single()
+        assertFalse(Wake.isSettled(n, d, clock, at(9, 56)))
+        assertTrue(Wake.isSettled(n, d.postpone(b.id, 30, day, at(9, 56), clock), clock, at(9, 56)))
+        assertTrue(Wake.isSettled(n, d.deleteBlock(b.id), clock, at(9, 56)))
+        val again = PlannedNotification(Kind.BLOCK, at(10, 5), "", "", b.id, day)
+        assertFalse(Wake.isSettled(again, d, clock, at(10, 5)), "o lembrete repetido continua")
+    }
+
+    @Test fun `na folga so a rotina se cala`() {
+        val b = block("Estudo", Category.ESTUDO, 600, 60, lead = 0)
+        val d = base.copy(blocks = listOf(b), tasks = listOf(WorkTask(title = "Dentista", dueDay = day, dueMinute = 900, createdAt = at(8)))).setOff(1, at(8), clock)
+        val n = Wake.due(d, clock, at(14, 59), at(15)).single()
+        assertFalse(Wake.isSettled(n, d, clock, at(15)))
+        assertTrue(Wake.isSettled(PlannedNotification(Kind.BLOCK, at(10), "", "", b.id, day), d, clock, at(15)))
+    }
+
+    @Test fun `acorda para encerrar o timer esquecido`() {
+        val d = base.copy(session = ActiveSession(null, "Estudo", Category.ESTUDO, at(9), 3600.0))
+        val wake = Wake.next(d, clock, at(10))
+        assertEquals(at(11).plusSeconds(1), wake)
+        assertNull(d.closeForgottenSession(wake, clock).session)
+    }
+
+    @Test fun `editar sem mudar o horario mantem o adiamento de hoje`() {
+        val b = block("Treino", Category.TREINO, 1080, 60)
+        val d = base.copy(blocks = listOf(b)).refreshPlan(at(9), clock).move(b.id, 1140, day)
+        assertEquals(1140, d.saveBlock(b.copy(steps = listOf("Supino")), null, at(9), clock).blocksOn(day, clock).single().startMinute)
+        assertEquals(1140, d.saveBlock(b.copy(steps = listOf("Supino")), 2, at(9), clock).blocksOn(day, clock).single().startMinute)
+        assertEquals(1020, d.saveBlock(b.copy(startMinute = 1020), null, at(9), clock).blocksOn(day, clock).single().startMinute)
     }
     // endregion
 }
