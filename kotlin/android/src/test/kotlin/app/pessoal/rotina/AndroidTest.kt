@@ -19,6 +19,7 @@ import app.pessoal.rotina.core.BlockStatus
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.Settings
+import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.postpone
 import app.pessoal.rotina.core.status
@@ -134,6 +135,12 @@ class AndroidTest {
         ShadowLooper.idleMainLooper()
         assertNull(store.data.session)
         assertTrue(store.data.log(store.today).moves.isEmpty() && store.data.log(store.today).snoozes.isEmpty())
+
+        val task = WorkTask(title = "Pagar", dueDay = yesterday, dueMinute = 1380, createdAt = store.time())
+        store.apply { _, _ -> copy(tasks = listOf(task)) }
+        Notifier.action(app, Act.SNOOZE, task.id, yesterday).send()
+        ShadowLooper.idleMainLooper()
+        assertTrue("tarefa pode ser lembrada de novo", task.id in store.data.log(store.today).snoozes)
     }
 
     @Test fun `adiar no app tira o aviso velho da central`() {

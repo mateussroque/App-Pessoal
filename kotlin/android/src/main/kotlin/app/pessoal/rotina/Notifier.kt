@@ -183,8 +183,8 @@ class ActionReceiver : BroadcastReceiver() {
         val target = intent.getStringExtra("target")?.let(UUID::fromString)
         val day = intent.getStringExtra("day").orEmpty().ifEmpty { store.today }
         val session = intent.getLongExtra("session", -1).takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
-        // Aviso de outro dia: iniciar ou adiar mexeria no bloco de hoje.
-        val stale = day != store.today && (act == Act.START || act == Act.LATER || act == Act.SNOOZE)
+        // Aviso de bloco de outro dia: iniciar ou adiar mexeria no de hoje.
+        val stale = day != store.today && store.data.tasks.none { it.id == target } && (act == Act.START || act == Act.LATER || act == Act.SNOOZE)
         if (!stale) when (act) {
             Act.WATER -> store.water()
             Act.START -> store.data.blocks.firstOrNull { it.id == target }?.let(store::start)

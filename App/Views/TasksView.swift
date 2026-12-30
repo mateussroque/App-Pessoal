@@ -61,7 +61,10 @@ private struct QuickTask: View {
                         Button { minute = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44) }
                             .accessibilityLabel("Tirar horário")
                     } else {
-                        Button("Lembrar em um horário", systemImage: "bell") { minute = suggestedMinute(due == .hoje, store.clock) }
+                        Button("Lembrar em um horário", systemImage: "bell") {
+                            minute = suggestedMinute(due == .hoje, store.clock)
+                            if minute == nil { due = .amanha; minute = 9 * 60 }
+                        }
                         Spacer()
                     }
                 }
@@ -147,9 +150,9 @@ struct TaskRow: View {
     }
 }
 
-/// Próxima hora cheia se for hoje; 09:00 nos outros dias.
-private func suggestedMinute(_ today: Bool, _ clock: DayClock) -> Int {
-    today ? min(23 * 60, (clock.minute(of: Date()) / 60 + 1) * 60) : 9 * 60
+/// Próxima hora cheia se for hoje; 09:00 nos outros dias. nil = o dia está virando, só amanhã.
+private func suggestedMinute(_ today: Bool, _ clock: DayClock) -> Int? {
+    today ? clock.nextHour(after: Date()) : 9 * 60
 }
 
 struct TaskEditor: View {
@@ -177,7 +180,10 @@ struct TaskEditor: View {
                     set: { task.dueDay = clock.key(for: clock.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: $0) ?? $0) }),
                     displayedComponents: .date)
                 Toggle("Lembrar em um horário", isOn: Binding(
-                    get: { task.dueMinute != nil }, set: { task.dueMinute = $0 ? suggestedMinute(day == store.today, clock) : nil }))
+                    get: { task.dueMinute != nil }, set: { on in
+                        task.dueMinute = on ? suggestedMinute(day == store.today, clock) : nil
+                        if on, task.dueMinute == nil { task.dueDay = clock.adding(1, to: store.today); task.dueMinute = 9 * 60 }
+                    }))
                 if let m = task.dueMinute { MinutePicker(title: "Horário", minute: Binding(get: { m }, set: { task.dueMinute = $0 })) }
             }
         }

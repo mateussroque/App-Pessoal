@@ -14,7 +14,7 @@ struct TodayView: View {
     var body: some View {
         TimelineView(.everyMinute) { _ in
             let now = Date()
-            let groups = Groups(entries(), now)
+            let groups = Groups(entries(), now, running: store.data.session?.blockID)
             NavigationStack {
                 List {
                     Section { header(now, missed: groups.missed.count + overdue) }
@@ -176,10 +176,12 @@ struct TodayView: View {
         var missed: [Entry] = []
         var done: [Entry] = []
         var allDay: [Entry] = []
-        init(_ all: [Entry], _ date: Date) {
+        init(_ all: [Entry], _ date: Date, running: UUID?) {
             for e in all {
                 if case .block(_, _, _, let status) = e, status != nil { done.append(e) }
                 else if case .event(let ev) = e, ev.allDay { allDay.append(e) }
+                // Com o timer ligado, é o que está acontecendo, mesmo fora do horário.
+                else if case .block(let b, _, _, _) = e, b.id == running { now.append(e) }
                 else if e.start > date { next.append(e) }
                 else if e.end > date { now.append(e) }
                 else if case .block = e { missed.append(e) }

@@ -42,6 +42,12 @@ public struct DayClock {
         calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
     }
 
+    /// Próxima hora cheia ainda neste dia. nil = o dia está virando.
+    public func nextHour(after date: Date) -> Int? {
+        let next = (minute(of: date) / 60 + 1) * 60
+        return next == Self.cutoffMinute ? nil : next % 1440
+    }
+
     public func midnight(_ key: DayKey) -> Date {
         let p = key.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3,

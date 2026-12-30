@@ -134,8 +134,9 @@ public extension AppData {
         let today = clock.key(for: now)
         guard let i = blocks.firstIndex(where: { $0.id == b.id }) else { blocks.append(b); return }
         guard let weekday, blocks[i].weekdays.count > 1, blocks[i].weekdays.contains(weekday) else {
+            // Só um horário novo desfaz o adiamento de hoje.
+            if b.startMinute != blocks[i].startMinute { days[today]?.moves[b.id] = nil }
             blocks[i] = b
-            days[today]?.moves[b.id] = nil
             return
         }
         blocks[i].weekdays.remove(weekday)
@@ -148,7 +149,8 @@ public extension AppData {
         log.status[copy.id] = log.status.removeValue(forKey: b.id)
         log.stepsDone[copy.id] = log.stepsDone.removeValue(forKey: b.id)
         log.snoozes[copy.id] = log.snoozes.removeValue(forKey: b.id)
-        log.moves[b.id] = nil
+        let moved = log.moves.removeValue(forKey: b.id)
+        if b.startMinute == blocks[i].startMinute { log.moves[copy.id] = moved }
         days[today] = log
         if session?.blockID == b.id { session?.blockID = copy.id }
     }

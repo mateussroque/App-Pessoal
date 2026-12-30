@@ -276,6 +276,31 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(d.blocks(on: "2026-12-30", clock).count, 1)
     }
 
+    func testEditKeepsTodaysPostponement() {
+        var d = base()
+        let a = RoutineBlock(title: "Treino", category: .treino, startMinute: 1080, durationMinutes: 60)
+        d.blocks = [a]
+        d.refreshPlan(at(9), clock)
+        d.move(a.id, to: 1140, on: day)
+        var edited = a
+        edited.steps = ["Supino"]
+        var all = d, one = d, later = d
+        all.saveBlock(edited, at(9), clock)
+        XCTAssertEqual(all.blocks(on: day, clock).map(\.startMinute), [1140])
+        one.saveBlock(edited, onlyOn: 2, at(9), clock)
+        XCTAssertEqual(one.blocks(on: day, clock).map(\.startMinute), [1140])
+        edited.startMinute = 1020
+        later.saveBlock(edited, at(9), clock)
+        XCTAssertEqual(later.blocks(on: day, clock).map(\.startMinute), [1020], "horário novo vale já hoje")
+    }
+
+    func testNextHourNeverSuggestsThePast() {
+        XCTAssertEqual(clock.nextHour(after: at(14, 10)), 900)
+        XCTAssertEqual(clock.nextHour(after: at(23, 10)), 0)
+        XCTAssertEqual(clock.nextHour(after: at(1, 20)), 120)
+        XCTAssertNil(clock.nextHour(after: at(3, 20)), "às 04:00 já é outro dia")
+    }
+
     func testFinishedTimerCountsWhenNextStarts() {
         var d = base()
         let a = RoutineBlock(title: "Treino", category: .treino, startMinute: 1080, durationMinutes: 60)

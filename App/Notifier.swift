@@ -118,6 +118,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private static func handle(_ action: String, _ kind: PlannedNotification.Kind?, _ target: UUID?, _ day: DayKey,
                                _ session: Date?) async {
         let store = Store.shared
+        // Aviso de bloco de outro dia: iniciar ou adiar mexeria no de hoje.
+        if day != store.today, kind != .task, [Action.start, Action.later, Action.snooze].contains(action) {
+            Router.shared.tab = .hoje
+            return
+        }
         switch action {
         case Action.water: _ = await Actions.logWater(nil)
         case Action.extend: await Actions.session(.extend, started: session)
