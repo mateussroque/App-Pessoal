@@ -49,10 +49,10 @@ wsl --shutdown
 
 Daqui em diante, tudo é na janela do **Ubuntu**.
 
-O xtool precisa do `unzip`, que nem sempre vem no Ubuntu:
+O xtool precisa do `zip` e do `unzip`, que nem sempre vêm no Ubuntu:
 
 ```bash
-sudo apt update && sudo apt install -y unzip
+sudo apt update && sudo apt install -y zip unzip
 ```
 
 ```bash
