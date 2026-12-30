@@ -20,6 +20,8 @@ Abra o **PowerShell como administrador** e rode:
 wsl --install -d Ubuntu-24.04
 ```
 
+Se aparecer `ERROR_ALREADY_EXISTS`, o Ubuntu já está instalado: abra com `wsl -d Ubuntu-24.04` e siga.
+
 Reinicie o PC se ele pedir. Abra o **Ubuntu** no menu Iniciar e crie um usuário e uma senha. A senha não aparece enquanto você digita.
 
 ## 2. Deixar o Linux enxergar o iPhone
@@ -46,6 +48,12 @@ wsl --shutdown
 ## 3. Instalar o xtool
 
 Daqui em diante, tudo é na janela do **Ubuntu**.
+
+O xtool precisa do `unzip`, que nem sempre vem no Ubuntu:
+
+```bash
+sudo apt update && sudo apt install -y unzip
+```
 
 ```bash
 curl -fL -o xtool https://github.com/xtool-org/xtool/releases/download/1.27.0/xtool-x86_64.AppImage
