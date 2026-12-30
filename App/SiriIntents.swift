@@ -7,7 +7,7 @@ enum FocusKind: String, AppEnum {
     static var caseDisplayRepresentations: [FocusKind: DisplayRepresentation] = [
         .estudo: "Estudo", .treino: "Treino", .trabalho: "Trabalho", .pessoal: "Pessoal",
     ]
-    var category: RotinaCore.Category { RotinaCore.Category(rawValue: rawValue)! }
+    var category: RotinaCore.Category { RotinaCore.Category.builtIn.first { $0.id == rawValue }! }
 }
 
 struct StartFocusIntent: LiveActivityIntent {

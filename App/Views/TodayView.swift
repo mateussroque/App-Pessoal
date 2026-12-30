@@ -234,7 +234,7 @@ struct TodayView: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint("Abre adiar, pular e editar")
         } target: {
-            CheckButton(label: b.title, done: status != nil, color: status == .skipped ? .gray : b.category.color,
+            CheckButton(label: b.title, done: status != nil, color: status == .skipped ? .gray : b.category.tint,
                         icon: status == .skipped ? "forward.circle.fill" : "checkmark.circle.fill") {
                 if status != nil { set(b, nil) } else { Task { await Actions.complete(b.id) } }
             }

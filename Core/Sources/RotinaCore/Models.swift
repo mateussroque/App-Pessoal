@@ -1,20 +1,71 @@
 import Foundation
 
-public enum Category: String, Codable, CaseIterable, Hashable, Sendable {
-    case estudo, treino, trabalho, refeicao, pessoal
+/// O que a pessoa faz no dia: as cinco de fábrica e as que ela criar.
+/// Cada bloco leva a sua junto, então nada quebra se ela for apagada da lista.
+public struct Category: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var label: String
+    /// Nomes neutros: cada sistema tem o próprio desenho e a própria cor.
+    public var icon: String
+    public var color: String
+    /// Sem timer, é só marcar (refeição, remédio).
+    public var hasTimer: Bool
 
-    public var label: String {
-        switch self {
-        case .estudo: "Estudo"
-        case .treino: "Treino"
-        case .trabalho: "Trabalho"
-        case .refeicao: "Refeição"
-        case .pessoal: "Pessoal"
-        }
+    public init(id: String = UUID().uuidString, label: String, icon: String = "estrela", color: String = "roxo", hasTimer: Bool = true) {
+        self.id = id; self.label = label; self.icon = icon; self.color = color; self.hasTimer = hasTimer
     }
 
-    /// Refeições são só check; o resto pode virar sessão com timer.
-    public var hasTimer: Bool { self != .refeicao }
+    public static let estudo = Category(id: "estudo", label: "Estudo", icon: "livro", color: "indigo")
+    public static let treino = Category(id: "treino", label: "Treino", icon: "haltere", color: "laranja")
+    public static let trabalho = Category(id: "trabalho", label: "Trabalho", icon: "maleta", color: "azul")
+    public static let refeicao = Category(id: "refeicao", label: "Refeição", icon: "talher", color: "verde", hasTimer: false)
+    public static let pessoal = Category(id: "pessoal", label: "Pessoal", icon: "coracao", color: "rosa")
+    public static let builtIn = [estudo, treino, trabalho, refeicao, pessoal]
+
+    public static let icons = ["estrela", "livro", "leitura", "escola", "maleta", "codigo", "haltere", "corrida", "bicicleta", "mente",
+                               "talher", "cafe", "coracao", "familia", "pessoas", "ajuda", "pet", "planta", "casa", "cama",
+                               "banho", "remedio", "compras", "dinheiro", "carro", "telefone", "musica", "jogo", "tela", "arte"]
+    public static let colors = ["indigo", "roxo", "rosa", "vermelho", "laranja", "amarelo", "verde", "menta", "azul", "marrom"]
+
+    /// Nome do ícone ou da cor para o leitor de tela.
+    public static func spoken(_ key: String) -> String {
+        ["indigo": "índigo", "codigo": "código", "cafe": "café", "coracao": "coração", "familia": "família", "remedio": "remédio", "musica": "música"][key] ?? key
+    }
+
+    public var isBuiltIn: Bool { Self.builtIn.contains { $0.id == id } }
+
+    private enum Keys: String, CodingKey { case id, label, icon, color, hasTimer }
+
+    /// As de fábrica são gravadas só pelo nome, como sempre foram: os arquivos antigos continuam abrindo.
+    public init(from decoder: Decoder) throws {
+        if let id = try? decoder.singleValueContainer().decode(String.self) {
+            guard let known = Self.builtIn.first(where: { $0.id == id }) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Atividade desconhecida: \(id)"))
+            }
+            self = known
+            return
+        }
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = try c.decode(String.self, forKey: .id)
+        label = try c.decode(String.self, forKey: .label)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon) ?? "estrela"
+        color = try c.decodeIfPresent(String.self, forKey: .color) ?? "roxo"
+        hasTimer = try c.decodeIfPresent(Bool.self, forKey: .hasTimer) ?? true
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        if isBuiltIn {
+            var c = encoder.singleValueContainer()
+            try c.encode(id)
+            return
+        }
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(label, forKey: .label)
+        try c.encode(icon, forKey: .icon)
+        try c.encode(color, forKey: .color)
+        try c.encode(hasTimer, forKey: .hasTimer)
+    }
 }
 
 public enum BlockStatus: String, Codable, Sendable {
@@ -50,6 +101,15 @@ public struct RoutineBlock: Codable, Identifiable, Equatable, Sendable {
         self.id = id; self.title = title; self.category = category; self.weekdays = weekdays
         self.startMinute = startMinute; self.durationMinutes = durationMinutes
         self.reminderLead = reminderLead; self.steps = steps; self.isActive = isActive; self.createdAt = createdAt
+    }
+
+    /// Um período inteiro (o expediente), não uma tarefa de uma sentada.
+    public var isLong: Bool { durationMinutes > 120 }
+    /// Quanto dura o timer: num período longo, uma rodada de foco de cada vez.
+    public var focusMinutes: Int { isLong ? 50 : durationMinutes }
+    public var endMinute: Int {
+        get { (startMinute + durationMinutes) % 1440 }
+        set { durationMinutes = max(5, (newValue - startMinute + 1440) % 1440) }
     }
 }
 
@@ -181,6 +241,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var tasks: [WorkTask] = []
     public var days: [DayKey: DayLog] = [:]
     public var session: ActiveSession?
+    /// Atividades criadas pela pessoa.
+    public var activities: [Category] = []
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -192,5 +254,6 @@ public struct AppData: Codable, Equatable, Sendable {
         tasks = try c.decodeIfPresent([WorkTask].self, forKey: .tasks) ?? []
         days = try c.decodeIfPresent([DayKey: DayLog].self, forKey: .days) ?? [:]
         session = try c.decodeIfPresent(ActiveSession.self, forKey: .session)
+        activities = try c.decodeIfPresent([Category].self, forKey: .activities) ?? []
     }
 }

@@ -154,7 +154,7 @@ private fun Header(now: Instant, missed: Int, blocks: List<RoutineBlock>) {
             FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(14.dp), Arrangement.spacedBy(4.dp)) {
                 if (blocks.isNotEmpty()) Stat(Icons.CheckCircle, colors.primary, "$done de ${blocks.size}")
                 Stat(Icons.Drop, accents.water, "${litros(log.waterMl)} de ${litros(store.data.settings.waterGoalMl)}")
-                if (streak > 1) Stat(Icons.Fire, accents.workout, "$streak dias seguidos")
+                if (streak > 1) Stat(Icons.Fire, accents.streak, "$streak dias seguidos")
             }
         }
     }

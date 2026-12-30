@@ -19,7 +19,8 @@ public extension AppData {
             guard let created = b.createdAt else { return true }
             return clock.date(key, minute: b.startMinute).addingTimeInterval(Double(b.durationMinutes) * 60) > created
         }
-            .sorted { (DayClock.order($0.startMinute), $0.title) < (DayClock.order($1.startMinute), $1.title) }
+            // No mesmo horário, o mais curto por último: é ele que ganha o destaque (o café, não o expediente).
+            .sorted { (DayClock.order($0.startMinute), -$0.durationMinutes, $0.title) < (DayClock.order($1.startMinute), -$1.durationMinutes, $1.title) }
     }
 
     func log(_ key: DayKey) -> DayLog { days[key] ?? DayLog() }
@@ -191,7 +192,7 @@ public extension AppData {
     }
 
     mutating func startSession(block: RoutineBlock, _ now: Date, _ clock: DayClock) {
-        startSession(title: block.title, category: block.category, minutes: block.durationMinutes,
+        startSession(title: block.title, category: block.category, minutes: block.focusMinutes,
                      blockID: block.id, now, clock)
     }
 
@@ -242,9 +243,30 @@ public extension AppData {
             days[key, default: DayLog()].sessions.append(
                 SessionRecord(title: s.title, category: s.category, minutes: Int(seconds / 60), at: s.startedAt))
         }
-        if completed, let id = s.blockID { setStatus(id, .done, on: key) }
+        if completed, let id = s.blockID, !isStillOpen(id, key, now, clock) { setStatus(id, .done, on: key) }
         session = nil
     }
+
+    /// Uma rodada de foco não conclui o expediente: ele só se conclui no fim, ou quando a pessoa marca.
+    private func isStillOpen(_ id: UUID, _ key: DayKey, _ now: Date, _ clock: DayClock) -> Bool {
+        guard let b = blocks(on: key, clock).first(where: { $0.id == id }), b.isLong else { return false }
+        return now < clock.date(key, minute: b.startMinute).addingTimeInterval(Double(b.durationMinutes) * 60)
+    }
+
+    // MARK: Atividades
+
+    var allActivities: [Category] { Category.builtIn + activities }
+
+    /// Cria ou muda. Os blocos que já usam a atividade acompanham.
+    mutating func saveActivity(_ a: Category) {
+        guard !a.isBuiltIn else { return }
+        if let i = activities.firstIndex(where: { $0.id == a.id }) { activities[i] = a } else { activities.append(a) }
+        for i in blocks.indices where blocks[i].category.id == a.id { blocks[i].category = a }
+        if session?.category.id == a.id { session?.category = a }
+    }
+
+    /// Sai da lista de escolha. Os blocos que a usam continuam como estão.
+    mutating func deleteActivity(_ id: String) { activities.removeAll { $0.id == id } }
 
     // MARK: Progresso
 
@@ -274,13 +296,13 @@ public extension AppData {
         let today = clock.key(for: now)
         return (0..<n).reduce(0) { sum, i in
             sum + log(clock.adding(-i, to: today)).sessions
-                .filter { $0.category == category }.reduce(0) { $0 + $1.minutes }
+                .filter { $0.category.id == category.id }.reduce(0) { $0 + $1.minutes }
         }
     }
 }
 
 public enum Starter {
-    /// Rotina inicial editável, montada a partir dos horários informados.
+    /// Um dia de exemplo, para testes e demonstração.
     public static func blocks(wake: Int, sleep: Int, categories: Set<Category>, createdAt: Date? = nil) -> [RoutineBlock] {
         let uteis: Set<Int> = [2, 3, 4, 5, 6]
         var out: [RoutineBlock] = []
@@ -306,5 +328,87 @@ public enum Starter {
         }
         for i in out.indices { out[i].createdAt = createdAt }
         return out
+    }
+    /// O que a conversa inicial oferece, já com um palpite de dias e horários.
+    public static func suggestions(wake: Int, sleep: Int) -> [RoutineBlock] {
+        let uteis: Set<Int> = [2, 3, 4, 5, 6]
+        func at(_ m: Int) -> Int { (m + 1440) % 1440 }
+        func own(_ id: String, _ label: String, _ icon: String, _ color: String, timer: Bool = true) -> Category {
+            Category(id: id, label: label, icon: icon, color: color, hasTimer: timer)
+        }
+        func b(_ title: String, _ c: Category, _ start: Int, _ minutes: Int, _ days: Set<Int> = Set(1...7), lead: Int = 5) -> RoutineBlock {
+            RoutineBlock(title: title, category: c, weekdays: days, startMinute: at(start), durationMinutes: minutes, reminderLead: lead)
+        }
+        return [
+            b("Trabalho", .trabalho, 540, 540, uteis),
+            b("Estudo", .estudo, 1230, 50, uteis),
+            b("Treino", .treino, 1080, 60, [2, 4, 6], lead: 15),
+            b("Café da manhã", .refeicao, wake + 30, 30, lead: 0),
+            b("Almoço", .refeicao, 750, 45, lead: 0),
+            b("Lanche", .refeicao, 960, 20, lead: 0),
+            b("Jantar", .refeicao, 1170, 40, lead: 0),
+            b("Preparar o amanhã", .pessoal, sleep - 45, 15),
+            b("Deslocamento", own("deslocamento", "Deslocamento", "carro", "azul", timer: false), 510, 30, uteis),
+            b("Casa", own("casa", "Casa", "casa", "marrom"), 600, 60, [7]),
+            b("Compras", own("compras", "Compras", "compras", "amarelo"), 660, 60, [7]),
+            b("Leitura", own("leitura", "Leitura", "leitura", "roxo"), sleep - 75, 30),
+            b("Meditação", own("meditacao", "Meditação", "mente", "menta"), wake + 10, 10, lead: 0),
+            b("Banho", own("banho", "Banho", "banho", "menta", timer: false), wake + 15, 15, lead: 0),
+            b("Remédio", own("remedio", "Remédio", "remedio", "vermelho", timer: false), wake + 30, 5, lead: 0),
+            b("Família", own("familia", "Família", "familia", "rosa", timer: false), 1140, 60),
+            b("Pet", own("pet", "Pet", "pet", "marrom", timer: false), wake + 15, 20, lead: 0),
+            b("Lazer", own("lazer", "Lazer", "jogo", "roxo", timer: false), 1290, 60),
+        ]
+    }
+
+    /// O que já vem marcado na conversa.
+    public static let usual: Set<String> = ["Trabalho", "Estudo", "Treino", "Café da manhã", "Almoço", "Jantar"]
+
+    /// Um palpite para algo que só a pessoa conhece.
+    public static func custom(_ activity: Category) -> RoutineBlock {
+        RoutineBlock(title: activity.label, category: activity, startMinute: 1140, durationMinutes: 30)
+    }
+
+    public static func question(_ b: RoutineBlock) -> String {
+        switch b.title {
+        case "Trabalho": "Quando você trabalha?"
+        case "Estudo": "Quando você estuda?"
+        case "Treino": "Quando você treina?"
+        default: "\(b.title): quando é?"
+        }
+    }
+
+    /// Um assunto da conversa. O mesmo nome em horários diferentes é um assunto só.
+    public struct Topic: Equatable, Sendable {
+        public var title: String
+        public var blocks: [RoutineBlock]
+        public var chosen: Bool
+    }
+
+    /// Na primeira vez, os palpites. Depois, a rotina que já existe vem marcada, e o resto fica como sugestão.
+    public static func topics(_ d: AppData) -> [Topic] {
+        var out: [Topic] = []
+        for b in d.blocks.sorted(by: { DayClock.order($0.startMinute) < DayClock.order($1.startMinute) }) {
+            if let i = out.firstIndex(where: { $0.title == b.title }) { out[i].blocks.append(b) } else { out.append(.init(title: b.title, blocks: [b], chosen: true)) }
+        }
+        for var b in suggestions(wake: d.settings.wakeMinute, sleep: d.settings.sleepMinute) where !out.contains(where: { $0.title == b.title }) {
+            if let own = d.activities.first(where: { $0.id == b.category.id }) { b.category = own }
+            out.append(.init(title: b.title, blocks: [b], chosen: !d.onboarded && usual.contains(b.title)))
+        }
+        return out
+    }
+
+    /// Junta as respostas: guarda as atividades novas e começa a rotina. O que já existia mantém o histórico.
+    public static func apply(_ blocks: [RoutineBlock], _ settings: Settings, to d: inout AppData, _ now: Date) {
+        d.settings = settings
+        let old = d.blocks
+        d.blocks = blocks.map { b in
+            guard let before = old.first(where: { $0.id == b.id }) else { var b = b; b.createdAt = now; return b }
+            // Horário novo vale já hoje, mesmo que o bloco estivesse adiado.
+            if before.startMinute != b.startMinute { for key in d.days.keys { d.days[key]!.moves[b.id] = nil } }
+            return b
+        }
+        for b in blocks { d.saveActivity(b.category) }
+        d.onboarded = true
     }
 }

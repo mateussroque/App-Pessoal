@@ -82,11 +82,36 @@ object Widgets {
 
     private fun water(context: Context): PendingIntent = Notifier.action(context, Act.WATER, tag = "widget")
 
-    private val Category.drawable: Int get() = when (this) {
-        Category.ESTUDO -> R.drawable.ic_estudo
-        Category.TREINO -> R.drawable.ic_treino
-        Category.TRABALHO -> R.drawable.ic_trabalho
-        Category.REFEICAO -> R.drawable.ic_refeicao
-        Category.PESSOAL -> R.drawable.ic_pessoal
+    private val Category.drawable: Int get() = when (icon) {
+        "livro" -> R.drawable.ic_at_livro
+        "haltere" -> R.drawable.ic_at_haltere
+        "maleta" -> R.drawable.ic_at_maleta
+        "talher" -> R.drawable.ic_at_talher
+        "coracao" -> R.drawable.ic_at_coracao
+        "leitura" -> R.drawable.ic_at_leitura
+        "escola" -> R.drawable.ic_at_escola
+        "codigo" -> R.drawable.ic_at_codigo
+        "corrida" -> R.drawable.ic_at_corrida
+        "bicicleta" -> R.drawable.ic_at_bicicleta
+        "mente" -> R.drawable.ic_at_mente
+        "cafe" -> R.drawable.ic_at_cafe
+        "familia" -> R.drawable.ic_at_familia
+        "pessoas" -> R.drawable.ic_at_pessoas
+        "ajuda" -> R.drawable.ic_at_ajuda
+        "pet" -> R.drawable.ic_at_pet
+        "planta" -> R.drawable.ic_at_planta
+        "casa" -> R.drawable.ic_at_casa
+        "cama" -> R.drawable.ic_at_cama
+        "banho" -> R.drawable.ic_at_banho
+        "remedio" -> R.drawable.ic_at_remedio
+        "compras" -> R.drawable.ic_at_compras
+        "dinheiro" -> R.drawable.ic_at_dinheiro
+        "carro" -> R.drawable.ic_at_carro
+        "telefone" -> R.drawable.ic_at_telefone
+        "musica" -> R.drawable.ic_at_musica
+        "jogo" -> R.drawable.ic_at_jogo
+        "tela" -> R.drawable.ic_at_tela
+        "arte" -> R.drawable.ic_at_arte
+        else -> R.drawable.ic_at_estrela
     }
 }

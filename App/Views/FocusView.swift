@@ -23,10 +23,12 @@ private struct FocusSetup: View {
     var body: some View {
         VStack(spacing: 20) {
             Text("Foco livre").font(.headline).padding(.top, 24)
-            Picker("Tipo", selection: $category) {
-                ForEach(RotinaCore.Category.allCases.filter(\.hasTimer), id: \.self) { Text($0.label).tag($0) }
+            LabeledContent("Atividade") {
+                Picker("Atividade", selection: $category) {
+                    ForEach(store.data.allActivities.filter(\.hasTimer)) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                }
+                .pickerStyle(.menu)
             }
-            .pickerStyle(.segmented)
             Picker("Duração", selection: $minutes) {
                 ForEach(Array(stride(from: 5, through: 180, by: 5)), id: \.self) { Text("\($0) min").tag($0) }
             }
@@ -58,7 +60,7 @@ private struct RunningView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     HStack(spacing: 8) {
-                        Image(systemName: session.category.icon).foregroundStyle(session.category.color)
+                        Image(systemName: session.category.symbol).foregroundStyle(session.category.tint)
                         Text(session.title)
                     }
                     .font(.title3.weight(.semibold)).padding(.top, 36)
@@ -79,7 +81,7 @@ private struct RunningView: View {
 
     private func dial(_ now: Date, over: Bool, rest: Date?) -> some View {
         ZStack {
-            Ring(value: session.elapsed(now) / session.plannedSeconds, color: session.category.color, width: 12)
+            Ring(value: session.elapsed(now) / session.plannedSeconds, color: session.category.tint, width: 12)
             VStack(spacing: 6) {
                 Text(clockText(rest?.timeIntervalSince(now) ?? session.remaining(now)))
                     .font(.system(size: 64, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -104,7 +106,7 @@ private struct RunningView: View {
                     HandRow {
                         Text(step).foregroundStyle(done.contains(i) ? .secondary : .primary).frame(maxWidth: .infinity, alignment: .leading)
                     } target: {
-                        CheckButton(label: step, done: done.contains(i), color: b.category.color) {
+                        CheckButton(label: step, done: done.contains(i), color: b.category.tint) {
                             store.apply { d, _, _ in d.toggleStep(id, i, on: key) }
                         }
                     }

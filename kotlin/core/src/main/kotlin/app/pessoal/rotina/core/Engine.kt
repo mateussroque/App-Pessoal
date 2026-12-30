@@ -21,8 +21,11 @@ fun AppData.blocksOn(key: DayKey, clock: DayClock): List<RoutineBlock> {
             b.isActive && weekday in b.weekdays &&
                 (b.createdAt == null || clock.date(key, b.startMinute).plusMinutes(b.durationMinutes) > b.createdAt)
         }
-        .sortedWith(compareBy({ DayClock.order(it.startMinute) }, { it.title }))
+        // No mesmo horário, o mais curto por último: é ele que ganha o destaque (o café, não o expediente).
+        .sortedWith(dayOrder)
 }
+
+internal val dayOrder = compareBy<RoutineBlock>({ DayClock.order(it.startMinute) }, { -it.durationMinutes }, { it.title })
 
 fun AppData.log(key: DayKey): DayLog = days[key] ?: DayLog()
 
@@ -172,7 +175,7 @@ fun AppData.startSession(
 }
 
 fun AppData.startSession(block: RoutineBlock, now: Instant, clock: DayClock): AppData =
-    startSession(block.title, block.category, block.durationMinutes, now, clock, block.id)
+    startSession(block.title, block.category, block.focusMinutes, now, clock, block.id)
 
 fun AppData.togglePause(now: Instant): AppData {
     val s = session ?: return this
@@ -216,8 +219,29 @@ fun AppData.endSession(completed: Boolean, now: Instant, clock: DayClock): AppDa
     if (seconds >= 60) d = d.onDay(key) {
         copy(sessions = sessions + SessionRecord(s.title, s.category, (seconds / 60).toInt(), s.startedAt))
     }
-    return if (completed && s.blockID != null) d.setStatus(s.blockID, BlockStatus.DONE, key) else d
+    return if (completed && s.blockID != null && !isStillOpen(s.blockID, key, now, clock)) d.setStatus(s.blockID, BlockStatus.DONE, key) else d
 }
+
+/** Uma rodada de foco não conclui o expediente: ele só se conclui no fim, ou quando a pessoa marca. */
+private fun AppData.isStillOpen(id: UUID, key: DayKey, now: Instant, clock: DayClock): Boolean {
+    val b = blocksOn(key, clock).find { it.id == id }?.takeIf { it.isLong } ?: return false
+    return now < clock.date(key, b.startMinute).plusMinutes(b.durationMinutes)
+}
+
+// endregion
+// region Atividades
+
+val AppData.allActivities: List<Category> get() = Category.builtIn + activities
+
+/** Cria ou muda. Os blocos que já usam a atividade acompanham. */
+fun AppData.saveActivity(a: Category): AppData = if (a.isBuiltIn) this else copy(
+    activities = if (activities.any { it.id == a.id }) activities.map { if (it.id == a.id) a else it } else activities + a,
+    blocks = blocks.map { if (it.category.id == a.id) it.copy(category = a) else it },
+    session = session?.let { if (it.category.id == a.id) it.copy(category = a) else it },
+)
+
+/** Sai da lista de escolha. Os blocos que a usam continuam como estão. */
+fun AppData.deleteActivity(id: String): AppData = copy(activities = activities.filter { it.id != id })
 
 // endregion
 // region Progresso
@@ -248,13 +272,13 @@ fun AppData.streak(now: Instant, clock: DayClock): Int {
 fun AppData.minutes(category: Category, lastDays: Int, now: Instant, clock: DayClock): Int {
     val today = clock.key(now)
     return (0 until lastDays).sumOf { i ->
-        log(clock.adding(-i, today)).sessions.filter { it.category == category }.sumOf { it.minutes }
+        log(clock.adding(-i, today)).sessions.filter { it.category.id == category.id }.sumOf { it.minutes }
     }
 }
 
 // endregion
 
-/** Rotina inicial editável, montada a partir dos horários informados. */
+/** Um dia de exemplo, para testes e demonstração. */
 fun starterBlocks(wake: Int, sleep: Int, categories: Set<Category>, createdAt: Instant? = null): List<RoutineBlock> {
     val uteis = (2..6).toSet()
     val todos = (1..7).toSet()

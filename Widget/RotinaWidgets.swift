@@ -63,20 +63,20 @@ struct NowWidgetView: View {
                 if family == .accessoryRectangular {
                     VStack(alignment: .leading) {
                         Text(caption(first)).font(.caption)
-                        Label(first.title, systemImage: first.category.icon).font(.headline).lineLimit(1)
+                        Label(first.title, systemImage: first.category.symbol).font(.headline).lineLimit(1)
                         if items.count > 1 { Text("depois \(items[1].title)").font(.caption).lineLimit(1) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Image(systemName: first.category.icon).font(.title3).foregroundStyle(first.category.color)
+                            Image(systemName: first.category.symbol).font(.title3).foregroundStyle(first.category.tint)
                             Spacer(minLength: 0)
                             Text(caption(first)).font(.caption).foregroundStyle(.secondary)
                             Text(first.title).font(.headline).lineLimit(2)
                             if first.start <= entry.date {
                                 Button(intent: CompleteBlockIntent(first.id.uuidString)) { Label("Feito", systemImage: "checkmark").font(.caption.bold()) }
-                                    .tint(first.category.color)
+                                    .tint(first.category.tint)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,7 +84,7 @@ struct NowWidgetView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 ForEach(items.dropFirst().prefix(3), id: \.start) { i in
                                     HStack(spacing: 6) {
-                                        Image(systemName: i.category.icon).foregroundStyle(i.category.color).frame(width: 18)
+                                        Image(systemName: i.category.symbol).foregroundStyle(i.category.tint).frame(width: 18)
                                         Text(i.title).lineLimit(1)
                                         Spacer(minLength: 2)
                                         Text(i.start.hhmm).foregroundStyle(.secondary).monospacedDigit()

@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pessoal.rotina.core.litros
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.hhmm
 import java.time.Instant
@@ -114,12 +115,6 @@ fun LocalDate.text(pattern: String): String = DateTimeFormatter.ofPattern(patter
 fun clockText(seconds: Double): String {
     val s = maxOf(0, Math.ceil(seconds).toInt())
     return if (s >= 3600) "%d:%02d:%02d".format(Locale.ROOT, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(Locale.ROOT, s / 60, s % 60)
-}
-
-fun durationText(m: Int): String = when {
-    m < 60 -> "$m min"
-    m % 60 == 0 -> "${m / 60} h"
-    else -> "${m / 60} h ${m % 60} min"
 }
 
 // endregion
@@ -210,7 +205,7 @@ fun RowScope.Handed(target: @Composable () -> Unit, content: @Composable RowScop
 fun CategoryIcon(category: Category, size: Dp = 40.dp) {
     val color = accents.of(category)
     Box(Modifier.size(size).clip(category.shape).background(color.copy(alpha = .16f)), Alignment.Center) {
-        Icon(category.icon, null, Modifier.size(size * .5f), tint = color)
+        Icon(Icons.activity(category.icon), null, Modifier.size(size * .5f), tint = color)
     }
 }
 
@@ -361,11 +356,28 @@ fun TimeCell(text: String, minute: Int, index: Int = 0, count: Int = 1, onChange
 @Composable
 fun TimeDialog(title: String, minute: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = true)
+    // Parou em 32? Encosta em 30: na rotina, minuto quebrado só atrapalha.
+    LaunchedEffect(state.minute) {
+        if (state.minute % 5 == 0 || state.hour * 60 + state.minute == minute) return@LaunchedEffect
+        delay(250)
+        state.minute = roundTo5(state.minute)
+    }
     AlertDialog(onDismiss, title = { Text(title, style = type.titleLarge) }, text = {
         Box(Modifier.fillMaxWidth(), Alignment.Center) { TimePicker(state) }
-    }, confirmButton = { TextButton({ onPick(state.hour * 60 + state.minute) }) { Text("Usar") } },
+    }, confirmButton = { TextButton({ (state.hour * 60 + state.minute).let { onPick(if (it == minute) it else state.hour * 60 + roundTo5(state.minute)) } }) { Text("Usar") } },
         dismissButton = { TextButton(onDismiss) { Text("Cancelar") } })
 }
+
+private fun roundTo5(minute: Int) = minOf(55, (minute + 2) / 5 * 5)
+
+/** Quantidades prontas, em vez de vários toques no "+". */
+@Composable
+fun GoalCell(ml: Int, index: Int, count: Int, onPick: (Int) -> Unit) =
+    PickCell("Meta de água", ((1000..5000 step 500) + ml).distinct().sorted(), ml, ::litros, index, count, onPick)
+
+@Composable
+fun CupCell(ml: Int, index: Int, count: Int, onPick: (Int) -> Unit) =
+    PickCell("Meu copo", (listOf(150, 200, 250, 300, 350, 400, 500, 600, 750, 1000) + ml).distinct().sorted(), ml, { "$it ml" }, index, count, onPick)
 
 /** Escolha única em lista. */
 @Composable

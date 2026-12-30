@@ -68,28 +68,28 @@ private val dark = darkColorScheme(
 /** Cores com significado, que o esquema do Material não tem. */
 @Immutable
 class Accents(
-    val study: Color, val workout: Color, val work: Color, val meal: Color, val personal: Color,
-    val water: Color, val good: Color,
+    /** Cor de cada atividade, pelo nome gravado no arquivo. */
+    private val activity: Map<String, Color>,
+    val water: Color,
     /** Fundo dos cartões de lista, um degrau acima do fundo da tela. */
     val card: Color,
 ) {
-    fun of(c: Category): Color = when (c) {
-        Category.ESTUDO -> study
-        Category.TREINO -> workout
-        Category.TRABALHO -> work
-        Category.REFEICAO -> meal
-        Category.PESSOAL -> personal
-    }
+    val good: Color = activity.getValue("verde")
+    val streak: Color = activity.getValue("laranja")
+    fun of(key: String): Color = activity[key] ?: activity.getValue("roxo")
+    fun of(c: Category): Color = of(c.color)
 }
 
-private val lightAccents = Accents(
-    study = Color(0xFF4F47C7), workout = Color(0xFFB34700), work = Color(0xFF0B63CE), meal = Color(0xFF1B7A35), personal = Color(0xFFBE2562),
-    water = Color(0xFF00708A), good = Color(0xFF1B7A35), card = Color.White,
-)
-private val darkAccents = Accents(
-    study = Color(0xFFB4AFFF), workout = Color(0xFFFFB077), work = Color(0xFF9CC6FF), meal = Color(0xFF85D995), personal = Color(0xFFFFA9C4),
-    water = Color(0xFF67D5EE), good = Color(0xFF85D995), card = Color(0xFF1F1F27),
-)
+private val lightAccents = Accents(mapOf(
+        "indigo" to Color(0xFF4F47C7), "roxo" to Color(0xFF8033B5), "rosa" to Color(0xFFBE2562), "vermelho" to Color(0xFFBA1A1A),
+        "laranja" to Color(0xFFB34700), "amarelo" to Color(0xFF7A5900), "verde" to Color(0xFF1B7A35), "menta" to Color(0xFF00695C),
+        "azul" to Color(0xFF0B63CE), "marrom" to Color(0xFF7B5138),
+    ), water = Color(0xFF00708A), card = Color.White)
+private val darkAccents = Accents(mapOf(
+        "indigo" to Color(0xFFB4AFFF), "roxo" to Color(0xFFE0B2FF), "rosa" to Color(0xFFFFA9C4), "vermelho" to Color(0xFFFFB3AC),
+        "laranja" to Color(0xFFFFB077), "amarelo" to Color(0xFFF2C14E), "verde" to Color(0xFF85D995), "menta" to Color(0xFF74DCC8),
+        "azul" to Color(0xFF9CC6FF), "marrom" to Color(0xFFE2BFA5),
+    ), water = Color(0xFF67D5EE), card = Color(0xFF1F1F27))
 
 private val LocalAccents = staticCompositionLocalOf { lightAccents }
 val accents: Accents @Composable @ReadOnlyComposable get() = LocalAccents.current
@@ -129,20 +129,12 @@ fun PrumoTheme(fonts: Fonts, darkTheme: Boolean = isSystemInDarkTheme(), reduceM
     }
 }
 
-val Category.icon: ImageVector get() = when (this) {
-    Category.ESTUDO -> Icons.Study
-    Category.TREINO -> Icons.Workout
-    Category.TRABALHO -> Icons.Work
-    Category.REFEICAO -> Icons.Meal
-    Category.PESSOAL -> Icons.Personal
-}
-
-/** Uma forma por categoria: dá para reconhecer sem depender só da cor. */
+/** Uma forma por tipo: dá para reconhecer sem depender só da cor. */
 val Category.shape: Shape
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable get() = when (this) {
-        Category.ESTUDO -> MaterialShapes.Cookie4Sided.toShape()
-        Category.TREINO -> MaterialShapes.Sunny.toShape()
-        Category.TRABALHO -> RoundedCornerShape(12.dp)
-        Category.REFEICAO -> MaterialShapes.Cookie9Sided.toShape()
-        Category.PESSOAL -> MaterialShapes.Circle.toShape()
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable get() = when (icon) {
+        "livro", "leitura", "escola", "arte", "musica" -> MaterialShapes.Cookie4Sided.toShape()
+        "haltere", "corrida", "bicicleta", "jogo", "estrela" -> MaterialShapes.Sunny.toShape()
+        "maleta", "codigo", "casa", "tela", "carro", "compras", "dinheiro" -> RoundedCornerShape(12.dp)
+        "talher", "cafe", "planta", "pet", "remedio" -> MaterialShapes.Cookie9Sided.toShape()
+        else -> MaterialShapes.Circle.toShape()
     }

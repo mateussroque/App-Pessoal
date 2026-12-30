@@ -61,9 +61,9 @@ class CoreTest {
         val coffee = block("Café da manhã", Category.REFEICAO, 540, 30)
         val work = block("Trabalho", Category.TRABALHO, 540, 50)
         val d = base.copy(blocks = listOf(work, coffee))
-        assertEquals("com Trabalho", d.alongside(at(8), clock))
-        assertEquals("Trabalho", d.currentBlock(at(9, 10), clock)?.title)
-        assertEquals("com Café da manhã", d.alongside(at(9, 10), clock))
+        assertEquals("com Café da manhã", d.alongside(at(8), clock))
+        assertEquals("Café da manhã", d.currentBlock(at(9, 10), clock)?.title, "o mais curto fica em destaque")
+        assertEquals("com Trabalho", d.alongside(at(9, 10), clock))
         assertNull(d.alongside(at(9, 40), clock), "o café já acabou")
         val running = d.copy(session = ActiveSession(work.id, "Trabalho", Category.TRABALHO, at(9, 5), 3000.0))
         assertEquals("com Café da manhã", running.alongside(at(9, 10), clock))
@@ -212,7 +212,7 @@ class CoreTest {
     }
 
     @Test fun `fila respeita o limite`() {
-        val d = AppData(onboarded = true, blocks = starterBlocks(390, 1350, Category.entries.toSet()), settings = Settings(waterEveryMinutes = 30))
+        val d = AppData(onboarded = true, blocks = starterBlocks(390, 1350, Category.builtIn.toSet()), settings = Settings(waterEveryMinutes = 30))
         val plan = plan(d, at(9))
         assertEquals(ReminderPlanner.LIMIT, plan.size)
         assertEquals(plan.size, plan.map { it.id }.toSet().size)
@@ -230,7 +230,7 @@ class CoreTest {
     }
 
     @Test fun `a noite nao e barulhenta`() {
-        val d = AppData(onboarded = true, blocks = starterBlocks(390, 1350, Category.entries.toSet()))
+        val d = AppData(onboarded = true, blocks = starterBlocks(390, 1350, Category.builtIn.toSet()))
         assertEquals(listOf(Kind.BLOCK, Kind.EVENING), plan(d, at(21, 30)).filter { it.day == day }.map { it.kind })
         val focus = d.startSession("Foco", Category.ESTUDO, 180, at(9), clock)
         assertFalse(plan(focus, at(9)).any { it.kind == Kind.WATER && it.date < at(12) })
@@ -314,6 +314,86 @@ class CoreTest {
         assertEquals(250, log.waterMl)
         assertEquals(at(10), d.session?.startedAt)
         assertEquals(d, appDataFromJson(d.toJson()))
+    }
+
+    @Test fun `atividades criadas pela pessoa`() {
+        val piano = Category("p", "Piano", "musica", "roxo")
+        var d = base.saveActivity(piano).copy(blocks = listOf(block("Piano", piano, 600, 30), block("Almoço", Category.REFEICAO, 750, 45)))
+        d = d.startSession(d.blocks[0], at(10), clock)
+        val teclado = piano.copy(label = "Teclado", color = "menta")
+        d = d.saveActivity(teclado)
+        assertEquals(listOf(teclado), d.activities)
+        assertEquals(teclado, d.blocks[0].category, "os blocos acompanham")
+        assertEquals("Teclado", d.session?.category?.label)
+        d = d.endSession(true, at(10, 31), clock)
+        assertEquals(30, d.minutes(piano, 7, at(11), clock))
+        assertEquals(d, appDataFromJson(d.toJson()))
+        assertTrue("\"category\":\"refeicao\"" in d.toJson(), "as de fábrica continuam gravadas pelo nome")
+        assertEquals("Teclado", d.deleteActivity("p").blocks[0].category.label, "apagar da lista não mexe na rotina")
+        assertEquals(d, d.saveActivity(Category.TREINO), "as de fábrica não mudam")
+        val iphone = """{"onboarded":true,"blocks":[],"activities":[{"id":"X","label":"Violão","icon":"musica","color":"rosa","hasTimer":false}]}"""
+        assertEquals(listOf(Category("X", "Violão", "musica", "rosa", false)), appDataFromJson(iphone).activities)
+        assertFails { appDataFromJson("""{"onboarded":true,"blocks":[],"activities":["xadrez"]}""") }
+    }
+    // endregion
+    // region Rotina
+
+    @Test fun `periodo longo tem rodadas de foco`() {
+        val work = block("Trabalho", Category.TRABALHO, 540, 540)
+        assertEquals(1080, work.endMinute)
+        assertEquals(480, work.endingAt(1020).durationMinutes)
+        var d = base.copy(blocks = listOf(work)).startSession(work, at(9), clock)
+        assertEquals(3000.0, d.session?.plannedSeconds, "50 min de foco, não 9 horas")
+        d = d.endSession(true, at(10), clock)
+        assertNull(d.status(work.id, day), "o expediente continua")
+        assertEquals(50, d.minutes(Category.TRABALHO, 1, at(10), clock))
+        d = d.startSession(work, at(17, 30), clock).endSession(true, at(18, 25), clock)
+        assertEquals(BlockStatus.DONE, d.status(work.id, day), "a última rodada fecha o dia de trabalho")
+    }
+
+    @Test fun `o dia mostra o tempo livre e o que acontece junto`() {
+        val work = block("Trabalho", Category.TRABALHO, 540, 540)
+        val coffee = block("Café", Category.REFEICAO, 540, 30)
+        val lunch = block("Almoço", Category.REFEICAO, 750, 45)
+        val read = block("Leitura", Category.ESTUDO, 10, 20)
+        assertEquals(listOf(
+            DaySlot.Free(510, 30), DaySlot.Block(work, null), DaySlot.Block(coffee, "Trabalho"),
+            DaySlot.Block(lunch, "Trabalho"), DaySlot.Free(1080, 370), DaySlot.Block(read, null),
+        ), dayPlan(listOf(read, lunch, coffee, work), 510, 40))
+        assertEquals(listOf<DaySlot>(DaySlot.Free(420, 960)), dayPlan(emptyList(), 420, 1380))
+    }
+
+    @Test fun `a conversa monta a rotina`() {
+        val all = suggestions(510, 40)
+        assertEquals(all.size, all.map { it.title }.toSet().size)
+        assertTrue(all.map { it.title }.containsAll(usualSuggestions))
+        all.forEach { assertTrue(it.startMinute in 0 until 1440 && it.category.icon in Category.icons && it.category.color in Category.colors, it.title) }
+        val own = customSuggestion(Category(label = "Violão"))
+        val d = AppData().startRoutine(listOf(all[0], own, all.first { it.title == "Pet" }), Settings(), at(8))
+        assertTrue(d.onboarded)
+        assertEquals(listOf("Violão", "Pet"), d.activities.map { it.label })
+        assertTrue(d.blocks.all { it.createdAt == at(8) })
+        assertEquals("Quando você trabalha?", question(all[0]))
+        assertEquals("Violão: quando é?", question(own))
+
+        val first = AppData().starterTopics()
+        assertEquals(usualSuggestions, first.filter { it.chosen }.map { it.title }.toSet())
+        // Rever depois: o que existe vem marcado e continua o mesmo bloco.
+        val used = d.move(own.id, 1200, day).setStatus(own.id, BlockStatus.DONE, day)
+        val again = used.starterTopics()
+        assertEquals(setOf("Trabalho", "Violão", "Pet"), again.filter { it.chosen }.map { it.title }.toSet())
+        assertEquals(first.size + 1, again.size)
+        val kept = again.filter { it.chosen }.flatMap { it.blocks }.map { if (it.id == own.id) it.copy(startMinute = 600) else it }
+        val redone = used.startRoutine(kept, used.settings, at(9))
+        assertEquals(at(8), redone.blocks.first { it.id == own.id }.createdAt)
+        assertEquals(BlockStatus.DONE, redone.status(own.id, day))
+        assertEquals(600, redone.blocksOn(day, clock).first { it.id == own.id }.startMinute)
+        assertEquals(2, redone.activities.size)
+    }
+
+    @Test fun `atividade so de marcar tem aviso proprio`() {
+        val d = base.copy(blocks = listOf(block("Remédio", Category(label = "Remédio", hasTimer = false), 600, 5, lead = 0)))
+        assertEquals(listOf(Kind.CHECK), plan(d, at(9)).filter { it.day == day && it.title == "Remédio" }.map { it.kind })
     }
     // endregion
     // region Despertador

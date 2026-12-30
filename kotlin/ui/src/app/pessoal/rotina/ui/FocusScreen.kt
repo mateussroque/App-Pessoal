@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import app.pessoal.rotina.core.durationText
 import app.pessoal.rotina.core.ActiveSession
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.endSession
@@ -88,7 +89,7 @@ fun ColumnScope.FocusSetup() {
         }
     }) {
         Text("Foco livre", style = type.headlineMedium)
-        CategoryPicker(category, Category.entries.filter { it.hasTimer }) { category = it }
+        ActivityCell(category, onlyTimed = true) { category = it }
         StepperCell(::durationText, minutes, 5..180, 5) { minutes = it }
         Choice(listOf(15, 25, 50, 90), minutes, { "$it min" }) { minutes = it }
     }

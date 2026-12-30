@@ -126,7 +126,8 @@ class Store(private val file: File, private val effects: Effects, private val no
         val s = session
         when {
             tasks.any { it.id == id } -> setTask(id, true, now)
-            status == BlockStatus.DONE && s?.blockID == id && clock.key(s.startedAt) == day -> endSession(true, now, clock)
+            status == BlockStatus.DONE && s?.blockID == id && clock.key(s.startedAt) == day ->
+                endSession(true, now, clock).setStatus(id, BlockStatus.DONE, day) // marcar vale também no meio de um período longo
             else -> setStatus(id, status, day)
         }
     }

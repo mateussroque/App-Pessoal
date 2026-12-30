@@ -45,6 +45,7 @@ enum Actions {
                 d.setTask(id, done: true, now)
             } else if status == .done, let s = d.session, s.blockID == id, clock.key(for: s.startedAt) == key {
                 d.endSession(completed: true, now, clock)
+                d.setStatus(id, .done, on: key) // marcar vale também no meio de um período longo
             } else {
                 d.setStatus(id, status, on: key)
             }

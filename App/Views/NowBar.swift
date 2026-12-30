@@ -75,13 +75,13 @@ struct NowBar: View {
         HStack(spacing: 10) {
             if let s = store.data.session {
                 ZStack {
-                    Ring(value: s.elapsed(now) / s.plannedSeconds, color: s.category.color, width: 3.5)
-                    Image(systemName: s.category.icon).font(.caption.weight(.bold)).foregroundStyle(s.category.color)
+                    Ring(value: s.elapsed(now) / s.plannedSeconds, color: s.category.tint, width: 3.5)
+                    Image(systemName: s.category.symbol).font(.caption.weight(.bold)).foregroundStyle(s.category.tint)
                 }
                 .frame(width: 32, height: 32)
                 texts(s.title, statusText(s, now))
             } else if let (b, isNow) = block(now) {
-                Image(systemName: b.category.icon).font(.callout.weight(.semibold)).foregroundStyle(b.category.color).frame(width: 32, height: 32)
+                Image(systemName: b.category.symbol).font(.callout.weight(.semibold)).foregroundStyle(b.category.tint).frame(width: 32, height: 32)
                 texts(b.title, detail(b, isNow, now))
             } else {
                 Image(systemName: "timer").font(.callout.weight(.semibold)).foregroundStyle(.tint).frame(width: 32, height: 32)

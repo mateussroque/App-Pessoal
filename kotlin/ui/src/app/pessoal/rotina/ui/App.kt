@@ -122,6 +122,8 @@ data class Message(val text: String, val undo: (() -> Unit)? = null)
 
 class Router {
     var tab by mutableStateOf(Tab.TODAY)
+    /** A pessoa pediu para rever a rotina inteira. */
+    var reviewing by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
     var cover by mutableStateOf<Cover?>(null)
     var message by mutableStateOf<Message?>(null)
@@ -151,7 +153,7 @@ val LocalHost = staticCompositionLocalOf<Host> { error("sem Host") }
 fun PrumoApp(store: Store, router: Router, host: Host) {
     CompositionLocalProvider(LocalStore provides store, LocalRouter provides router, LocalHost provides host) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
-            if (!store.data.onboarded) Onboarding() else Box {
+            if (!store.data.onboarded || router.reviewing) Onboarding() else Box {
                 val cover = router.cover
                 val snackbar = remember { SnackbarHostState() }
                 router.message?.let { m ->

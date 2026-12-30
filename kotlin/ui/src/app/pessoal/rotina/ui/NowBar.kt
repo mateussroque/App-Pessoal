@@ -93,7 +93,7 @@ fun NowBar(modifier: Modifier = Modifier) {
                 ) {
                     if (s != null) Box(contentAlignment = Alignment.Center) {
                         Ring((s.elapsed(now) / s.plannedSeconds).toFloat(), accents.of(s.category), Modifier.size(40.dp))
-                        Icon(s.category.icon, null, Modifier.size(18.dp), tint = accents.of(s.category))
+                        Icon(Icons.activity(s.category.icon), null, Modifier.size(18.dp), tint = accents.of(s.category))
                     } else if (block != null) CategoryIcon(block.category)
                     else Box(Modifier.size(40.dp), Alignment.Center) { Icon(Icons.Timer, null, tint = colors.primary) }
                     Column {

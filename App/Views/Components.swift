@@ -96,11 +96,11 @@ struct CategoryIcon: View {
     @ScaledMetric(relativeTo: .body) private var size = 34
     var category: RotinaCore.Category
     var body: some View {
-        Image(systemName: category.icon)
+        Image(systemName: category.symbol)
             .font(.callout.weight(.semibold))
-            .foregroundStyle(category.color)
+            .foregroundStyle(category.tint)
             .frame(width: size, height: size)
-            .background(category.color.opacity(0.15), in: .circle)
+            .background(category.tint.opacity(0.15), in: .circle)
             .accessibilityHidden(true)
     }
 }
@@ -135,6 +135,30 @@ struct CheckButton: View {
         .buttonStyle(.plain)
         .sensoryFeedback(.success, trigger: done) { _, new in new }
         .accessibilityLabel(done ? "Desmarcar \(label)" : "Marcar \(label)")
+    }
+}
+
+/// Quantidades prontas num menu, em vez de vários toques no "+".
+struct AmountPicker: View {
+    var title: String
+    @Binding var value: Int
+    var options: [Int]
+    var text: (Int) -> String
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Picker(title, selection: $value) {
+                ForEach(Set(options + [value]).sorted(), id: \.self) { Text(text($0)).tag($0) }
+            }
+            .labelsHidden().pickerStyle(.menu)
+        }
+    }
+    static func goal(_ value: Binding<Int>) -> Self {
+        .init(title: "Meta de água", value: value, options: Array(stride(from: 1000, through: 5000, by: 500)), text: litros)
+    }
+    static func cup(_ value: Binding<Int>) -> Self {
+        .init(title: "Meu copo", value: value, options: [150, 200, 250, 300, 350, 400, 500, 600, 750, 1000], text: { "\($0) ml" })
     }
 }
 

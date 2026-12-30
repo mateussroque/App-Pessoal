@@ -15,18 +15,25 @@ struct RoutineView: View {
 
     var body: some View {
         let list = store.data.blocks.filter { $0.weekdays.contains(weekday) }
-            .sorted { DayClock.order($0.startMinute) < DayClock.order($1.startMinute) }
+        let plan = DaySlot.plan(list, wake: store.data.settings.wakeMinute, sleep: store.data.settings.sleepMinute)
         NavigationStack {
             List {
                 if !list.isEmpty {
                     Section {
-                        ForEach(list) { b in
-                            Button { editing = b } label: { row(b) }
-                                .swipeActions {
-                                    Button(b.isActive ? "Desativar" : "Ativar") {
-                                        store.apply { d, _, _ in if let i = d.blocks.firstIndex(where: { $0.id == b.id }) { d.blocks[i].isActive.toggle() } }
-                                    }.tint(.gray)
-                                }
+                        ForEach(plan, id: \.key) { slot in
+                            switch slot {
+                            case .block(let b, let during):
+                                Button { editing = b } label: { SlotRow(slot: slot) }
+                                    .padding(.leading, during == nil ? 0 : 24) // o que acontece dentro de outra coisa entra um pouco
+                                    .swipeActions {
+                                        Button(b.isActive ? "Desativar" : "Ativar") {
+                                            store.apply { d, _, _ in if let i = d.blocks.firstIndex(where: { $0.id == b.id }) { d.blocks[i].isActive.toggle() } }
+                                        }.tint(.gray)
+                                    }
+                            case .free(let start, let minutes):
+                                Button { editing = newBlock(at: start, minutes: min(50, minutes)) } label: { SlotRow(slot: slot) }
+                                    .accessibilityHint("Adiciona um bloco nesse horário")
+                            }
                         }
                     } footer: { Text("Repete toda semana. Ao editar, você escolhe se muda só este dia. Para adiar uma vez, toque no bloco em Hoje.") }
                 }
@@ -38,7 +45,7 @@ struct RoutineView: View {
             .bottomActions {
                 VStack(spacing: 12) {
                     AddButton(label: "Novo bloco") {
-                        editing = RoutineBlock(title: "", category: .estudo, weekdays: [weekday], startMinute: 480, durationMinutes: 50, createdAt: Date())
+                        editing = newBlock(at: 480, minutes: 50)
                     }
                     Picker("Dia da semana", selection: $weekday) { ForEach(Self.order, id: \.self) { Text(Self.short($0)).tag($0) } }
                         .pickerStyle(.segmented).controlSize(.large)
@@ -49,17 +56,46 @@ struct RoutineView: View {
         .sheet(item: $editing) { BlockEditor(block: $0, weekday: weekday) }
     }
 
-    private func row(_ b: RoutineBlock) -> some View {
-        HStack(spacing: 12) {
-            CategoryIcon(category: b.category)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(b.title).foregroundStyle(Color.primary)
-                Text(b.isActive ? "\(b.durationMinutes) min" : "Desativado").font(.subheadline).foregroundStyle(Color.secondary)
-            }
-            Spacer()
-            Text(hhmm(b.startMinute)).foregroundStyle(Color.secondary).monospacedDigit()
+    private func newBlock(at start: Int, minutes: Int) -> RoutineBlock {
+        RoutineBlock(title: "", category: .estudo, weekdays: [weekday], startMinute: start, durationMinutes: minutes, createdAt: Date())
+    }
+}
+
+extension DaySlot {
+    var key: String {
+        switch self {
+        case .block(let b, _): b.id.uuidString
+        case .free(let start, _): "livre-\(start)"
         }
-        .opacity(b.isActive ? 1 : 0.5)
+    }
+}
+
+/// Uma linha do dia: o bloco, ou o espaço livre entre dois.
+struct SlotRow: View {
+    var slot: DaySlot
+    var body: some View {
+        switch slot {
+        case .block(let b, let during):
+            HStack(spacing: 12) {
+                CategoryIcon(category: b.category)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(b.title).foregroundStyle(Color.primary)
+                    Text(b.isActive ? durationText(b.durationMinutes) + (during.map { " · junto com \($0)" } ?? "") : "Desativado")
+                        .font(.subheadline).foregroundStyle(Color.secondary)
+                }
+                Spacer()
+                Text(hhmm(b.startMinute)).foregroundStyle(Color.secondary).monospacedDigit()
+            }
+            .opacity(b.isActive ? 1 : 0.5)
+        case .free(let start, let minutes):
+            HStack(spacing: 12) {
+                Image(systemName: "plus").font(.footnote.weight(.semibold)).frame(width: 34)
+                Text("Livre por \(durationText(minutes))")
+                Spacer()
+                Text(hhmm(start)).monospacedDigit()
+            }
+            .font(.subheadline).foregroundStyle(Color.secondary)
+        }
     }
 }
 
@@ -118,14 +154,15 @@ struct BlockEditor: View {
             Form {
                 Section {
                     TextField("Nome", text: $block.title).focused($naming)
-                    Picker("Tipo", selection: $block.category) {
-                        ForEach(RotinaCore.Category.allCases, id: \.self) { Label($0.label, systemImage: $0.icon).tag($0) }
+                    NavigationLink { ActivitiesView(selection: $block.category) } label: {
+                        LabeledContent("Atividade") { Label(block.category.label, systemImage: block.category.symbol) }
                     }
                 }
                 Section {
                     WeekdayChips(selection: $block.weekdays)
                     MinutePicker(title: "Início", minute: $block.startMinute)
-                    Stepper("\(block.durationMinutes) minutos", value: $block.durationMinutes, in: 5...480, step: 5)
+                    MinutePicker(title: "Fim", minute: $block.endMinute)
+                    Stepper("Duração: \(durationText(block.durationMinutes))", value: $block.durationMinutes, in: 5...1435, step: 5)
                     Picker("Lembrete", selection: $block.reminderLead) {
                         Text("Nenhum").tag(Int?.none)
                         Text("Na hora").tag(Int?.some(0))
@@ -147,6 +184,8 @@ struct BlockEditor: View {
                     }
                 }
             }
+            // Escolheu a atividade antes de escrever: o nome dela já serve.
+            .onChange(of: block.category) { old, new in if block.title.isEmpty || block.title == old.label { block.title = new.label } }
             .navigationTitle(exists ? "Editar bloco" : "Novo bloco")
             .navigationBarTitleDisplayMode(.inline)
             .bottomActions {

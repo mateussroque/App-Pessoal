@@ -7,6 +7,8 @@ final class Router {
     static let shared = Router()
     enum Tab: Hashable { case hoje, tarefas, rotina, resumo }
     var tab: Tab = .hoje
+    /// A pessoa pediu para rever a rotina inteira.
+    var reviewing = false
 
     /// Uma folha por vez para o app inteiro. Trocar o valor troca a folha.
     enum Sheet: Identifiable, Equatable {
@@ -32,6 +34,7 @@ struct RotinaApp: App {
 
     init() {
         Notifier.shared.setUp()
+        UIDatePicker.appearance().minuteInterval = 5 // a roda anda de 5 em 5
         #if DEBUG
         DemoData.seedIfAsked()
         #endif
@@ -71,7 +74,7 @@ struct RootView: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        Group { if store.data.onboarded { tabs } else { OnboardingView() } }
+        Group { if store.data.onboarded, !router.reviewing { tabs } else { OnboardingView(data: store.data) } }
             .tint(.prumo)
             #if DEBUG
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-uiDark") ? .dark : nil)

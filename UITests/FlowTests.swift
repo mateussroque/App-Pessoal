@@ -27,9 +27,31 @@ final class FlowTests: XCTestCase {
         let title = app.staticTexts["O que entra na sua rotina?"]
         XCTAssertTrue(title.exists && title.frame.minY >= app.scrollViews.firstMatch.frame.minY - 1, "o título precisa caber na primeira tela")
         assertBrandColor(app.buttons["Continuar"])
+        // Algo que só a pessoa faz.
+        let other = app.buttons["Outra atividade"]
+        for _ in 0..<4 where !other.isHittable { app.swipeUp() }
+        sleep(1)
+        other.tap()
+        let name = app.textFields["Nome da atividade"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Piano")
+        shot("01b-atividade")
+        app.buttons["Salvar"].tap()
+        XCTAssertTrue(app.buttons["Continuar"].waitForExistence(timeout: 5))
+        sleep(1)
         app.buttons["Continuar"].tap()
         shot("02-horarios")
         app.buttons["Continuar"].tap()
+        XCTAssertTrue(app.staticTexts["Quando você trabalha?"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("02b-trabalho")
+        app.buttons["Usar os palpites e revisar"].tap()
+        XCTAssertTrue(app.staticTexts["Seu dia ficou assim"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("02c-seu-dia")
+        app.buttons["Continuar"].tap()
+        sleep(1)
         shot("03-avisos")
         app.buttons["Começar"].tap()
         allowNotifications()
@@ -38,6 +60,18 @@ final class FlowTests: XCTestCase {
         shot("04-primeiro-dia")
         app.tabBars.buttons["Rotina"].tap()
         XCTAssertTrue(app.staticTexts["Almoço"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        shot("05-rotina")
+        app.tabBars.buttons["Resumo"].tap()
+        let again = app.buttons["Rever minha rotina"]
+        for _ in 0..<4 where !again.exists || !again.isHittable { app.swipeUp() }
+        sleep(1)
+        again.tap()
+        XCTAssertTrue(app.staticTexts["O que entra na sua rotina?"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("06-rever")
+        app.buttons["Fechar"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Hoje"].waitForExistence(timeout: 5))
     }
 
     func testDailyFlow() {

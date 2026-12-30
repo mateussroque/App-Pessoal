@@ -10,9 +10,12 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 | **Trabalho** | Blocos de foco e lista de tarefas com prazo, prioridade e horário opcional. |
 | **Alimentação** | Refeições com horário e três marcações: feita, fora do plano ou pulada. |
 | **Hidratação** | Meta diária. Um toque soma um copo; segurar abre outras quantidades e desfazer. |
+| **Qualquer outra coisa** | Você cria a atividade, com nome, ícone, cor e se usa timer ou é só marcar. |
 | **Dia de ponta a ponta** | Linha do tempo com blocos, compromissos do Calendário e tarefas do dia. |
 
 ## 2. Fluxo do dia
+
+**Na primeira vez**, o app pergunta o que entra na sua rotina e quando é cada coisa, com um palpite pronto para cada resposta. No fim, mostra o dia montado. Em **Resumo › Rever minha rotina**, a mesma conversa abre com o que você já tem.
 
 1. **Manhã:** no horário de acordar, chega um resumo do dia.
 2. **Durante o dia:** a Ilha mostra o bloco atual ou o próximo. O lembrete permite iniciar, marcar ou adiar sem abrir o app.
@@ -31,7 +34,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 |---|---|
 | **Hoje** | O que está acontecendo, o que vem depois e o que ficou em aberto. O fio de prumo no topo pende quando algo ficou para trás. |
 | **Tarefas** | Lista por prazo. O **+** abre com o teclado pronto. |
-| **Rotina** | Blocos de cada dia da semana. |
+| **Rotina** | O dia em ordem, com os espaços livres e o que acontece junto. Toque num espaço livre para preencher. |
 | **Resumo** | Últimos 7 dias, tempo de foco e ajustes. |
 
 - **Barra "agora":** fica em todas as abas, acima delas. Mostra o bloco atual ou o timer, com iniciar, pausar e somar água.
@@ -57,6 +60,13 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - Pausa esquecida gera um único aviso, 15 min depois.
 - Descansar perto do fim do treino soma 5 min.
 - **Concluir** marca o bloco como feito. **Encerrar (X)** guarda só o tempo.
+
+- Bloco com mais de 2 h (o expediente) usa rodadas de 50 min. Concluir uma rodada não conclui o bloco; ele fecha quando você marca, ou numa rodada que termine depois do fim.
+
+**Atividades**
+- Cada bloco leva uma cópia da sua atividade: apagar da lista não mexe na rotina.
+- Mudar nome, ícone ou cor vale em todos os blocos que a usam.
+- Duas coisas ao mesmo tempo são normais. O destaque fica com a que começou por último; se começaram juntas, com a mais curta.
 
 **Notificações**
 - Item feito, pulado ou em andamento não toca. Água não toca durante o timer.
@@ -114,7 +124,12 @@ O repositório é **público**. Não coloque aqui dados pessoais nem backups do 
 
 ## 8. Próximas ideias
 
-- Sincronizar os aparelhos
+1. **Foco por atividade:** ao iniciar o timer, silenciar o que atrapalha. No iPhone, por um atalho do app Atalhos; no Android, pelo Não Perturbe
+2. **Montar a rotina falando**, com a IA do próprio aparelho, e você confirma antes de salvar
+3. **Entrar com Google ou Apple e sincronizar os aparelhos**, opcional
+
+Sem ordem definida:
+
 - Apple Saúde
 - Registro de carga no treino
 - TestFlight, se você decidir pagar a conta da Apple: acaba a renovação de 7 dias

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import app.pessoal.rotina.core.durationText
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.DayClock
 import app.pessoal.rotina.core.GOOD_DAY
@@ -51,25 +52,32 @@ fun SummaryScreen(inner: PaddingValues) {
     Page("Resumo", inner) {
         Week()
         Section("Tempo de foco na semana") {
-            listOf(Category.ESTUDO, Category.TREINO, Category.TRABALHO).forEachIndexed { i, c ->
-                Cell(i, 3) {
+            val now = Instant.now()
+            // As de fábrica sempre; as criadas, quando já têm tempo.
+            val shown = listOf(Category.ESTUDO, Category.TREINO, Category.TRABALHO) + store.data.activities.filter { store.data.minutes(it, 7, now, store.clock) > 0 }
+            shown.forEachIndexed { i, c ->
+                Cell(i, shown.size) {
                     CategoryIcon(c)
                     Text(c.label, Modifier.weight(1f), style = type.titleMedium)
-                    Text(durationText(store.data.minutes(c, 7, Instant.now(), store.clock)), style = type.bodyLarge, color = colors.onSurfaceVariant)
+                    Text(durationText(store.data.minutes(c, 7, now, store.clock)), style = type.bodyLarge, color = colors.onSurfaceVariant)
                 }
             }
         }
+        var activities by remember { mutableStateOf(false) }
+        if (activities) ActivitiesDialog(null, onDismiss = { activities = false })
         Section("Ajustes") {
-            @Composable fun link(i: Int, icon: ImageVector, text: String, page: SettingsPage) = Cell(i, 5, onClick = { router.sheet = Sheet.Settings(page) }) {
+            @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = Cell(i, 7, onClick = open) {
                 Icon(icon, null, tint = colors.primary)
                 Text(text, Modifier.weight(1f), style = type.bodyLarge)
                 Icon(Icons.More, null, tint = colors.onSurfaceVariant)
             }
-            link(0, Icons.Drop, "Horários e água", SettingsPage.HOURS)
-            link(1, Icons.Bell, "Avisos", SettingsPage.ALERTS)
-            link(2, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa", SettingsPage.INTEGRATIONS)
-            link(3, Icons.Backup, "Backup", SettingsPage.BACKUP)
-            Cell(4, 5, onClick = { store.set { copy(leftHanded = !leftHanded) } }, clickLabel = "Trocar") {
+            link(0, Icons.Tasks, "Rever minha rotina") { router.reviewing = true }
+            link(1, Icons.Drop, "Horários e água") { router.sheet = Sheet.Settings(SettingsPage.HOURS) }
+            link(2, Icons.activity("estrela"), "Minhas atividades") { activities = true }
+            link(3, Icons.Bell, "Avisos") { router.sheet = Sheet.Settings(SettingsPage.ALERTS) }
+            link(4, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa") { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+            link(5, Icons.Backup, "Backup") { router.sheet = Sheet.Settings(SettingsPage.BACKUP) }
+            Cell(6, 7, onClick = { store.set { copy(leftHanded = !leftHanded) } }, clickLabel = "Trocar") {
                 Icon(Icons.Hand, null, tint = colors.primary)
                 Text("Mão que uso", Modifier.weight(1f), style = type.bodyLarge)
                 Text(if (left) "Esquerda" else "Direita", style = type.titleMedium, color = colors.primary)
@@ -132,8 +140,8 @@ fun SettingsSheet(page: SettingsPage) {
                     TimeCell("Durmo", s.sleepMinute, 1, 2) { store.set { copy(sleepMinute = it) } }
                 }
                 Section("Água") {
-                    StepperCell({ "Meta: ${litros(it)}" }, s.waterGoalMl, 500..6000, 100, 0, 2) { store.set { copy(waterGoalMl = it) } }
-                    StepperCell({ "Copo: $it ml" }, s.cupMl, 100..1000, 50, 1, 2) { store.set { copy(cupMl = it) } }
+                    GoalCell(s.waterGoalMl, 0, 2) { store.set { copy(waterGoalMl = it) } }
+                    CupCell(s.cupMl, 1, 2) { store.set { copy(cupMl = it) } }
                 }
             }
             SettingsPage.ALERTS -> {

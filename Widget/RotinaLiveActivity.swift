@@ -16,10 +16,10 @@ struct RotinaLiveActivity: Widget {
             let s = context.state, stale = context.isStale
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: s.category.icon).font(.title2).foregroundStyle(s.category.color).padding(.leading, 6)
+                    Image(systemName: s.category.symbol).font(.title2).foregroundStyle(s.category.tint).padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(s: s, stale: stale).font(.title3.bold()).foregroundStyle(s.category.color).frame(maxWidth: 80, alignment: .trailing)
+                    Countdown(s: s, stale: stale).font(.title3.bold()).foregroundStyle(s.category.tint).frame(maxWidth: 80, alignment: .trailing)
                         .padding(.trailing, 10).padding(.top, 2) // o canto da Ilha corta o que encosta nele
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -30,20 +30,20 @@ struct RotinaLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) { Controls(s: s, stale: stale).padding(.top, 6) }
             } compactLeading: {
-                Image(systemName: s.category.icon).foregroundStyle(s.category.color)
+                Image(systemName: s.category.symbol).foregroundStyle(s.category.tint)
             } compactTrailing: {
-                Countdown(s: s, stale: stale).font(.caption.bold()).foregroundStyle(s.category.color).frame(maxWidth: 52)
+                Countdown(s: s, stale: stale).font(.caption.bold()).foregroundStyle(s.category.tint).frame(maxWidth: 52)
             } minimal: {
                 if s.mode == .session, s.pausedRemaining == nil, !stale, s.end > .now {
                     ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: {
-                        Image(systemName: s.category.icon).font(.caption2.bold())
+                        Image(systemName: s.category.symbol).font(.caption2.bold())
                     }
-                    .progressViewStyle(.circular).tint(s.category.color)
+                    .progressViewStyle(.circular).tint(s.category.tint)
                 } else {
-                    Image(systemName: s.category.icon).foregroundStyle(s.category.color)
+                    Image(systemName: s.category.symbol).foregroundStyle(s.category.tint)
                 }
             }
-            .keylineTint(s.category.color)
+            .keylineTint(s.category.tint)
             .widgetURL(url(s))
         }
     }
@@ -113,7 +113,7 @@ private struct Controls: View {
                     pill(s.pausedRemaining == nil ? "Pausar" : "Continuar", s.pausedRemaining == nil ? "pause.fill" : "play.fill", SessionIntent(s.pausedRemaining == nil ? .pause : .resume))
                 }
                 // No meio do treino, um toque errado encerraria tudo: Concluir só aparece no fim ou em pausa.
-                if !training || over { pill("Concluir", "checkmark", SessionIntent(.finish)).tint(training ? .gray : s.category.color) }
+                if !training || over { pill("Concluir", "checkmark", SessionIntent(.finish)).tint(training ? .gray : s.category.tint) }
             } else {
                 let progress = "\(litros(s.waterMl)) de \(litros(s.waterGoalMl))"
                 let alone = s.blockID == nil || !(s.category.hasTimer || s.mode == .current || stale)
@@ -136,7 +136,7 @@ private struct Controls: View {
         .minimumScaleFactor(0.8)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
-        .tint(s.category.color)
+        .tint(s.category.tint)
     }
 
     private func pill<I: LiveActivityIntent>(_ text: String, _ icon: String, _ intent: I) -> some View {
@@ -150,7 +150,7 @@ private struct LockScreen: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                Image(systemName: s.category.icon).font(.title2).foregroundStyle(s.category.color)
+                Image(systemName: s.category.symbol).font(.title2).foregroundStyle(s.category.tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s.title).font(.headline).lineLimit(1)
                     Text(s.caption(stale)).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
@@ -160,7 +160,7 @@ private struct LockScreen: View {
             }
             if s.mode == .session, s.pausedRemaining == nil, !stale, s.end > .now {
                 ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-                    .tint(s.category.color)
+                    .tint(s.category.tint)
             }
             Controls(s: s, stale: stale)
         }

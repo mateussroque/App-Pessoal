@@ -2,7 +2,7 @@ import Foundation
 
 public struct PlannedNotification: Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case block, meal, followUp, water, task, morning, evening, sessionEnd, restEnd, paused, signature, renew
+        case block, meal, check, followUp, water, task, morning, evening, sessionEnd, restEnd, paused, signature, renew
     }
     public var kind: Kind
     public var date: Date
@@ -68,6 +68,10 @@ public enum ReminderPlanner {
         return (out + reserved).sorted { $0.date < $1.date }
     }
 
+    private static func kind(_ b: RoutineBlock) -> PlannedNotification.Kind {
+        b.category == .refeicao ? .meal : b.category.hasTimer ? .block : .check
+    }
+
     private static func blockReminders(_ data: AppData, _ clock: DayClock, _ key: DayKey) -> [PlannedNotification] {
         let log = data.log(key)
         return data.blocks(on: key, clock).flatMap { b -> [PlannedNotification] in
@@ -81,9 +85,9 @@ public enum ReminderPlanner {
                 if log.moves[b.id] != nil { lead = min(lead, 5) } // adiado para daqui a pouco ainda avisa
                 let when = lead == 0 ? "Agora" : "Às \(hhmm(b.startMinute))"
                 let extra = b.steps.isEmpty ? "" : " · \(b.steps.prefix(3).joined(separator: ", "))"
-                out.append(.init(kind: b.category == .refeicao ? .meal : .block,
+                out.append(.init(kind: kind(b),
                                  date: start.addingTimeInterval(Double(-lead) * 60), title: b.title,
-                                 body: "\(when) · \(b.durationMinutes) min\(extra)", target: b.id, day: key))
+                                 body: "\(when) · \(durationText(b.durationMinutes))\(extra)", target: b.id, day: key))
             }
             // Refeição já avisa na hora; perguntar depois seria notificar duas vezes a mesma coisa.
             if data.settings.followUps, b.category.hasTimer {
@@ -160,7 +164,7 @@ public enum ReminderPlanner {
         data.log(today).snoozes.compactMap { id, date in
             if !data.log(today).off, let b = data.blocks.first(where: { $0.id == id }), data.status(id, on: today) == nil {
                 guard data.session?.blockID != id else { return nil }
-                return .init(kind: b.category == .refeicao ? .meal : .block, date: date, title: b.title,
+                return .init(kind: kind(b), date: date, title: b.title,
                              body: "Você pediu para lembrar de novo.", target: id, day: today)
             }
             if let t = data.tasks.first(where: { $0.id == id }), t.doneAt == nil {

@@ -34,6 +34,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         center.setNotificationCategories([
             category(.block, [act(Action.start, "Iniciar timer", "play.fill", .foreground), done, snooze, later]),
             category(.meal, [done, act(Action.offPlan, "Fora do plano", "arrow.triangle.branch"), snooze]),
+            category(.check, [done, snooze, later]),
             category(.followUp, [done, later, act(Action.skip, "Pular hoje", "forward.fill")]),
             category(.water, [act(Action.water, "Bebi um copo", "drop.fill")]),
             category(.task, [done, snooze]),
@@ -147,7 +148,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             case .sessionEnd, .restEnd, .paused: Router.shared.sheet = .focus
             case .task: Router.shared.tab = .tarefas
             case .signature: Router.shared.tab = .resumo
-            case .block, .meal, .followUp:
+            case .block, .meal, .check, .followUp:
                 Router.shared.tab = .hoje
                 if let target, day == store.today { Router.shared.sheet = .block(target, day) }
             default: Router.shared.tab = .hoje

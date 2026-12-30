@@ -59,6 +59,7 @@ class Notifier(private val context: Context) {
         val actions = when (n.kind) {
             Kind.BLOCK -> listOf(Act.START, Act.DONE, Act.LATER)
             Kind.MEAL -> listOf(Act.DONE, Act.OFF_PLAN, Act.SNOOZE)
+            Kind.CHECK -> listOf(Act.DONE, Act.SNOOZE, Act.LATER)
             Kind.FOLLOW_UP -> listOf(Act.DONE, Act.LATER, Act.SKIP)
             Kind.WATER -> listOf(Act.WATER)
             Kind.TASK -> listOf(Act.DONE, Act.SNOOZE)
@@ -75,7 +76,7 @@ class Notifier(private val context: Context) {
         val open = when (n.kind) {
             Kind.SESSION_END, Kind.REST_END, Kind.PAUSED -> "foco"
             Kind.TASK -> "tarefas"
-            Kind.BLOCK, Kind.MEAL, Kind.FOLLOW_UP -> "bloco/${n.day}/${n.target}"
+            Kind.BLOCK, Kind.MEAL, Kind.CHECK, Kind.FOLLOW_UP -> "bloco/${n.day}/${n.target}"
             else -> "hoje"
         }
         val built = NotificationCompat.Builder(context, channel)

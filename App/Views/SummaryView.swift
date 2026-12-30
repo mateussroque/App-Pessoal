@@ -14,7 +14,11 @@ struct SummaryView: View {
                 week
                 time
                 Section("Ajustes") {
+                    Button { Router.shared.reviewing = true } label: {
+                        Label { Text("Rever minha rotina").foregroundStyle(Color.primary) } icon: { Image(systemName: "list.bullet.clipboard") }
+                    }
                     NavigationLink { hoursAndWater } label: { Label("Horários e água", systemImage: "drop") }
+                    NavigationLink { ActivitiesView() } label: { Label("Minhas atividades", systemImage: "square.grid.2x2") }
                     NavigationLink { alerts } label: { Label("Avisos", systemImage: "bell") }
                     NavigationLink { integrations } label: { Label("Ilha, Calendário e Siri", systemImage: "app.connected.to.app.below.fill") }
                     NavigationLink { Form { backup }.navigationTitle("Backup") } label: { Label("Backup", systemImage: "externaldrive") }
@@ -33,11 +37,6 @@ struct SummaryView: View {
         }
         .modifier(BackupImporter(isPresented: $importing))
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK", role: .cancel) { message = nil } }
-    }
-
-    private func durationText(_ m: Int) -> String {
-        if m < 60 { return "\(m) min" }
-        return m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
     }
 
     private var week: some View {
@@ -82,8 +81,10 @@ struct SummaryView: View {
 
     private var time: some View {
         Section("Tempo de foco na semana") {
-            ForEach([RotinaCore.Category.estudo, .treino, .trabalho], id: \.self) { c in
-                let m = store.data.minutes(c, lastDays: 7, Date(), store.clock)
+            let now = Date()
+            // As de fábrica sempre; as criadas, quando já têm tempo.
+            ForEach([RotinaCore.Category.estudo, .treino, .trabalho] + store.data.activities.filter { store.data.minutes($0, lastDays: 7, now, store.clock) > 0 }) { c in
+                let m = store.data.minutes(c, lastDays: 7, now, store.clock)
                 HStack(spacing: 12) {
                     CategoryIcon(category: c)
                     Text(c.label)
@@ -102,8 +103,8 @@ struct SummaryView: View {
                 MinutePicker(title: "Durmo", minute: bind(\.sleepMinute))
             }
             Section("Água") {
-                Stepper("Meta: \(litros(s.waterGoalMl))", value: bind(\.waterGoalMl), in: 500...6000, step: 100)
-                Stepper("Copo: \(s.cupMl) ml", value: bind(\.cupMl), in: 100...1000, step: 50)
+                AmountPicker.goal(bind(\.waterGoalMl))
+                AmountPicker.cup(bind(\.cupMl))
             }
         }
         .navigationTitle("Horários e água")

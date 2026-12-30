@@ -13,16 +13,43 @@ import kotlinx.serialization.builtins.serializer
 
 const val APP_NAME = "Prumo"
 
-@Serializable
-enum class Category(val label: String) {
-    @SerialName("estudo") ESTUDO("Estudo"),
-    @SerialName("treino") TREINO("Treino"),
-    @SerialName("trabalho") TRABALHO("Trabalho"),
-    @SerialName("refeicao") REFEICAO("Refeição"),
-    @SerialName("pessoal") PESSOAL("Pessoal");
+/**
+ * O que a pessoa faz no dia: as cinco de fábrica e as que ela criar.
+ * Cada bloco leva a sua junto, então nada quebra se ela for apagada da lista.
+ */
+@Serializable(CategorySerializer::class)
+data class Category(
+    val id: String = UUID.randomUUID().toString().uppercase(),
+    val label: String,
+    /** Nomes neutros: cada sistema tem o próprio desenho e a própria cor. */
+    val icon: String = "estrela",
+    val color: String = "roxo",
+    /** Sem timer, é só marcar (refeição, remédio). */
+    val hasTimer: Boolean = true,
+) {
+    val isBuiltIn: Boolean get() = builtIn.any { it.id == id }
 
-    /** Refeições são só check; o resto pode virar sessão com timer. */
-    val hasTimer: Boolean get() = this != REFEICAO
+    companion object {
+        val ESTUDO = Category("estudo", "Estudo", "livro", "indigo")
+        val TREINO = Category("treino", "Treino", "haltere", "laranja")
+        val TRABALHO = Category("trabalho", "Trabalho", "maleta", "azul")
+        val REFEICAO = Category("refeicao", "Refeição", "talher", "verde", hasTimer = false)
+        val PESSOAL = Category("pessoal", "Pessoal", "coracao", "rosa")
+        val builtIn = listOf(ESTUDO, TREINO, TRABALHO, REFEICAO, PESSOAL)
+
+        val icons = listOf(
+            "estrela", "livro", "leitura", "escola", "maleta", "codigo", "haltere", "corrida", "bicicleta", "mente",
+            "talher", "cafe", "coracao", "familia", "pessoas", "ajuda", "pet", "planta", "casa", "cama",
+            "banho", "remedio", "compras", "dinheiro", "carro", "telefone", "musica", "jogo", "tela", "arte",
+        )
+        val colors = listOf("indigo", "roxo", "rosa", "vermelho", "laranja", "amarelo", "verde", "menta", "azul", "marrom")
+
+        /** Nome do ícone ou da cor para o leitor de tela. */
+        fun spoken(key: String): String = mapOf(
+            "indigo" to "índigo", "codigo" to "código", "cafe" to "café", "coracao" to "coração",
+            "familia" to "família", "remedio" to "remédio", "musica" to "música",
+        )[key] ?: key
+    }
 }
 
 @Serializable
@@ -47,7 +74,14 @@ data class RoutineBlock(
     val isActive: Boolean = true,
     /** Um bloco criado depois do próprio horário só começa a valer na próxima ocorrência. */
     val createdAt: Instant? = null,
-)
+) {
+    /** Um período inteiro (o expediente), não uma tarefa de uma sentada. */
+    val isLong: Boolean get() = durationMinutes > 120
+    /** Quanto dura o timer: num período longo, uma rodada de foco de cada vez. */
+    val focusMinutes: Int get() = if (isLong) 50 else durationMinutes
+    val endMinute: Int get() = (startMinute + durationMinutes) % 1440
+    fun endingAt(minute: Int) = copy(durationMinutes = maxOf(5, (minute - startMinute + 1440) % 1440))
+}
 
 @Serializable
 data class WorkTask(
@@ -139,4 +173,6 @@ data class AppData(
     val tasks: List<WorkTask> = emptyList(),
     val days: Map<DayKey, DayLog> = emptyMap(),
     val session: ActiveSession? = null,
+    /** Atividades criadas pela pessoa. */
+    val activities: List<Category> = emptyList(),
 )

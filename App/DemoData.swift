@@ -40,7 +40,7 @@ enum DemoData {
         Store.shared.apply { d, now, clock in
             d = AppData()
             d.onboarded = true
-            d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: Set(RotinaCore.Category.allCases))
+            d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: Set(RotinaCore.Category.builtIn))
             for i in d.blocks.indices {
                 d.blocks[i].weekdays = Set(1...7)
                 if d.blocks[i].category == .treino { d.blocks[i].steps = ["Supino 4x10", "Remada 4x10", "Ombro 3x12"] }

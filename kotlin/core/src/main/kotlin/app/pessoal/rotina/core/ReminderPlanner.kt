@@ -15,7 +15,7 @@ data class PlannedNotification(
     /** Chega sem som. */
     val quiet: Boolean = false,
 ) {
-    enum class Kind { BLOCK, MEAL, FOLLOW_UP, WATER, TASK, MORNING, EVENING, SESSION_END, REST_END, PAUSED }
+    enum class Kind { BLOCK, MEAL, CHECK, FOLLOW_UP, WATER, TASK, MORNING, EVENING, SESSION_END, REST_END, PAUSED }
 
     val id: String get() = "$kind|${target ?: "-"}|${date.epochSecond}"
 }
@@ -58,7 +58,7 @@ object ReminderPlanner {
                 val whenText = if (lead == 0) "Agora" else "Às ${hhmm(b.startMinute)}"
                 val extra = if (b.steps.isEmpty()) "" else " · ${b.steps.take(3).joinToString(", ")}"
                 out += PlannedNotification(blockKind(b), start.plusMinutes(-lead), b.title,
-                    "$whenText · ${b.durationMinutes} min$extra", b.id, key)
+                    "$whenText · ${durationText(b.durationMinutes)}$extra", b.id, key)
             }
             // Refeição já avisa na hora; perguntar depois seria notificar duas vezes a mesma coisa.
             if (data.settings.followUps && b.category.hasTimer) {
@@ -76,7 +76,11 @@ object ReminderPlanner {
     }
 
     private fun blockKind(b: RoutineBlock) =
-        if (b.category == Category.REFEICAO) PlannedNotification.Kind.MEAL else PlannedNotification.Kind.BLOCK
+        when {
+            b.category == Category.REFEICAO -> PlannedNotification.Kind.MEAL
+            b.category.hasTimer -> PlannedNotification.Kind.BLOCK
+            else -> PlannedNotification.Kind.CHECK
+        }
 
     private fun tasks(data: AppData, clock: DayClock, key: DayKey): List<PlannedNotification> =
         data.tasks.mapNotNull { t ->

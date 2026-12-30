@@ -75,8 +75,7 @@ fun Fab() {
     when (router.tab) {
         Tab.TASKS -> FloatingActionButton({ router.sheet = Sheet.NewTask }, containerColor = colors.primary) { Icon(Icons.Add, "Nova tarefa") }
         Tab.ROUTINE -> FloatingActionButton({
-            router.cover = Cover.EditBlock(RoutineBlock(title = "", category = Category.ESTUDO, weekdays = setOf(weekday.value),
-                startMinute = 480, durationMinutes = 50, reminderLead = 5, createdAt = Instant.now()), weekday.value)
+            router.cover = Cover.EditBlock(newBlock(weekday.value), weekday.value)
         }, containerColor = colors.primary) { Icon(Icons.Add, "Novo bloco") }
         else -> Unit
     }
