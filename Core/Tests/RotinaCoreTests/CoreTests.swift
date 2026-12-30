@@ -294,17 +294,20 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(later.blocks(on: day, clock).map(\.startMinute), [1020], "horário novo vale já hoje")
     }
 
-    func testStarterRoutineNeverOverlaps() {
-        for wake in stride(from: 240, to: 1440, by: 30) {
-            let list = Starter.blocks(wake: wake, sleep: (wake + 970) % 1440, categories: Set(Category.allCases))
-                .sorted { DayClock.order($0.startMinute) < DayClock.order($1.startMinute) }
-            for (a, b) in zip(list, list.dropFirst()) {
-                XCTAssertLessThanOrEqual(DayClock.order(a.startMinute) + a.durationMinutes, DayClock.order(b.startMinute), "acordando às \(hhmm(wake)): \(a.title) e \(b.title)")
-            }
-        }
-        let late = Starter.blocks(wake: 510, sleep: 40, categories: Set(Category.allCases))
-        XCTAssertEqual(late.first { $0.category == .trabalho }?.startMinute, 570)
-        XCTAssertEqual(late.first { $0.title == "Almoço" }?.startMinute, 750, "o resto fica como está")
+    func testTwoThingsAtTheSameTime() {
+        var d = base()
+        let coffee = RoutineBlock(title: "Café da manhã", category: .refeicao, startMinute: 540, durationMinutes: 30)
+        let work = RoutineBlock(title: "Trabalho", category: .trabalho, startMinute: 540, durationMinutes: 50)
+        d.blocks = [work, coffee]
+        XCTAssertEqual(d.nextBlock(at(8), clock)?.title, "Café da manhã")
+        XCTAssertEqual(d.alongside(at(8), clock), "com Trabalho")
+        XCTAssertEqual(d.currentBlock(at(9, 10), clock)?.title, "Trabalho")
+        XCTAssertEqual(d.alongside(at(9, 10), clock), "com Café da manhã")
+        XCTAssertNil(d.alongside(at(9, 40), clock), "o café já acabou")
+        d.startSession(block: work, at(9, 5), clock)
+        XCTAssertEqual(d.alongside(at(9, 10), clock), "com Café da manhã", "o timer não esconde o café")
+        d.setStatus(coffee.id, .done, on: day)
+        XCTAssertNil(d.alongside(at(9, 10), clock))
     }
 
     func testNextHourNeverSuggestsThePast() {

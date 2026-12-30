@@ -43,6 +43,26 @@ public extension AppData {
         }
     }
 
+    /// O que acontece junto com o que está em destaque: "com Café da manhã". Tomar café trabalhando é normal.
+    func alongside(_ now: Date, _ clock: DayClock) -> String? {
+        let key = clock.key(for: now)
+        let pending = blocks(on: key, clock).filter { status($0.id, on: key) == nil }
+        let others: [RoutineBlock]
+        let main = session == nil ? currentBlock(now, clock)?.id : session?.blockID
+        if session != nil || main != nil {
+            others = pending.filter { b in
+                let start = clock.date(key, minute: b.startMinute)
+                return b.id != main && start <= now && now < start.addingTimeInterval(Double(b.durationMinutes) * 60)
+            }
+        } else if let next = nextBlock(now, clock) {
+            others = pending.filter { $0.id != next.id && $0.startMinute == next.startMinute }
+        } else {
+            return nil
+        }
+        guard let first = others.first else { return nil }
+        return "com \(first.title)" + (others.count > 1 ? " e mais \(others.count - 1)" : "")
+    }
+
     /// Tarefas abertas com prazo hoje ou vencidas, importantes primeiro.
     func tasksForToday(_ key: DayKey) -> [WorkTask] {
         tasks.filter { $0.doneAt == nil && ($0.dueDay.map { $0 <= key } ?? false) }.sorted(by: Self.taskOrder)
@@ -285,13 +305,6 @@ public enum Starter {
             out.append(RoutineBlock(title: "Preparar o amanhã", category: .pessoal, startMinute: (sleep - 45 + 1440) % 1440, durationMinutes: 15))
         }
         for i in out.indices { out[i].createdAt = createdAt }
-        // Quem acorda mais tarde não pode ter o café e o trabalho na mesma hora.
-        var free = 0
-        for i in out.indices.sorted(by: { DayClock.order(out[$0].startMinute) < DayClock.order(out[$1].startMinute) }) {
-            let start = max(DayClock.order(out[i].startMinute), free)
-            out[i].startMinute = start % 1440
-            free = start + out[i].durationMinutes
-        }
         return out
     }
 }

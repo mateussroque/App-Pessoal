@@ -17,6 +17,8 @@ struct RotinaActivity: ActivityAttributes {
         var waterMl: Int
         var waterGoalMl: Int
         var cupMl: Int
+        /// O que acontece junto: "com Café da manhã".
+        var also: String?
     }
 
     var startedAt: Date

@@ -57,7 +57,18 @@ struct NowBar: View {
         if s.isPaused { return "Pausado, \(left)" }
         if s.isOver(now) { return "Tempo concluído" }
         if let rest = s.restEndsAt, rest > now { return "Descanso, \(clockText(rest.timeIntervalSince(now)))" }
-        return left
+        return joined(left, now)
+    }
+
+    /// "Até 09:50 · com Café da manhã"
+    private func joined(_ text: String, _ now: Date) -> String {
+        store.data.alongside(now, store.clock).map { "\(text) · \($0)" } ?? text
+    }
+
+    private func detail(_ b: RoutineBlock, _ isNow: Bool, _ now: Date) -> String {
+        let time = hhmm(isNow ? (b.startMinute + b.durationMinutes) % 1440 : b.startMinute)
+        if store.data.alongside(now, store.clock) == nil { return isNow ? "Agora, até \(time)" : "Próximo, às \(time)" }
+        return joined(isNow ? "Até \(time)" : "Às \(time)", now)
     }
 
     private func info(_ now: Date) -> some View {
@@ -71,7 +82,7 @@ struct NowBar: View {
                 texts(s.title, statusText(s, now))
             } else if let (b, isNow) = block(now) {
                 Image(systemName: b.category.icon).font(.callout.weight(.semibold)).foregroundStyle(b.category.color).frame(width: 32, height: 32)
-                texts(b.title, isNow ? "Agora, até \(hhmm((b.startMinute + b.durationMinutes) % 1440))" : "Próximo, às \(hhmm(b.startMinute))")
+                texts(b.title, detail(b, isNow, now))
             } else {
                 Image(systemName: "timer").font(.callout.weight(.semibold)).foregroundStyle(.tint).frame(width: 32, height: 32)
                 texts("Foco livre", store.data.log(store.today).off ? "Hoje é folga" : "Nada mais na rotina de hoje")

@@ -57,6 +57,19 @@ class CoreTest {
         assertNull(d.setStatus(a.id, BlockStatus.DONE, day).currentBlock(at(10, 30), clock))
     }
 
+    @Test fun `duas coisas ao mesmo tempo`() {
+        val coffee = block("Café da manhã", Category.REFEICAO, 540, 30)
+        val work = block("Trabalho", Category.TRABALHO, 540, 50)
+        val d = base.copy(blocks = listOf(work, coffee))
+        assertEquals("com Trabalho", d.alongside(at(8), clock))
+        assertEquals("Trabalho", d.currentBlock(at(9, 10), clock)?.title)
+        assertEquals("com Café da manhã", d.alongside(at(9, 10), clock))
+        assertNull(d.alongside(at(9, 40), clock), "o café já acabou")
+        val running = d.copy(session = ActiveSession(work.id, "Trabalho", Category.TRABALHO, at(9, 5), 3000.0))
+        assertEquals("com Café da manhã", running.alongside(at(9, 10), clock))
+        assertNull(running.setStatus(coffee.id, BlockStatus.DONE, day).alongside(at(9, 10), clock))
+    }
+
     @Test fun `litros em portugues`() =
         assertEquals(listOf("250 ml", "1 L", "1,5 L", "1,75 L", "2 L", "10 L"), listOf(250, 1000, 1500, 1750, 2000, 10000).map(::litros))
 
@@ -269,18 +282,6 @@ class CoreTest {
 
     // endregion
     // region Arquivo
-
-    @Test fun `rotina inicial nunca tem dois blocos na mesma hora`() {
-        for (wake in 240 until 1440 step 30) {
-            val list = starterBlocks(wake, (wake + 970) % 1440, Category.entries.toSet()).sortedBy { DayClock.order(it.startMinute) }
-            list.zipWithNext { a, b ->
-                assertTrue(DayClock.order(a.startMinute) + a.durationMinutes <= DayClock.order(b.startMinute), "acordando às ${hhmm(wake)}: ${a.title} e ${b.title}")
-            }
-        }
-        val late = starterBlocks(510, 40, Category.entries.toSet())
-        assertEquals(570, late.first { it.category == Category.TRABALHO }.startMinute)
-        assertEquals(750, late.first { it.title == "Almoço" }.startMinute)
-    }
 
     @Test fun `ida e volta do arquivo`() {
         val blocks = starterBlocks(390, 1350, setOf(Category.TREINO), at(8))

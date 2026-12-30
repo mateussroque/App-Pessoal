@@ -65,8 +65,9 @@ struct AddTaskIntent: AppIntent {
 @MainActor
 private func nextText() -> String {
     let store = Store.shared, now = Date()
-    if let b = store.data.currentBlock(now, store.clock) { return "Agora: \(b.title), até \(hhmm((b.startMinute + b.durationMinutes) % 1440))." }
-    if let b = store.data.nextBlock(now, store.clock) { return "Próximo: \(b.title), às \(hhmm(b.startMinute))." }
+    let also = store.data.alongside(now, store.clock).map { " \($0)" } ?? ""
+    if let b = store.data.currentBlock(now, store.clock) { return "Agora: \(b.title)\(also), até \(hhmm((b.startMinute + b.durationMinutes) % 1440))." }
+    if let b = store.data.nextBlock(now, store.clock) { return "Próximo: \(b.title)\(also), às \(hhmm(b.startMinute))." }
     return "Nada mais na rotina de hoje."
 }
 

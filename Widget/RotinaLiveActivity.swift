@@ -25,7 +25,7 @@ struct RotinaLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
                         Text(s.title).font(.headline).lineLimit(1)
-                        Text(s.caption(stale)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(s.caption(stale)).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) { Controls(s: s, stale: stale).padding(.top, 6) }
@@ -61,12 +61,14 @@ extension RotinaActivity.ContentState {
         case .session:
             if pausedRemaining != nil { return "Pausado" }
             if restEnd != nil { return stale ? "Próxima série" : "Descanso" }
-            return stale || end <= .now ? "Tempo concluído" : "Até \(end.hhmm)"
+            return stale || end <= .now ? "Tempo concluído" : joined("Até \(end.hhmm)")
         // Textos que continuam verdadeiros mesmo horas depois, sem o app rodar.
-        case .current: return stale ? "Terminou às \(end.hhmm). Conseguiu?" : "Agora, até \(end.hhmm)"
-        case .upcoming: return stale ? "Começou às \(start.hhmm)" : "Próximo, às \(start.hhmm)"
+        case .current: return stale ? "Terminou às \(end.hhmm). Conseguiu?" : also == nil ? "Agora, até \(end.hhmm)" : joined("Até \(end.hhmm)")
+        case .upcoming: return stale ? "Começou às \(start.hhmm)" : also == nil ? "Próximo, às \(start.hhmm)" : joined("Às \(start.hhmm)")
         }
     }
+
+    private func joined(_ text: String) -> String { also.map { "\(text) · \($0)" } ?? text }
 }
 
 private struct Countdown: View {
@@ -151,7 +153,7 @@ private struct LockScreen: View {
                 Image(systemName: s.category.icon).font(.title2).foregroundStyle(s.category.color)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s.title).font(.headline).lineLimit(1)
-                    Text(s.caption(stale)).font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                    Text(s.caption(stale)).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
                 }
                 Spacer()
                 Countdown(s: s, stale: stale).font(.title.bold()).frame(maxWidth: 120, alignment: .trailing)

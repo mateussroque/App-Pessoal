@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pessoal.rotina.core.ActiveSession
 import app.pessoal.rotina.core.addWater
+import app.pessoal.rotina.core.alongside
 import app.pessoal.rotina.core.currentBlock
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.litros
@@ -64,6 +65,7 @@ fun NowBar(modifier: Modifier = Modifier) {
     val s = data.session
     val current = if (s == null) data.currentBlock(now, store.clock) else null
     val block = current ?: if (s == null) data.nextBlock(now, store.clock) else null
+    val also = data.alongside(now, store.clock)?.let { " · $it" }.orEmpty()
     val category = s?.category ?: current?.category
     val fill by animateColorAsState(
         category?.let { accents.of(it).copy(alpha = .16f) } ?: colors.secondaryContainer, MaterialTheme.motionScheme.defaultEffectsSpec())
@@ -97,9 +99,9 @@ fun NowBar(modifier: Modifier = Modifier) {
                     Column {
                         Text(s?.title ?: block?.title ?: "Foco livre", style = type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         FitText(when {
-                            s != null -> s.statusText(now)
-                            current != null -> "Agora, até ${hhmm((current.startMinute + current.durationMinutes) % 1440)}"
-                            block != null -> "Próximo, às ${hhmm(block.startMinute)}"
+                            s != null -> s.statusText(now, also)
+                            current != null -> "${if (also.isEmpty()) "Agora, até" else "Até"} ${hhmm((current.startMinute + current.durationMinutes) % 1440)}$also"
+                            block != null -> "${if (also.isEmpty()) "Próximo, às" else "Às"} ${hhmm(block.startMinute)}$also"
                             data.log(store.today).off -> "Hoje é folga"
                             else -> "Nada mais na rotina de hoje"
                         }, if (s != null) type.bodyMedium.tabular() else type.bodyMedium, color = colors.onSurfaceVariant)
@@ -110,14 +112,14 @@ fun NowBar(modifier: Modifier = Modifier) {
     }
 }
 
-private fun ActiveSession.statusText(now: Instant): String {
+private fun ActiveSession.statusText(now: Instant, also: String): String {
     val left = clockText(remaining(now))
     val rest = restEndsAt?.takeIf { it > now }
     return when {
         isPaused -> "Pausado, $left"
         isOver(now) -> "Tempo concluído"
         rest != null -> "Descanso, ${clockText(Duration.between(now, rest).toMillis() / 1000.0)}"
-        else -> left
+        else -> left + also
     }
 }
 
