@@ -4,7 +4,7 @@ Alternativa ao AltStore, que desde 25/12/2026 falha no login com o erro **-20970
 
 O xtool só vai **instalar o `Prumo.ipa` pronto**. Não é preciso baixar o Xcode nem montar o projeto no PC.
 
-> **O que já foi testado:** os comandos do Linux, num Ubuntu 24.04 limpo. A ligação com o iPhone pelo Windows, o login e a instalação ainda não.
+> **O que já foi testado:** o caminho inteiro, em 30/12/2026, num Windows 11 com Ubuntu 24.04 e xtool 1.27.0. O Prumo instalou e abriu no iPhone. A renovação de 7 dias e o plano B ainda não.
 
 ## Antes de começar
 
@@ -108,7 +108,7 @@ Mantenha o iPhone desbloqueado até aparecer `Successfully installed!`. Se ele a
 Depois, no iPhone:
 
 1. **Ajustes › Geral › VPN e Gerenciamento de Dispositivo**: confie no Apple ID usado.
-2. **Ajustes › Privacidade e Segurança › Modo de Desenvolvedor**: ative e reinicie.
+2. **Ajustes › Privacidade e Segurança › Modo de Desenvolvedor** (no fim da tela; só aparece depois de instalar): ative e reinicie. Ao voltar, desbloqueie, toque em **Ativar** e digite o código do iPhone.
 3. Abra o Prumo, aceite as notificações e espere um ou dois minutos antes de usar os botões da Ilha.
 
 Siga então a lista de [o que testar no primeiro dia](INSTALAR.md#o-que-testar-no-primeiro-dia).
