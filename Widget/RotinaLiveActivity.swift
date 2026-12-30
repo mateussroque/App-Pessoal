@@ -20,6 +20,7 @@ struct RotinaLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Countdown(s: s, stale: stale).font(.title3.bold()).foregroundStyle(s.category.color).frame(maxWidth: 80, alignment: .trailing)
+                        .padding(.trailing, 10).padding(.top, 2) // o canto da Ilha corta o que encosta nele
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
@@ -112,8 +113,10 @@ private struct Controls: View {
                 // No meio do treino, um toque errado encerraria tudo: Concluir só aparece no fim ou em pausa.
                 if !training || over { pill("Concluir", "checkmark", SessionIntent(.finish)).tint(training ? .gray : s.category.color) }
             } else {
+                let progress = "\(litros(s.waterMl)) de \(litros(s.waterGoalMl))"
+                let alone = s.blockID == nil || !(s.category.hasTimer || s.mode == .current || stale)
                 Button(intent: LogWaterIntent()) {
-                    Label("\(litros(s.waterMl)) de \(litros(s.waterGoalMl))", systemImage: "drop.fill").frame(maxWidth: .infinity)
+                    Label(alone ? "+\(s.cupMl) ml  ·  \(progress)" : progress, systemImage: "drop.fill").frame(maxWidth: .infinity)
                 }
                 .tint(.agua)
                 .accessibilityLabel("Registrar um copo de água")

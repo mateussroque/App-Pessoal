@@ -26,6 +26,7 @@ extension View {
     @ViewBuilder func bottomActions<C: View>(@ViewBuilder _ content: @escaping () -> C) -> some View {
         if #available(iOS 26, *) {
             safeAreaBar(edge: .bottom) { content().padding(.horizontal, 20).padding(.vertical, 12) }
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
         } else {
             safeAreaInset(edge: .bottom, spacing: 0) { content().padding(.horizontal, 20).padding(.vertical, 12).background(.bar) }
         }

@@ -142,14 +142,14 @@ struct SummaryView: View {
                 ForEach(["Registrar água no", "Iniciar foco no", "O que vem agora no", "Nova tarefa no"], id: \.self) { Text("“\($0) \(AppInfo.name)”") }
             }
         }
-        .navigationTitle("Integrações")
+        .navigationTitle("Ilha, Calendário e Siri")
     }
 
     private var backup: some View {
         Section {
             ShareLink(item: BackupFile(), preview: SharePreview("Backup do \(AppInfo.name)")) { Label("Salvar backup", systemImage: "square.and.arrow.up") }
             Button { importing = true } label: { Label("Restaurar backup", systemImage: "square.and.arrow.down") }
-        } header: { Text("Backup") } footer: { Text("Seus dados ficam só neste iPhone. Apagar o app apaga tudo; guarde um backup no Arquivos de vez em quando.") }
+        } footer: { Text("Seus dados ficam só neste iPhone. Apagar o app apaga tudo; guarde um backup no Arquivos de vez em quando.") }
     }
 
     private func set(_ change: @escaping (inout Settings) -> Void) { store.apply { d, _, _ in change(&d.settings) } }

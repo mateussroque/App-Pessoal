@@ -245,6 +245,8 @@ fun starterBlocks(wake: Int, sleep: Int, categories: Set<Category>, createdAt: I
     fun block(title: String, c: Category, start: Int, duration: Int, days: Set<Int> = todos, lead: Int = 5) =
         RoutineBlock(title = title, category = c, weekdays = days, startMinute = start, durationMinutes = duration,
             reminderLead = lead, createdAt = createdAt)
+    // Quem acorda mais tarde não pode ter o café e o trabalho na mesma hora.
+    var free = 0
     return listOf(
         block("Café da manhã", Category.REFEICAO, (wake + 30) % 1440, 30, lead = 0),
         block("Almoço", Category.REFEICAO, 750, 45, lead = 0),
@@ -254,5 +256,9 @@ fun starterBlocks(wake: Int, sleep: Int, categories: Set<Category>, createdAt: I
         block("Treino", Category.TREINO, 1080, 60, setOf(2, 4, 6), lead = 15),
         block("Estudo", Category.ESTUDO, 1230, 50, uteis),
         block("Preparar o amanhã", Category.PESSOAL, (sleep - 45 + 1440) % 1440, 15),
-    ).filter { it.category in categories }
+    ).filter { it.category in categories }.sortedBy { DayClock.order(it.startMinute) }.map { b ->
+        val start = maxOf(DayClock.order(b.startMinute), free)
+        free = start + b.durationMinutes
+        b.copy(startMinute = start % 1440)
+    }
 }

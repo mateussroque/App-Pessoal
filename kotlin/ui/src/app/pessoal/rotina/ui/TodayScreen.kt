@@ -230,7 +230,7 @@ private fun Resolved(done: List<Entry>, events: List<CalendarEvent>) {
         val count = if (open) done.size + 1 else 1
         Cell(0, count, onClick = { open = !open }, clickLabel = if (open) "Recolher" else "Mostrar") {
             Icon(Icons.CheckCircle, null, tint = accents.good)
-            Text("Resolvidos", Modifier.weight(1f), style = type.bodyLarge)
+            Text(if (done.all { it is Entry.Event }) "Compromissos que já passaram" else "Resolvidos", Modifier.weight(1f), style = type.bodyLarge)
             Text("${done.size}", style = type.titleMedium, color = colors.onSurfaceVariant)
         }
         if (open) done.forEachIndexed { i, e -> EntryRow(e, i + 1, count, events) }

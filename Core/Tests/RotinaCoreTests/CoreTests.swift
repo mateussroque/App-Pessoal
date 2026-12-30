@@ -294,6 +294,19 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(later.blocks(on: day, clock).map(\.startMinute), [1020], "horário novo vale já hoje")
     }
 
+    func testStarterRoutineNeverOverlaps() {
+        for wake in stride(from: 240, to: 1440, by: 30) {
+            let list = Starter.blocks(wake: wake, sleep: (wake + 970) % 1440, categories: Set(Category.allCases))
+                .sorted { DayClock.order($0.startMinute) < DayClock.order($1.startMinute) }
+            for (a, b) in zip(list, list.dropFirst()) {
+                XCTAssertLessThanOrEqual(DayClock.order(a.startMinute) + a.durationMinutes, DayClock.order(b.startMinute), "acordando às \(hhmm(wake)): \(a.title) e \(b.title)")
+            }
+        }
+        let late = Starter.blocks(wake: 510, sleep: 40, categories: Set(Category.allCases))
+        XCTAssertEqual(late.first { $0.category == .trabalho }?.startMinute, 570)
+        XCTAssertEqual(late.first { $0.title == "Almoço" }?.startMinute, 750, "o resto fica como está")
+    }
+
     func testNextHourNeverSuggestsThePast() {
         XCTAssertEqual(clock.nextHour(after: at(14, 10)), 900)
         XCTAssertEqual(clock.nextHour(after: at(23, 10)), 0)

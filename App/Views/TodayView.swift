@@ -28,7 +28,7 @@ struct TodayView: View {
                     if !groups.done.isEmpty {
                         Section {
                             DisclosureGroup(isExpanded: $showDone) { ForEach(groups.done) { row($0) } } label: {
-                                Text("Resolvidos").badge(groups.done.count)
+                                Text(groups.onlyPastEvents ? "Compromissos que já passaram" : "Resolvidos").badge(groups.done.count)
                             }
                         }
                     }
@@ -176,6 +176,7 @@ struct TodayView: View {
         var missed: [Entry] = []
         var done: [Entry] = []
         var allDay: [Entry] = []
+        var onlyPastEvents: Bool { done.allSatisfy { if case .event = $0 { true } else { false } } }
         init(_ all: [Entry], _ date: Date, running: UUID?) {
             for e in all {
                 if case .block(_, _, _, let status) = e, status != nil { done.append(e) }

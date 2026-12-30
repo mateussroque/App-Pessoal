@@ -285,6 +285,13 @@ public enum Starter {
             out.append(RoutineBlock(title: "Preparar o amanhã", category: .pessoal, startMinute: (sleep - 45 + 1440) % 1440, durationMinutes: 15))
         }
         for i in out.indices { out[i].createdAt = createdAt }
+        // Quem acorda mais tarde não pode ter o café e o trabalho na mesma hora.
+        var free = 0
+        for i in out.indices.sorted(by: { DayClock.order(out[$0].startMinute) < DayClock.order(out[$1].startMinute) }) {
+            let start = max(DayClock.order(out[i].startMinute), free)
+            out[i].startMinute = start % 1440
+            free = start + out[i].durationMinutes
+        }
         return out
     }
 }

@@ -270,6 +270,18 @@ class CoreTest {
     // endregion
     // region Arquivo
 
+    @Test fun `rotina inicial nunca tem dois blocos na mesma hora`() {
+        for (wake in 240 until 1440 step 30) {
+            val list = starterBlocks(wake, (wake + 970) % 1440, Category.entries.toSet()).sortedBy { DayClock.order(it.startMinute) }
+            list.zipWithNext { a, b ->
+                assertTrue(DayClock.order(a.startMinute) + a.durationMinutes <= DayClock.order(b.startMinute), "acordando às ${hhmm(wake)}: ${a.title} e ${b.title}")
+            }
+        }
+        val late = starterBlocks(510, 40, Category.entries.toSet())
+        assertEquals(570, late.first { it.category == Category.TRABALHO }.startMinute)
+        assertEquals(750, late.first { it.title == "Almoço" }.startMinute)
+    }
+
     @Test fun `ida e volta do arquivo`() {
         val blocks = starterBlocks(390, 1350, setOf(Category.TREINO), at(8))
         val id = blocks[0].id
