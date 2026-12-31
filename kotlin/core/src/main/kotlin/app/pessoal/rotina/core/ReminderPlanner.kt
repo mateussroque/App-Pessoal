@@ -96,13 +96,23 @@ object ReminderPlanner {
         val first = blocks.firstOrNull()?.let { "Primeiro: ${it.title}, ${hhmm(it.startMinute)}." } ?: "Dia livre."
         val out = mutableListOf(PlannedNotification(PlannedNotification.Kind.MORNING,
             clock.date(key, data.settings.wakeMinute), "Bom dia! Seu dia está pronto",
-            (if (blocks.isEmpty() && tasks == 0) "" else amount(blocks.size, tasks) + ". ") + first, null, key))
+            (if (blocks.isEmpty() && tasks == 0) "" else amount(blocks.size, tasks) + ". ") + first + lastWeek(data, clock, key, isToday), null, key))
         val pending = blocks.count { data.status(it.id, key) == null }
         if (!isToday || pending > 0 || tasks > 0) {
             val body = (if (isToday) "Ainda em aberto: ${amount(pending, tasks)}." else "Marque o que ficou em aberto.") + tomorrow(data, clock, key)
             out += PlannedNotification(PlannedNotification.Kind.EVENING, evening(data, clock, key), "Feche o dia", body, null, key)
         }
         return out
+    }
+
+    /** Na segunda, uma linha sobre a semana que passou. Só da véspera em diante, para não contar uma semana pela metade. */
+    private fun lastWeek(data: AppData, clock: DayClock, key: DayKey, isToday: Boolean): String {
+        if (clock.weekday(key) != 2 || (!isToday && clock.adding(-1, key) !in data.days)) return ""
+        val week = (1..7).map { clock.adding(-it, key) }
+        val good = week.count { (data.score(it) ?: 0.0) >= GOOD_DAY }
+        val focus = week.sumOf { day -> data.log(day).sessions.sumOf { it.minutes } }
+        val parts = listOfNotNull(if (good > 0) plural(good, "dia bom", "dias bons") else null, if (focus > 0) "${durationText(focus)} de foco" else null)
+        return if (parts.isEmpty()) "" else " Na semana passada: ${parts.joinToString(" e ")}."
     }
 
     private fun evening(data: AppData, clock: DayClock, key: DayKey): Instant =

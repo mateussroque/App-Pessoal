@@ -17,7 +17,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 **Na primeira vez**, o app pergunta o que entra na sua rotina e quando é cada coisa, com um palpite pronto para cada resposta. No fim, mostra o dia montado. Em **Resumo › Rever minha rotina**, a mesma conversa abre com o que você já tem. Quem preferir pode contar o dia falando ou escrevendo.
 
-1. **Manhã:** no horário de acordar, chega um resumo do dia.
+1. **Manhã:** no horário de acordar, chega um resumo do dia. Na segunda, ele conta também como foi a semana: dias bons e tempo de foco.
 2. **Durante o dia:** a Ilha mostra o bloco atual ou o próximo. O lembrete permite iniciar, marcar ou adiar sem abrir o app.
 3. **Em foco:** a Ilha mostra a contagem, com pausar, descanso, +5 min e concluir.
 4. **Ao fim do bloco:** se ficou em aberto, o app pergunta uma vez se você conseguiu. Refeição avisa só na hora.

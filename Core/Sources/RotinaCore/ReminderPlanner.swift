@@ -121,7 +121,8 @@ public enum ReminderPlanner {
         var out: [PlannedNotification] = [
             .init(kind: .morning, date: clock.date(key, minute: data.settings.wakeMinute), title: "Bom dia! Seu dia está pronto",
                   body: (blocks.isEmpty && tasks == 0 ? "" : amount(blocks.count, tasks) + ". ")
-                      + (blocks.first.map { "Primeiro: \($0.title), \(hhmm($0.startMinute))." } ?? "Dia livre."),
+                      + (blocks.first.map { "Primeiro: \($0.title), \(hhmm($0.startMinute))." } ?? "Dia livre.")
+                      + lastWeek(data, clock, key, isToday: isToday),
                   target: nil, day: key),
         ]
         let pending = blocks.filter { data.status($0.id, on: key) == nil }.count
@@ -132,6 +133,16 @@ public enum ReminderPlanner {
                              title: "Feche o dia", body: body, target: nil, day: key))
         }
         return out
+    }
+
+    /// Na segunda, uma linha sobre a semana que passou. Só da véspera em diante, para não contar uma semana pela metade.
+    private static func lastWeek(_ data: AppData, _ clock: DayClock, _ key: DayKey, isToday: Bool) -> String {
+        guard clock.weekday(key) == 2, isToday || data.days[clock.adding(-1, to: key)] != nil else { return "" }
+        let week = (1...7).map { clock.adding(-$0, to: key) }
+        let good = week.filter { (data.score($0) ?? 0) >= AppData.goodDay }.count
+        let focus = week.reduce(0) { $0 + data.log($1).sessions.reduce(0) { $0 + $1.minutes } }
+        let parts = [good > 0 ? plural(good, "dia bom", "dias bons") : nil, focus > 0 ? "\(durationText(focus)) de foco" : nil].compactMap { $0 }
+        return parts.isEmpty ? "" : " Na semana passada: \(parts.joined(separator: " e "))."
     }
 
     private static func eveningDate(_ data: AppData, _ clock: DayClock, _ key: DayKey) -> Date {
