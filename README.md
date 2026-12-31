@@ -4,7 +4,7 @@ App para organizar a rotina de ponta a ponta com uma mão: estudos, treinos, tra
 
 ## Instalar
 
-É gratuito, sem conta e sem servidor: cada pessoa instala o seu, e os dados ficam só no próprio aparelho.
+É gratuito, sem conta e sem servidor: cada pessoa instala o seu, e os dados ficam no próprio aparelho.
 
 | Aparelho | Baixar | Como instalar | Validade |
 |---|---|---|---|
@@ -20,17 +20,21 @@ Achou um problema? [Abra uma issue](https://github.com/mateussroque/App-Pessoal/
 
 - **Hoje:** linha do tempo com blocos da rotina, compromissos do Calendário e tarefas do dia
 - **Sua rotina, do seu jeito:** uma conversa inicial monta o dia, e você cria as atividades que quiser
-- **Foco:** timer com pausa, descanso entre séries e lista de exercícios ou passos
+- **Contar falando:** diga ou escreva como é o seu dia e o app monta a rotina, sem internet
+- **Quando atrasa:** empurra o que vem depois e encaixa o que ficou para trás nos horários livres
+- **Foco:** timer com pausa, descanso entre séries e passos com tempo próprio
 - **Silêncio:** ao iniciar o timer, liga o Foco do iPhone ou o Não Perturbe do Android e do Windows, nas atividades que você escolher
 - **Sempre à vista:** contagem ao vivo e botões na Ilha Dinâmica do iPhone ou na notificação fixa do Android, sem abrir o app
 - **Notificações:** marcar, adiar ou iniciar direto no aviso; o que já foi feito não toca
 - **Água:** um toque por copo, com lembrete contado a partir do último
 - **Widgets** no iPhone e no Android; **Siri e Atalhos** no iPhone
-- **Privacidade:** sem login e sem servidor; os dados ficam só no aparelho, com backup em arquivo
+- **Vários aparelhos:** opcional, por uma pasta da sua própria nuvem
+- **Privacidade:** sem login e sem servidor; os dados ficam no aparelho e, se você quiser, na sua nuvem
 
 ## Documentação
 
 - [Mapa do app: fluxo, regras e integrações](docs/PLANO.md)
+- [Comparação com outros apps](docs/MERCADO.md)
 - Instalação: [iPhone](docs/INSTALAR.md), [Android e Windows](docs/INSTALAR-ANDROID-WINDOWS.md)
 
 ## Tecnologia
