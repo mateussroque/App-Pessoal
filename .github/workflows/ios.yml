@@ -6,16 +6,14 @@ permissions:
   contents: read
 jobs:
   sonda:
-    runs-on: macos-26-intel
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { testes: "testDailyFlow", vezes: 2, fundo: liso }
-          - { testes: "testTellTheRoutine", vezes: 3, fundo: liso }
-          - { testes: "testDailyFlow", vezes: 2, fundo: sem }
-          - { testes: "testTellTheRoutine", vezes: 3, fundo: sem }
+          - { testes: "testDailyFlow testTellTheRoutine", vezes: 2, fundo: liso, mac: macos-26 }
+          - { testes: "testDailyFlow testTellTheRoutine", vezes: 2, fundo: liso, mac: macos-26-intel }
     steps:
       - uses: actions/checkout@v4
       - name: Gerar projeto
@@ -29,11 +27,15 @@ jobs:
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$DEVICE"
           ONLY=(); for t in $TESTES; do ONLY+=("-only-testing:RotinaUITests/FlowTests/$t"); done
           xcodebuild build-for-testing -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" -derivedDataPath build/dd 2>&1 \
             | tee build/test.log | grep -E "error:|\*\* " || { tail -60 build/test.log; exit 1; }
-          xcrun simctl bootstatus "$DEVICE"
+          echo "compilado: $(uptime)"
+          xcrun simctl boot "$DEVICE"; xcrun simctl bootstatus "$DEVICE"
+          echo "ligado: $(uptime)"
+          # O primeiro minuto do simulador indexa tudo: espera a máquina respirar.
+          for i in $(seq 24); do l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$l" -lt 6 ] && break; sleep 10; done
+          echo "calmo: $(uptime)"
           # App travado: tira o retrato da linha principal e o encerra.
           ( set +e +o pipefail; n=0; k=0
             while sleep 4; do
