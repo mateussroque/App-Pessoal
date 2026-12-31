@@ -48,7 +48,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 **Dia**
 - O dia vira às 04:00. O que você fizer à 01:00 conta para o dia anterior.
-- Mudar a rotina vale de hoje em diante; o histórico não é reescrito.
+- Mudar a rotina vale de hoje em diante; o histórico não é reescrito. Para corrigir um dia que passou, toque nele no Resumo.
 
 **Progresso**
 - Cada bloco vale 1 ponto e a água vale 1, proporcional à meta.
@@ -76,6 +76,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - A próxima só aparece quando você conclui a atual, sempre em um dia depois de hoje. Quem se atrasou não recebe várias iguais. Desfazer tira a próxima.
 - Todo mês no dia 31 vira o último dia nos meses mais curtos e volta ao 31 depois.
 - Apagar a tarefa aberta encerra a repetição.
+- **Passar para hoje**, em Atrasadas, traz todas de uma vez. Sem a hora, que já passou.
 
 **Quando o dia muda**
 - Cada bloco empurrado anda só o necessário: um intervalo livre absorve o atraso. O que já acontecia ao mesmo tempo continua junto.
@@ -84,6 +85,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 **Notificações**
 - Item feito, pulado ou em andamento não toca. Água não toca durante o timer.
+- "Feche o dia" diz o que ficou em aberto e como o amanhã começa.
 - "Conseguiu fazer?" chega sem som, e não aparece perto do "Feche o dia".
 - O lembrete de água conta a partir do último copo, para ao bater a meta e cede a vez a outro aviso a menos de 10 min.
 - Água só toca entre acordar e 1 h antes de dormir. Blocos e tarefas tocam no horário que você definir.
