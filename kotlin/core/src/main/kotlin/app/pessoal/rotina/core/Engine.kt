@@ -96,6 +96,10 @@ fun AppData.addWater(ml: Int, now: Instant, clock: DayClock): AppData =
 
 fun AppData.undoWater(now: Instant, clock: DayClock): AppData = onDay(clock.key(now)) { copy(water = water.dropLast(1)) }
 
+/** As atrasadas passam para hoje, sem a hora que já passou. */
+fun AppData.bringForward(today: DayKey): AppData =
+    copy(tasks = tasks.map { if (it.doneAt == null && it.dueDay != null && it.dueDay < today) it.copy(dueDay = today, dueMinute = null) else it })
+
 fun AppData.addTask(title: String, due: DayKey?, now: Instant): AppData {
     val t = title.trim()
     return if (t.isEmpty()) this else copy(tasks = tasks + WorkTask(title = t, dueDay = due, createdAt = now))

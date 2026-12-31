@@ -42,6 +42,7 @@ import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.DayClock
 import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.RoutineBlock
+import app.pessoal.rotina.core.bringForward
 import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.hearTask
 import app.pessoal.rotina.core.freeMinute
@@ -59,6 +60,7 @@ import java.time.ZoneOffset
 @Composable
 fun TasksScreen(inner: PaddingValues) {
     val store = LocalStore.current
+    val router = LocalRouter.current
     val today = store.today
     val open = store.data.tasks.filter { it.doneAt == null }.sortedWith(taskOrder)
     val done = store.data.tasks.filter { it.doneAt != null }.sortedByDescending { it.doneAt }.take(20)
@@ -71,7 +73,19 @@ fun TasksScreen(inner: PaddingValues) {
             "Sem data" to open.filter { it.dueDay == null },
             "Concluídas" to done,
         ).forEach { (title, list) ->
-            if (list.isNotEmpty()) Section(title) { list.forEachIndexed { i, t -> key(t.id) { TaskRow(t, i, list.size) } } }
+            val late = title == "Atrasadas"
+            val count = if (late) list.size + 1 else list.size
+            if (list.isNotEmpty()) Section(title) {
+                list.forEachIndexed { i, t -> key(t.id) { TaskRow(t, i, count) } }
+                if (late) Cell(count - 1, count, onClick = {
+                    val before = store.data.tasks
+                    store.apply { now, clock -> bringForward(clock.key(now)) }
+                    // Desfaz só o que mudou aqui: outra tarefa pode ter sido marcada nesse meio-tempo.
+                    router.say(if (list.size == 1) "Passou para hoje." else "${list.size} tarefas passaram para hoje.") {
+                        store.apply { _, _ -> copy(tasks = tasks.map { t -> before.firstOrNull { it.id == t.id && t.id in list.map(WorkTask::id) }?.let { t.copy(dueDay = it.dueDay, dueMinute = it.dueMinute) } ?: t }) }
+                    }
+                }) { Text("Passar para hoje", style = type.titleMedium, color = colors.primary) }
+            }
         }
     }
 }

@@ -238,6 +238,15 @@ class CoreTest {
         assertEquals(null, body(off.setStatus(d.blocks[0].id, BlockStatus.DONE, day)))
     }
 
+    @Test fun `atrasadas passam para hoje`() {
+        val yesterday = clock.adding(-1, day)
+        val tomorrow = clock.adding(1, day)
+        val d = AppData(tasks = listOf(WorkTask(title = "Atrasada", dueDay = yesterday, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Feita", dueDay = yesterday, doneAt = at(8), createdAt = at(8)),
+            WorkTask(title = "Amanhã", dueDay = tomorrow, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Sem data", createdAt = at(8)))).bringForward(day)
+        assertEquals(listOf(day, yesterday, tomorrow, null), d.tasks.map { it.dueDay })
+        assertEquals(listOf(null, null, 600, null), d.tasks.map { it.dueMinute })
+    }
+
     @Test fun `a noite nao e barulhenta`() {
         val d = AppData(onboarded = true, blocks = starterBlocks(390, 1350, Category.builtIn.toSet()))
         assertEquals(listOf(Kind.BLOCK, Kind.EVENING), plan(d, at(21, 30)).filter { it.day == day }.map { it.kind })

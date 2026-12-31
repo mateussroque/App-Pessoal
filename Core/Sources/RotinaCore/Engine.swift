@@ -115,6 +115,14 @@ public extension AppData {
         _ = days[clock.key(for: now)]?.water.popLast()
     }
 
+    /// As atrasadas passam para hoje, sem a hora que já passou.
+    mutating func bringForward(_ today: DayKey) {
+        for i in tasks.indices where tasks[i].doneAt == nil && (tasks[i].dueDay ?? today) < today {
+            tasks[i].dueDay = today
+            tasks[i].dueMinute = nil
+        }
+    }
+
     mutating func addTask(_ title: String, due: DayKey?, _ now: Date) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }

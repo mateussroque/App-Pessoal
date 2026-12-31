@@ -27,6 +27,7 @@ import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.QuietRule
+import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.setLoad
 import app.pessoal.rotina.core.startSession
@@ -93,6 +94,23 @@ class FlowTest {
                 assertEquals(20 * 60 + 30, data.log(today).moves[data.blocks[2].id])
             }
         } finally { TimeZone.setDefault(old) }
+    }
+
+    @Test fun `tarefas atrasadas`() {
+        app.store.apply { now, clock ->
+            val late = clock.adding(-2, clock.key(now))
+            AppData(onboarded = true, tasks = listOf(WorkTask(title = "Conta de luz", dueDay = late, dueMinute = 600, createdAt = now), WorkTask(title = "Vacina", dueDay = late, createdAt = now)))
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ui.onNode(hasText("Tarefas") and hasClickAction()).tap()
+            shot("atrasadas")
+            text("Passar para hoje").tap()
+            assertEquals(setOf(app.store.today), data.tasks.map { it.dueDay }.toSet())
+            text("2 tarefas passaram para hoje.").assertIsDisplayed()
+            text("Desfazer").tap()
+            assertEquals(listOf(600, null), data.tasks.map { it.dueMinute })
+            text("Atrasadas").assertIsDisplayed()
+        }
     }
 
     @Test fun `carga do treino`() {

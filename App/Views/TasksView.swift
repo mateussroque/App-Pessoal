@@ -11,7 +11,7 @@ struct TasksView: View {
         let done = store.data.tasks.filter { $0.doneAt != nil }.sorted { $0.doneAt! > $1.doneAt! }
         NavigationStack {
             List {
-                group("Atrasadas", open.filter { ($0.dueDay ?? "9999") < today })
+                late(open.filter { ($0.dueDay ?? "9999") < today })
                 group("Hoje", open.filter { $0.dueDay == today })
                 group("Próximas", open.filter { ($0.dueDay ?? "") > today })
                 group("Sem data", open.filter { $0.dueDay == nil })
@@ -30,6 +30,16 @@ struct TasksView: View {
             .nowBarInset()
         }
         .sheet(isPresented: $adding) { QuickTask() }
+    }
+
+    @ViewBuilder private func late(_ list: [WorkTask]) -> some View {
+        if !list.isEmpty {
+            Section("Atrasadas") {
+                ForEach(list) { TaskRow(task: $0) }
+                Button("Passar para hoje", systemImage: "arrow.uturn.forward") { store.apply { d, now, clock in d.bringForward(clock.key(for: now)) } }
+                    .frame(minHeight: 44)
+            }
+        }
     }
 
     @ViewBuilder private func group(_ title: String, _ list: [WorkTask]) -> some View {

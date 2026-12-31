@@ -542,6 +542,16 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(s.upcoming(at(12)).count, 1, "sobra só o de amanhã")
     }
 
+    func testOverdueTasksMoveToToday() {
+        var d = base()
+        let yesterday = clock.adding(-1, to: day), tomorrow = clock.adding(1, to: day)
+        d.tasks = [WorkTask(title: "Atrasada", dueDay: yesterday, dueMinute: 600, createdAt: at(8)), WorkTask(title: "Feita", dueDay: yesterday, doneAt: at(8), createdAt: at(8)),
+                   WorkTask(title: "Amanhã", dueDay: tomorrow, dueMinute: 600, createdAt: at(8)), WorkTask(title: "Sem data", createdAt: at(8))]
+        d.bringForward(day)
+        XCTAssertEqual(d.tasks.map(\.dueDay), [day, yesterday, tomorrow, nil])
+        XCTAssertEqual(d.tasks.map(\.dueMinute), [nil, nil, 600, nil])
+    }
+
     func testSnapshotTasks() throws {
         var d = base()
         let today = clock.key(for: at(9)), tomorrow = clock.adding(1, to: today)
