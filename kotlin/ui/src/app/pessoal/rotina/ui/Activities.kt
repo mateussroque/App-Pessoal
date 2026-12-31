@@ -142,7 +142,7 @@ private fun Options(keys: List<String>, selected: String, onPick: (String) -> Un
 
 /** Janela por cima de qualquer tela, com o conteúdo rolando e os botões sempre à vista. */
 @Composable
-private fun Panel(title: String, onDismiss: () -> Unit, buttons: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) =
+internal fun Panel(title: String, onDismiss: () -> Unit, buttons: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) =
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth(), RoundedCornerShape(32.dp), colors.surfaceContainerHigh) {
             Column(Modifier.padding(top = 24.dp, bottom = 8.dp)) {

@@ -76,6 +76,26 @@ tela("1b-agua")
 abre("foco")
 toca("Iniciar")
 espera("timer na notificação", lambda: "channel=andamento" in avisos())
+
+
+def silencio():
+    return adb("shell", "settings", "get", "global", "zen_mode").strip() != "0"
+
+
+assert not silencio(), "ninguém pediu silêncio ainda"
+toca("Silenciar em Estudo")
+time.sleep(2)
+tela("2a-permissao")
+adb("shell", "cmd", "notification", "allow_dnd", APP)
+adb("shell", "am", "force-stop", "com.android.settings")
+abre("foco")
+espera("timer mostra o silêncio", lambda: acha("Não Perturbe ligado"))
+espera("o Android entrou em Não Perturbe", silencio)
+print("\n".join(l.strip()[:300] for l in adb("shell", "dumpsys", "notification").splitlines() if "Prumo: Estudo" in l))
+toca("Pausar")
+espera("na pausa o som volta", lambda: not silencio())
+toca("Continuar")
+espera("de volta ao foco, silêncio de novo", silencio)
 tela("2-timer")
 adb("shell", "input", "keyevent", "HOME")
 time.sleep(2)
@@ -92,6 +112,7 @@ adb("shell", "cmd", "statusbar", "collapse")
 agora = int(adb("shell", "date", "+%s").strip())
 adb("shell", "cmd", "alarm", "set-time", str((agora + 26 * 60) * 1000))
 espera("aviso de fim do timer", lambda: "tempo concluído" in avisos())
+espera("no fim do timer o som volta sozinho", lambda: not silencio())
 adb("shell", "cmd", "statusbar", "expand-notifications")
 time.sleep(2)
 tela("5-fim")

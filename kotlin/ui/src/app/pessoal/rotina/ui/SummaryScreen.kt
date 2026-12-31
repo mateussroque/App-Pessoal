@@ -66,7 +66,8 @@ fun SummaryScreen(inner: PaddingValues) {
         var activities by remember { mutableStateOf(false) }
         if (activities) ActivitiesDialog(null, onDismiss = { activities = false })
         Section("Ajustes") {
-            @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = Cell(i, 7, onClick = open) {
+            val rows = if (host.quiet != null) 8 else 7
+            @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = Cell(i, rows, onClick = open) {
                 Icon(icon, null, tint = colors.primary)
                 Text(text, Modifier.weight(1f), style = type.bodyLarge)
                 Icon(Icons.More, null, tint = colors.onSurfaceVariant)
@@ -75,9 +76,10 @@ fun SummaryScreen(inner: PaddingValues) {
             link(1, Icons.Drop, "Horários e água") { router.sheet = Sheet.Settings(SettingsPage.HOURS) }
             link(2, Icons.activity("estrela"), "Minhas atividades") { activities = true }
             link(3, Icons.Bell, "Avisos") { router.sheet = Sheet.Settings(SettingsPage.ALERTS) }
-            link(4, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa") { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
-            link(5, Icons.Backup, "Backup") { router.sheet = Sheet.Settings(SettingsPage.BACKUP) }
-            Cell(6, 7, onClick = { store.set { copy(leftHanded = !leftHanded) } }, clickLabel = "Trocar") {
+            if (host.quiet != null) link(4, Icons.Quiet, "Foco por atividade") { router.sheet = Sheet.Settings(SettingsPage.QUIET) }
+            link(rows - 3, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa") { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+            link(rows - 2, Icons.Backup, "Backup") { router.sheet = Sheet.Settings(SettingsPage.BACKUP) }
+            Cell(rows - 1, rows, onClick = { store.set { copy(leftHanded = !leftHanded) } }, clickLabel = "Trocar") {
                 Icon(Icons.Hand, null, tint = colors.primary)
                 Text("Mão que uso", Modifier.weight(1f), style = type.bodyLarge)
                 Text(if (left) "Esquerda" else "Direita", style = type.titleMedium, color = colors.primary)
@@ -158,6 +160,10 @@ fun SettingsSheet(page: SettingsPage) {
                         store.set { copy(waterEveryMinutes = it) }
                     }
                 }
+            }
+            SettingsPage.QUIET -> {
+                SheetTitle("Foco por atividade")
+                host.quiet?.let { QuietSettings(it) }
             }
             SettingsPage.INTEGRATIONS -> {
                 SheetTitle(if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa")

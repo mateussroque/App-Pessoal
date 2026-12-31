@@ -16,6 +16,7 @@ compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test-junit4", version.
 androidx-test = { module = "androidx.test:core", version = "1.7.0" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+jna = { module = "net.java.dev.jna:jna-platform", version = "5.19.1" }
 junit4 = { module = "junit:junit", version = "4.13.2" }
 
 [plugins]

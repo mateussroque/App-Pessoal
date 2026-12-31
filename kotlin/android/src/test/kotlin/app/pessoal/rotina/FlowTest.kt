@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
+import app.pessoal.rotina.core.QuietRule
 import app.pessoal.rotina.core.log
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -143,6 +144,17 @@ class FlowTest {
             text("Iniciar").tap()
             assertEquals(3000.0, data.session!!.plannedSeconds, 0.0)
             shot("timer")
+
+            // Silenciar esta atividade: pede a permissão uma vez e depois vale sozinho
+            text("Silenciar em Estudo").tap()
+            assertEquals(setOf("estudo"), data.quiet.keys)
+            assertTrue(shadowOf(app as Application).nextStartedActivity.action!!.contains("NOTIFICATION_POLICY"))
+            text("Silenciar em Estudo").assertIsDisplayed()
+            shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationPolicyAccessGranted(true)
+            app.store.refresh(); app.router.resumed++
+            ui.waitForIdle()
+            text("Não Perturbe ligado").assertIsDisplayed()
+            shot("timer-silencio")
             text("Pausar").tap()
             assertTrue(data.session!!.isPaused)
             text("Continuar").tap()
@@ -171,6 +183,19 @@ class FlowTest {
 
             // Ajustes
             text("Mão que uso").performScrollTo() // até o fim, para a barra do agora não cobrir
+            text("Foco por atividade").tap()
+            button("Silenciar em Trabalho").tap()
+            ui.onNode(hasText("Estudo") and hasText("Favoritos podem ligar") and hasClickAction()).tap()
+            text("Quem pode ligar").tap()
+            text("Contatos").tap()
+            assertEquals(QuietRule.People.CONTACTS, data.quiet["estudo"]!!.calls)
+            shot("foco-quem")
+            text("Pronto").tap()
+            text("Contatos podem ligar").assertIsDisplayed()
+            assertEquals(setOf("estudo", "trabalho"), data.quiet.keys)
+            shot("foco-por-atividade")
+            app.router.sheet = null
+            ui.waitForIdle()
             text("Avisos").tap()
             text("Água").tap()
             assertEquals(false, data.settings.waterReminders)

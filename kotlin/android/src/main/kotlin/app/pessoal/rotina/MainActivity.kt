@@ -1,6 +1,7 @@
 package app.pessoal.rotina
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -27,7 +28,9 @@ import app.pessoal.rotina.ui.Fonts
 import app.pessoal.rotina.ui.Host
 import app.pessoal.rotina.ui.PrumoApp
 import app.pessoal.rotina.ui.PrumoTheme
+import app.pessoal.rotina.ui.QuietControl
 import app.pessoal.rotina.ui.Router
+import app.pessoal.rotina.ui.SettingsPage
 import app.pessoal.rotina.ui.Sheet
 import app.pessoal.rotina.ui.Store
 import app.pessoal.rotina.ui.Tab
@@ -90,6 +93,11 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
 
     /** Toque em aviso, widget ou atalho do ícone. */
     private fun follow(intent: Intent) {
+        // Vindo da regra do Prumo, nas telas de Não Perturbe do sistema.
+        if (intent.action == NotificationManager.ACTION_AUTOMATIC_ZEN_RULE) {
+            if (prumo.store.data.onboarded && !prumo.router.editing) { prumo.router.cover = null; prumo.router.sheet = Sheet.Settings(SettingsPage.QUIET) }
+            return
+        }
         val path = intent.data?.takeIf { it.scheme == "prumo" }?.pathSegments ?: return
         if (flags(intent) || !prumo.store.data.onboarded) return
         val router = prumo.router
@@ -114,6 +122,7 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
 
     override val device = "celular"
     override val calendar: CalendarSource get() = this
+    override val quiet: QuietControl? get() = if (Build.VERSION.SDK_INT >= 29) prumo.quiet else null
     override val notificationsOn: Boolean get() = prumo.notifier.allowed
 
     private suspend fun ask(name: String): Boolean {

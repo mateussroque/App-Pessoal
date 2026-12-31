@@ -18,6 +18,7 @@ import java.time.Instant
 
 class PrumoApplication : Application() {
     val notifier by lazy { Notifier(this) }
+    val quiet by lazy { Quiet(this) }
     val store by lazy { Store(File(filesDir, "rotina.json"), AndroidEffects(this)) }
     val router = Router()
 
@@ -40,6 +41,7 @@ class AndroidEffects(private val app: PrumoApplication) : Effects {
     }
 
     override fun sync(data: AppData, clock: DayClock, now: Instant) {
+        app.quiet.sync(data, now)
         app.notifier.clearSettled(data, clock, now)
         app.notifier.showOngoing(data, clock, now)
         Widgets.update(app, data, clock, now)

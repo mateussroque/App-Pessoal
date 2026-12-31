@@ -85,6 +85,8 @@ interface Host {
     fun openBackup(router: Router)
     /** null = este sistema não tem agenda para ler. */
     val calendar: CalendarSource?
+    /** null = este sistema não deixa um app silenciar o aparelho. */
+    val quiet: QuietControl?
     /** Gesto ou botão de voltar do sistema. */
     @Composable fun OnBack(enabled: Boolean, action: () -> Unit)
 }
@@ -94,6 +96,16 @@ interface CalendarSource {
     suspend fun events(from: Instant, to: Instant): List<CalendarEvent>
 }
 
+/** O Não Perturbe do sistema. Quem liga e desliga é o [Effects], a cada mudança do timer. */
+interface QuietControl {
+    val allowed: Boolean
+    /** Abre a tela do sistema em que a pessoa dá a permissão. */
+    fun ask()
+    /** Dá para escolher por aqui quem pode interromper. Senão, só em [openSystem]. */
+    val picksPeople: Boolean
+    fun openSystem()
+}
+
 enum class Tab(val label: String, val icon: ImageVector, val selected: ImageVector) {
     TODAY("Hoje", Icons.Today, Icons.TodayFill),
     TASKS("Tarefas", Icons.Tasks, Icons.Tasks),
@@ -101,7 +113,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selected: ImageVect
     SUMMARY("Resumo", Icons.Summary, Icons.SummaryFill),
 }
 
-enum class SettingsPage { HOURS, ALERTS, INTEGRATIONS, BACKUP }
+enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, BACKUP }
 
 /** Folha curta, por cima da tela. */
 sealed interface Sheet {

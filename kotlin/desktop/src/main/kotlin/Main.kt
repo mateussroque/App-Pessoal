@@ -24,7 +24,9 @@ import androidx.compose.ui.window.rememberWindowState
 import app.pessoal.rotina.core.APP_NAME
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.PlannedNotification
 import app.pessoal.rotina.core.Wake
+import app.pessoal.rotina.core.quietNow
 import app.pessoal.rotina.core.toJson
 import app.pessoal.rotina.ui.CalendarSource
 import app.pessoal.rotina.ui.Effects
@@ -46,17 +48,22 @@ import kotlin.system.exitProcess
 import kotlinx.coroutines.delay
 
 /** Os avisos saem pelo ícone ao lado do relógio, enquanto o app estiver aberto ou recolhido ali. */
-class DesktopEffects(private val show: (String, String, Boolean) -> Unit) : Effects {
+class DesktopEffects(private val quiet: DesktopQuiet?, private val show: (PlannedNotification) -> Unit) : Effects {
     private var since = Instant.now()
     var wake by mutableStateOf(Instant.now())
         private set
 
     override fun deliver(data: AppData, clock: DayClock, now: Instant) {
-        Wake.due(data, clock, since, now).forEach { show(it.title, it.body, it.quiet) }
+        Wake.due(data, clock, since, now).forEach { n ->
+            if (quiet == null || n.quiet || n.kind == PlannedNotification.Kind.WATER) show(n) else quiet.letThrough { show(n) }
+        }
         since = now
     }
 
-    override fun sync(data: AppData, clock: DayClock, now: Instant) { wake = Wake.next(data, clock, now) }
+    override fun sync(data: AppData, clock: DayClock, now: Instant) {
+        quiet?.sync(data.quietNow(now) != null)
+        wake = Wake.next(data, clock, now)
+    }
 }
 
 object DesktopHost : Host {
@@ -65,6 +72,7 @@ object DesktopHost : Host {
     override val device = "computador"
     override val notificationsOn = true
     override val calendar: CalendarSource? = null
+    override var quiet: DesktopQuiet? = null
     override suspend fun askNotifications() = Unit
 
     override fun saveBackup(store: Store, router: Router) {
@@ -114,8 +122,12 @@ fun main() {
     if (lock == null) { call.writeText(""); exitProcess(0) }
     call.delete()
     val tray = TrayState()
-    val effects = DesktopEffects { title, body, quiet ->
-        tray.sendNotification(Notification(title, body, if (quiet) Notification.Type.None else Notification.Type.Info))
+    val quiet = if (System.getProperty("os.name").startsWith("Windows")) DesktopQuiet(WindowsQuietHours, File(folder, "silencio")).takeIf { it.works } else null
+    DesktopHost.quiet = quiet
+    // Vale também para desligar o computador com o timer correndo.
+    quiet?.let { Runtime.getRuntime().addShutdownHook(Thread(it::close)) }
+    val effects = DesktopEffects(quiet) { n ->
+        tray.sendNotification(Notification(n.title, n.body, if (n.quiet) Notification.Type.None else Notification.Type.Info))
     }
     val store = Store(File(folder, "rotina.json"), effects)
     val router = Router()

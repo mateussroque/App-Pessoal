@@ -92,8 +92,21 @@ jobs:
       - name: Montar o instalador
         run: |
           # Este passo não monta o app Android.
-          ./gradlew :desktop:packageMsi --console=plain
+          ./gradlew :desktop:test --tests QuietTest :desktop:packageMsi --console=plain
           cp desktop/build/compose/binaries/main/msi/*.msi Prumo.msi
+      - name: O programa montado liga o Não Perturbe com o timer
+        shell: pwsh
+        run: |
+          $dir = "$env:APPDATA\Prumo"; New-Item -ItemType Directory -Force $dir | Out-Null
+          $start = [int]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 978307200)
+          Set-Content "$dir\rotina.json" "{`"onboarded`":true,`"blocks`":[],`"quiet`":{`"estudo`":{}},`"session`":{`"title`":`"Estudo`",`"category`":`"estudo`",`"startedAt`":$start,`"plannedSeconds`":1500}}"
+          $app = Start-Process "desktop\build\compose\binaries\main\app\Prumo\Prumo.exe" -PassThru
+          # O arquivo "silencio" só existe enquanto o Windows aceitou o pedido do Prumo.
+          foreach ($i in 1..40) { if (Test-Path "$dir\silencio") { break }; Start-Sleep 1 }
+          $on = Test-Path "$dir\silencio"
+          Stop-Process -Name Prumo -Force -ErrorAction SilentlyContinue
+          if (-not $on) { throw "O Prumo não ligou o Não Perturbe" }
+          "Não Perturbe ligado pelo programa montado"
       - uses: actions/upload-artifact@v4
         with: { name: msi, path: kotlin/Prumo.msi }
   publicar:

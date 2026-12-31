@@ -173,7 +173,9 @@ object Wake {
         val reminder = ReminderPlanner.plan(data, clock, now, limit = 1).firstOrNull()?.date
         // O timer esquecido se encerra uma hora depois do fim.
         val forgotten = data.session?.takeIf { !it.isPaused }?.endDate?.plusSeconds(3601)
-        return (edges + listOfNotNull(turn, reminder, data.session?.restEndsAt, forgotten)).filter { it > now }.min()
+        // No fim do timer, o som do aparelho volta.
+        val end = data.session?.takeIf { !it.isPaused }?.endDate
+        return (edges + listOfNotNull(turn, reminder, data.session?.restEndsAt, end, forgotten)).filter { it > now }.min()
     }
 
     /** Aviso já resolvido, que pode sair da central. */

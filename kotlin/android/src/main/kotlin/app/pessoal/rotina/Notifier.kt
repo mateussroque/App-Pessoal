@@ -39,6 +39,8 @@ class Notifier(private val context: Context) {
         fun channel(id: String, name: String, importance: Int, about: String) = NotificationChannel(id, name, importance).apply {
             description = about
             if (importance == NotificationManager.IMPORTANCE_LOW) setShowBadge(false)
+            // Só tem efeito com a permissão do Não Perturbe: blocos, tarefas e o fim do timer continuam avisando.
+            if (importance == NotificationManager.IMPORTANCE_HIGH && manager.isNotificationPolicyAccessGranted) setBypassDnd(true)
         }
         manager.createNotificationChannels(listOf(
             channel(ROUTINE, "Rotina e tarefas", NotificationManager.IMPORTANCE_HIGH, "Na hora de cada bloco, refeição e tarefa"),

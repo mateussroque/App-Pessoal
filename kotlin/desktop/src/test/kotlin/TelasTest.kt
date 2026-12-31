@@ -77,6 +77,11 @@ class TelasTest {
         shot("foco") { _, r -> r.focus(false) }
         shot("nova-tarefa") { _, r -> r.sheet = Sheet.NewTask }
         shot("ajustes") { _, r -> r.sheet = Sheet.Settings(SettingsPage.HOURS) }
+        DesktopHost.quiet = DesktopQuiet(object : QuietHours { override fun get() = QuietHours.OFF; override fun set(profile: String) = true }, File.createTempFile("silencio", ""))
+        try {
+            shot("windows-foco") { s, r -> s.apply { _, _ -> copy(quiet = mapOf("trabalho" to QuietRule())) }; r.sheet = Sheet.Settings(SettingsPage.QUIET) }
+            shot("windows-timer") { s, r -> s.apply { now, clock -> copy(quiet = mapOf("trabalho" to QuietRule())).startSession("Trabalho", Category.TRABALHO, 50, now, clock) }; r.focus(true) }
+        } finally { DesktopHost.quiet = null }
         shot("editor") { s, r -> r.cover = Cover.EditBlock(s.data.blocks.first { it.title == "Treino" }, 2) }
         shot("editor-tarefa") { s, r -> r.cover = Cover.EditTask(s.data.tasks.first()) }
     }
