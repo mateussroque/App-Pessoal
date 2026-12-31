@@ -1,6 +1,6 @@
 # Instalar no Android e no Windows
 
-Os instaladores saem em [Releases › Prumo para Android e Windows](https://github.com/mateussroque/App-Pessoal/releases/tag/android-windows). Os dois são gratuitos e não vencem.
+Os instaladores saem em [Releases › Prumo para Android e Windows](https://github.com/mateussroque/App-Pessoal/releases/tag/android-windows). Os dois são gratuitos e não vencem. O do Android ainda não foi publicado: falta a [chave de assinatura](#para-quem-mantém-o-projeto-a-chave-do-android).
 
 Cada aparelho guarda os próprios dados. Para levar tudo de um para outro, use **Resumo › Backup**; o arquivo do iPhone também abre aqui.
 

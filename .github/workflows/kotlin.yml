@@ -69,7 +69,7 @@ jobs:
       - name: Capturas no registro
         if: always()
         run: |
-          pip install -q pillow
+          pip install -q --only-binary :all: --require-hashes -r android/requirements.txt
           python3 - <<'PY'
           import base64, glob, io
           from PIL import Image
@@ -122,6 +122,6 @@ jobs:
         run: |
           [ "$TEM_CHAVE" = true ] || rm pronto/Prumo.apk
           gh release delete android-windows --cleanup-tag --yes || true
-          gh release create android-windows pronto/* --target "$GITHUB_SHA" --prerelease \
+          gh release create android-windows pronto/* --target "$GITHUB_SHA" \
             --title "Prumo para Android e Windows (versão ${{ github.run_number }})" \
-            --notes "Passo a passo em docs/INSTALAR-ANDROID-WINDOWS.md."
+            --notes "[Passo a passo](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/INSTALAR-ANDROID-WINDOWS.md)"

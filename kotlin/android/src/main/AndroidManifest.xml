@@ -15,6 +15,7 @@
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Prumo"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="false">
 

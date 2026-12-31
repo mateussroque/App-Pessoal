@@ -40,6 +40,7 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
 import java.nio.channels.FileLock
 import java.time.Duration
 import java.time.Instant
@@ -120,7 +121,7 @@ fun main() {
     // Dois ao mesmo tempo gravariam um por cima do outro: o segundo só pede ao primeiro que apareça.
     lock = RandomAccessFile(File(folder, "aberto.lock"), "rw").channel.tryLock()
     if (lock == null) { call.writeText(""); exitProcess(0) }
-    call.delete()
+    Files.deleteIfExists(call.toPath())
     val tray = TrayState()
     val quiet = if (System.getProperty("os.name").startsWith("Windows")) DesktopQuiet(WindowsQuietHours, File(folder, "silencio")).takeIf { it.works } else null
     DesktopHost.quiet = quiet

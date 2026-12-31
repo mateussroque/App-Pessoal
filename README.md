@@ -2,6 +2,20 @@
 
 App para organizar a rotina de ponta a ponta com uma mão: estudos, treinos, trabalho, refeições e água. Existe para iPhone, Android e Windows.
 
+## Instalar
+
+É gratuito, sem conta e sem servidor: cada pessoa instala o seu, e os dados ficam só no próprio aparelho.
+
+| Aparelho | Baixar | Como instalar | Validade |
+|---|---|---|---|
+| **Windows** 10 ou 11 | [Prumo.msi](https://github.com/mateussroque/App-Pessoal/releases/download/android-windows/Prumo.msi) | [Abrir o arquivo e seguir](docs/INSTALAR-ANDROID-WINDOWS.md#windows-10-ou-11) | Não vence |
+| **iPhone** com iOS 17 ou mais novo | [Prumo.ipa](https://github.com/mateussroque/App-Pessoal/releases/download/instalador/Prumo.ipa) | [Pelo computador, com o seu Apple ID](docs/INSTALAR.md) | Renovar a cada 7 dias |
+| **Android** 8 ou mais novo | Em breve | [Abrir o arquivo no celular](docs/INSTALAR-ANDROID-WINDOWS.md#android-80-ou-mais-novo) | Não vence |
+
+O iPhone é o mais trabalhoso: fora da App Store, a Apple exige assinar o app com um Apple ID, e a assinatura gratuita dura 7 dias. Reserve cerca de uma hora na primeira vez.
+
+Achou um problema? [Abra uma issue](https://github.com/mateussroque/App-Pessoal/issues/new). O repositório é público: não envie seu backup nem prints com dados pessoais.
+
 ## Recursos
 
 - **Hoje:** linha do tempo com blocos da rotina, compromissos do Calendário e tarefas do dia
@@ -17,8 +31,7 @@ App para organizar a rotina de ponta a ponta com uma mão: estudos, treinos, tra
 ## Documentação
 
 - [Mapa do app: fluxo, regras e integrações](docs/PLANO.md)
-- [Como instalar no iPhone pelo Windows](docs/INSTALAR.md) e a [alternativa com o xtool](docs/INSTALAR-XTOOL.md)
-- [Como instalar no Android e no Windows](docs/INSTALAR-ANDROID-WINDOWS.md)
+- Instalação: [iPhone](docs/INSTALAR.md), [Android e Windows](docs/INSTALAR-ANDROID-WINDOWS.md)
 
 ## Tecnologia
 

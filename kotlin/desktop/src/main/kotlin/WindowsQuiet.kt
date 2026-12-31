@@ -9,6 +9,7 @@ import com.sun.jna.ptr.PointerByReference
 import java.awt.Desktop
 import java.io.File
 import java.net.URI
+import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
@@ -60,7 +61,7 @@ class DesktopQuiet(private val hours: QuietHours, private val marker: File) : Qu
     override val allowed = true
     override val picksPeople = false
     override fun ask() = Unit
-    override fun openSystem() { runCatching { Desktop.getDesktop().browse(URI("ms-settings:notifications")) } }
+    override fun openSystem() { try { Desktop.getDesktop().browse(URI("ms-settings:notifications")) } catch (_: Exception) {} }
 
     /** Falso se esta versão do Windows não tiver mais a peça: aí a opção nem aparece. */
     val works: Boolean by lazy { runCatching { line.submit<Boolean> { hours.get() != null }.get(3, TimeUnit.SECONDS) }.getOrDefault(false) }
@@ -74,13 +75,13 @@ class DesktopQuiet(private val hours: QuietHours, private val marker: File) : Qu
         // Já ligamos, ou a pessoa já estava em Não Perturbe por conta própria: não há o que mexer.
         if (marker.exists() || hours.get() != QuietHours.OFF) return
         marker.writeText("")
-        if (!hours.set(QuietHours.PRIORITY)) marker.delete()
+        if (!hours.set(QuietHours.PRIORITY)) Files.deleteIfExists(marker.toPath())
     }
 
     private fun end() {
         if (!marker.exists()) return
         if (hours.get() == QuietHours.PRIORITY) hours.set(QuietHours.OFF)
-        marker.delete()
+        Files.deleteIfExists(marker.toPath())
     }
 
     /** O Windows esconderia também o aviso do Prumo: abre uma brecha só para ele aparecer. */
