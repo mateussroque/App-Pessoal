@@ -31,7 +31,6 @@ struct QuietView: View {
 struct QuietGuide: View {
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
-    @State private var copied = false
     var activity: RotinaCore.Category
 
     private var name: String { FocusMode.shortcut(activity.label) }
@@ -48,15 +47,19 @@ struct QuietGuide: View {
                 Text("No app Ajustes, abra **Foco**, escolha um, como Trabalho, ou crie outro. Marque as pessoas e os apps que ainda podem avisar, e inclua o \(AppInfo.name).")
             }
             Section {
-                step("Abra um atalho novo e dê o nome:")
-                Button { UIPasteboard.general.string = name; copied = true } label: {
-                    LabeledContent { Label(copied ? "Copiado" : "Copiar", systemImage: copied ? "checkmark" : "doc.on.doc").foregroundStyle(.tint) } label: { Text(name).bold().foregroundStyle(Color.primary) }
+                Button { UIPasteboard.general.string = name; openURL(URL(string: "shortcuts://create-shortcut")!) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "plus.square.on.square").foregroundStyle(.tint)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Criar atalho")
+                            Text("Copia o nome e abre o app Atalhos").font(.subheadline).foregroundStyle(Color.secondary)
+                        }
+                    }
                 }
-                .sensoryFeedback(.success, trigger: copied) { $1 }
-                step("Busque a ação **Fim do foco**, do \(AppInfo.name), e toque nela.")
-                step("Busque **Definir Foco** e toque nela. Escolha **Ativar** e o seu Foco.")
-                step("Em **até**, escolha **Hora** e, no lugar da hora, **Fim do foco**.")
-                Button("Criar atalho", systemImage: "plus.square.on.square") { openURL(URL(string: "shortcuts://create-shortcut")!) }
+                step(1, "No alto, toque em **Novo Atalho**, depois em Renomear, e cole **\(name)**.")
+                step(2, "Busque a ação **Fim do foco**, do \(AppInfo.name), e toque nela.")
+                step(3, "Busque **Definir Foco** e toque nela. Escolha **Ativar** e o seu Foco.")
+                step(4, "Em **até**, escolha **Hora** e, no lugar da hora, **Fim do foco**.")
             } header: { Text("2. Crie o atalho") } footer: {
                 if store.data.quiet.keys.contains(where: { $0 != activity.id }) {
                     Text("Mais rápido: no app Atalhos, segure no que você já fez, toque em Duplicar e troque só o nome e o Foco.")
@@ -70,7 +73,13 @@ struct QuietGuide: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func step(_ text: LocalizedStringKey) -> some View { Text(text) }
+    private func step(_ n: Int, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(n)").font(.body.bold()).monospacedDigit().foregroundStyle(.secondary)
+            Text(text)
+        }
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// No timer: diz se o Foco está ligado e, se não, liga com um toque.
