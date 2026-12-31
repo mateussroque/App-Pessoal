@@ -82,3 +82,7 @@ Requer JDK 21 e o SDK do Android. Dentro de `kotlin/`:
 ```
 
 O GitHub Actions também testa e monta os dois instaladores, em [Releases](https://github.com/mateussroque/App-Pessoal/releases/tag/android-windows).
+
+## Licença
+
+[MIT](LICENSE): pode usar, copiar e modificar, mantendo o aviso de autoria. No Android e no Windows, a fonte Google Sans Flex segue a [licença dela](kotlin/ui/FONT-LICENSE.txt), e os ícones Material Symbols, a Apache 2.0.
