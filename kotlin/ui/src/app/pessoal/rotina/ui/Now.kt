@@ -1,4 +1,4 @@
-package app.pessoal.rotina
+package app.pessoal.rotina.ui
 
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.Category
@@ -9,7 +9,6 @@ import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.nextBlock
 import app.pessoal.rotina.core.stepLine
-import app.pessoal.rotina.ui.clockText
 import java.time.Instant
 import java.util.UUID
 

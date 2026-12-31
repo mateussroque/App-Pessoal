@@ -8,6 +8,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontFamily
@@ -32,9 +35,12 @@ import app.pessoal.rotina.ui.CalendarSource
 import app.pessoal.rotina.ui.Effects
 import app.pessoal.rotina.ui.Fonts
 import app.pessoal.rotina.ui.Host
+import app.pessoal.rotina.ui.Now
 import app.pessoal.rotina.ui.PrumoApp
 import app.pessoal.rotina.ui.PrumoTheme
 import app.pessoal.rotina.ui.Router
+import app.pessoal.rotina.ui.SessionAction
+import app.pessoal.rotina.ui.Startup
 import app.pessoal.rotina.ui.Store
 import app.pessoal.rotina.ui.Sync
 import app.pessoal.rotina.ui.DiskFolder
@@ -66,7 +72,13 @@ class DesktopEffects(private val quiet: DesktopQuiet?, private val show: (Planne
         since = now
     }
 
+    /** O que passar o mouse no ícone ao lado do relógio mostra. */
+    var status by mutableStateOf(APP_NAME)
+        private set
+
     override fun sync(data: AppData, clock: DayClock, now: Instant) {
+        val state = Now.of(data, clock, now)
+        status = if (!data.onboarded || state.mode == Now.Mode.FREE) APP_NAME else "${state.title}: ${state.detail}"
         quiet?.sync(data.quietNow(now) != null)
         wake = Wake.next(data, clock, now)
     }
@@ -80,6 +92,8 @@ object DesktopHost : Host {
     override val calendar: CalendarSource? = null
     override var quiet: DesktopQuiet? = null
     override var sync: Sync? = null
+    override var startup: Startup? = null
+    override val shortcuts = SHORTCUTS
     override val cloudFolders: List<Pair<String, String>> by lazy {
         val home = System.getProperty("user.home")
         listOf("iCloud Drive" to "$home/iCloudDrive", "OneDrive" to (System.getenv("OneDrive") ?: "$home/OneDrive"), "Google Drive" to "G:/Meu Drive", "Google Drive" to "G:/My Drive")
@@ -132,15 +146,19 @@ private fun dataFolder(): File {
 /** Presa enquanto o programa viver: sem esta referência, o sistema soltaria a trava. */
 private var lock: FileLock? = null
 
-fun main() {
+fun main(args: Array<String>) {
+    val hidden = WindowsStartup.HIDDEN in args && isTraySupported
     val folder = dataFolder()
     val call = File(folder, "mostrar")
     // Dois ao mesmo tempo gravariam um por cima do outro: o segundo só pede ao primeiro que apareça.
     lock = RandomAccessFile(File(folder, "aberto.lock"), "rw").channel.tryLock()
-    if (lock == null) { call.writeText(""); exitProcess(0) }
+    if (lock == null) { if (!hidden) call.writeText(""); exitProcess(0) }
     Files.deleteIfExists(call.toPath())
     val tray = TrayState()
-    val quiet = if (System.getProperty("os.name").startsWith("Windows")) DesktopQuiet(WindowsQuietHours, File(folder, "silencio")).takeIf { it.works } else null
+    val windows = System.getProperty("os.name").startsWith("Windows")
+    // Só o programa instalado tem um endereço fixo para o Windows abrir.
+    DesktopHost.startup = System.getProperty("jpackage.app-path")?.takeIf { windows }?.let { WindowsStartup(it) }
+    val quiet = if (windows) DesktopQuiet(WindowsQuietHours, File(folder, "silencio")).takeIf { it.works } else null
     DesktopHost.quiet = quiet
     // Vale também para desligar o computador com o timer correndo.
     quiet?.let { Runtime.getRuntime().addShutdownHook(Thread(it::close)) }
@@ -155,7 +173,7 @@ fun main() {
     val icon = ImageIO.read(DesktopHost.javaClass.getResource("/icon.png")).toPainter()
 
     application {
-        var open by remember { mutableStateOf(true) }
+        var open by remember { mutableStateOf(!hidden) }
         var called by remember { mutableIntStateOf(0) }
         val window = rememberWindowState(width = 480.dp, height = 860.dp)
         LaunchedEffect(Unit) {
@@ -170,8 +188,9 @@ fun main() {
             while (Instant.now() < effects.wake) delay(Duration.between(Instant.now(), effects.wake).toMillis().coerceIn(50, 60_000))
             store.refresh()
         }
-        if (isTraySupported) Tray(icon, tray, APP_NAME, onAction = { open = true }) {
+        if (isTraySupported) Tray(icon, tray, effects.status, onAction = { open = true }) {
             Item("Abrir o $APP_NAME") { open = true }
+            store.data.session?.let { Item(if (it.isPaused) "Continuar o timer" else "Pausar o timer") { store.session(SessionAction.TOGGLE_PAUSE) } }
             Item("Registrar água") { store.water() }
             Item("Sair") { exitApplication() }
         }
@@ -179,7 +198,13 @@ fun main() {
             { if (isTraySupported) open = false else exitApplication() }, window, title = APP_NAME, icon = icon,
             onPreviewKeyEvent = { e ->
                 val action = DesktopHost.back.lastOrNull()
-                (e.key == Key.Escape && e.type == KeyEventType.KeyDown && action != null && router.sheet == null).also { if (it) action?.invoke() }
+                when {
+                    e.type != KeyEventType.KeyDown -> false
+                    e.key == Key.Escape && action != null && router.sheet == null -> { action(); true }
+                    // Ctrl + Alt é o AltGr, que digita símbolos.
+                    e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> shortcut(e.key, store, router)
+                    else -> false
+                }
             },
         ) {
             LaunchedEffect(called) { this@Window.window.toFront(); this@Window.window.requestFocus() }

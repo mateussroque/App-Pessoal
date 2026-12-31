@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import app.pessoal.rotina.core.APP_NAME
 import app.pessoal.rotina.core.durationText
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.Category
@@ -77,7 +78,7 @@ fun SummaryScreen(inner: PaddingValues) {
             link(3, Icons.Bell, "Avisos") { router.sheet = Sheet.Settings(SettingsPage.ALERTS) }
             if (host.quiet != null) link(4, Icons.Quiet, "Foco por atividade") { router.sheet = Sheet.Settings(SettingsPage.QUIET) }
             val end = rows - if (host.sync != null) 1 else 0
-            link(end - 3, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa") { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+            link(end - 3, Icons.Settings, integrationsTitle(host)) { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
             if (host.sync != null) link(rows - 3, Icons.Sync, "Sincronizar aparelhos") { router.sheet = Sheet.Settings(SettingsPage.SYNC) }
             link(rows - 2, Icons.Backup, "Backup") { router.sheet = Sheet.Settings(SettingsPage.BACKUP) }
             Cell(rows - 1, rows, onClick = { store.set { copy(leftHanded = !leftHanded) } }, clickLabel = "Trocar") {
@@ -127,6 +128,13 @@ private fun Week() {
 
 private fun Store.set(change: Settings.() -> Settings) = apply { _, _ -> copy(settings = settings.change()) }
 
+private fun integrationsTitle(host: Host) = when {
+    host.startup != null -> "Abrir com o Windows e atalhos"
+    host.shortcuts.isNotEmpty() -> "Atalhos do teclado"
+    host.calendar != null -> "Notificação fixa e agenda"
+    else -> "Notificação fixa"
+}
+
 @Composable
 fun SettingsSheet(page: SettingsPage) {
     val store = LocalStore.current
@@ -167,8 +175,20 @@ fun SettingsSheet(page: SettingsPage) {
                 host.quiet?.let { QuietSettings(it) }
             }
             SettingsPage.INTEGRATIONS -> {
-                SheetTitle(if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa")
-                Section(footer = "Mostra o bloco atual ou o próximo, sem som. O timer aparece mesmo com isto desligado.") {
+                SheetTitle(integrationsTitle(host))
+                host.startup?.let { startup ->
+                    Section(footer = "Fica recolhido ao lado do relógio. Os avisos só chegam com o $APP_NAME aberto.") {
+                        SwitchCell("Abrir com o Windows", startup.on) { startup.turn(it) }
+                    }
+                }
+                if (host.shortcuts.isNotEmpty()) Section("Atalhos do teclado") {
+                    host.shortcuts.forEachIndexed { i, (keys, what) ->
+                        Cell(i, host.shortcuts.size) {
+                            Text(what, Modifier.weight(1f), style = type.bodyLarge)
+                            Text(keys, style = type.titleMedium, color = colors.primary)
+                        }
+                    }
+                } else Section(footer = "Mostra o bloco atual ou o próximo, sem som. O timer aparece mesmo com isto desligado.") {
                     SwitchCell("Rotina sempre à vista", s.islandDay) { store.set { copy(islandDay = it) } }
                 }
                 host.calendar?.let { calendar ->

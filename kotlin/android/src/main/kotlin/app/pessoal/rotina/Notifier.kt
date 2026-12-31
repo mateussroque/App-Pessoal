@@ -11,6 +11,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
+import app.pessoal.rotina.ui.Now
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.BlockStatus
 import app.pessoal.rotina.core.Category
