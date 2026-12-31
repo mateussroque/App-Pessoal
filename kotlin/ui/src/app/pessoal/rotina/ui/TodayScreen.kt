@@ -37,11 +37,16 @@ import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.litros
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.setOff
+import app.pessoal.rotina.core.Shift
+import app.pessoal.rotina.core.fitMissed
+import app.pessoal.rotina.core.move
+import app.pessoal.rotina.core.text
 import app.pessoal.rotina.core.setStatus
 import app.pessoal.rotina.core.status
 import app.pessoal.rotina.core.streak
 import app.pessoal.rotina.core.taskOrder
 import app.pessoal.rotina.core.tasksForToday
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -117,7 +122,17 @@ fun TodayScreen(inner: PaddingValues) {
         Header(now, groups.missed.size + overdue, blocks)
         Notices()
         list("Agora", groups.current)
-        list("Ficou em aberto", groups.missed)
+        if (groups.missed.isNotEmpty()) {
+            val fits = data.fitMissed(now, clock, events.filter { !it.allDay }.map { e ->
+                val start = e.start.atZone(clock.zone).toLocalTime().let { it.hour * 60 + it.minute }
+                start..start + Duration.between(e.start, e.end).toMinutes().toInt()
+            })
+            val count = groups.missed.size + if (fits.isEmpty()) 0 else 1
+            Section("Ficou em aberto") {
+                groups.missed.forEachIndexed { i, e -> EntryRow(e, i, count, events) }
+                if (fits.isNotEmpty()) FitMissed(fits, count - 1, count)
+            }
+        }
         list("A seguir", groups.next)
         list("Dia todo", groups.allDay)
         if (tasks.isNotEmpty()) Section("Tarefas") { tasks.forEachIndexed { i, t -> key(t.id) { TaskRow(t, i, tasks.size) } } }
@@ -133,6 +148,19 @@ fun TodayScreen(inner: PaddingValues) {
             DayOff()
         }
     }
+}
+
+/** Reorganiza o que passou nos horários livres de hoje. Mostra como fica antes de mudar. */
+@Composable
+private fun FitMissed(fits: List<Shift>, index: Int, count: Int) {
+    val store = LocalStore.current
+    var asking by remember { mutableStateOf(false) }
+    Cell(index, count, onClick = { asking = true }) {
+        Icon(Icons.Fit, null, Modifier.padding(horizontal = 8.dp), tint = colors.primary)
+        Text("Encaixar no resto do dia", style = type.bodyLarge, color = colors.primary)
+    }
+    if (asking) OptionsDialog("Encaixar no resto do dia?", "Nos horários livres de hoje, sem mexer no que já está marcado:\n\n${fits.text}",
+        listOf("Encaixar" to { store.apply { now, clock -> move(fits, clock.key(now)) } })) { asking = false }
 }
 
 @Composable

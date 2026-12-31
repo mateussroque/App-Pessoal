@@ -44,6 +44,7 @@ import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.hearTask
+import app.pessoal.rotina.core.freeMinute
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.setTask
 import app.pessoal.rotina.core.taskOrder
@@ -118,10 +119,15 @@ fun TaskRow(task: WorkTask, index: Int, count: Int, showsDay: Boolean = true) {
     }
 }
 
-/** Próxima hora cheia se for hoje; 09:00 nos outros dias. null = o dia está virando, só amanhã. */
+/**
+ * Se for hoje, o próximo horário livre da rotina ou, com o dia cheio, a próxima hora cheia; 09:00 nos outros dias.
+ * null = o dia está virando, só amanhã.
+ */
 private fun suggestedMinute(today: Boolean, store: Store): Int? {
     if (!today) return 9 * 60
-    val hour = store.clock.minute(Instant.now()) / 60
+    val now = store.clock.minute(store.time())
+    store.data.freeMinute(30, (now + 5) % 1440, store.today, store.clock)?.let { return it }
+    val hour = now / 60
     return if ((hour + 1) * 60 == DayClock.CUTOFF_MINUTE) null else (hour + 1) % 24 * 60
 }
 

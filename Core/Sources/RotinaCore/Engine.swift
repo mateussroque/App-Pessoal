@@ -134,11 +134,7 @@ public extension AppData {
 
     /// Adia só neste dia. O que já passou da hora conta a partir de agora.
     mutating func postpone(_ id: UUID, by minutes: Int, on key: DayKey, _ now: Date, _ clock: DayClock) {
-        guard let b = blocks(on: key, clock).first(where: { $0.id == id }) else { return }
-        let nowOrder = key == clock.key(for: now) ? DayClock.order(clock.minute(of: now)) : 0
-        let t = max(DayClock.order(b.startMinute), nowOrder) + minutes
-        let last = 1440 + DayClock.cutoffMinute - 5 // não passa da virada do dia
-        move(id, to: min(last, (t + 4) / 5 * 5) % 1440, on: key)
+        if let m = postponed(id, by: minutes, on: key, now, clock) { move(id, to: m, on: key) }
     }
 
     mutating func move(_ id: UUID, to minute: Int?, on key: DayKey) {

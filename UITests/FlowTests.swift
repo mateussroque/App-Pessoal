@@ -347,6 +347,18 @@ final class FlowTests: XCTestCase {
         let moved = app.buttons.matching(NSPredicate(format: "label CONTAINS '16:30' AND label CONTAINS 'só hoje'")).firstMatch
         XCTAssertTrue(moved.waitForExistence(timeout: 5), "adiar deveria mudar o horário só hoje")
         shot("61-adiado")
+        // O treino uma hora mais tarde encosta no jantar: os dois andam juntos.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Treino' AND label CONTAINS '18:00'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["+1 h"].waitForExistence(timeout: 5))
+        sleep(1)
+        app.buttons["+1 h"].tap()
+        XCTAssertTrue(app.buttons["Empurrar também"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("61b-empurrar")
+        app.buttons["Empurrar também"].tap()
+        let dinner = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Jantar' AND label CONTAINS '20:00' AND label CONTAINS 'só hoje'")).firstMatch
+        XCTAssertTrue(dinner.waitForExistence(timeout: 5), "o jantar deveria andar junto com o treino")
+        shot("61c-empurrado")
 
         app.tabBars.buttons["Rotina"].tap()
         let lunch = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Almoço' AND label CONTAINS '12:30' AND label CONTAINS 'min'")).firstMatch

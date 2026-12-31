@@ -111,13 +111,8 @@ fun AppData.snooze(id: UUID, minutes: Int, key: DayKey, now: Instant): AppData =
 // region Quando o dia sai do plano
 
 /** Adia só neste dia. O que já passou da hora conta a partir de agora. */
-fun AppData.postpone(id: UUID, minutes: Int, key: DayKey, now: Instant, clock: DayClock): AppData {
-    val b = blocksOn(key, clock).firstOrNull { it.id == id } ?: return this
-    val nowOrder = if (key == clock.key(now)) DayClock.order(clock.minute(now)) else 0
-    val t = maxOf(DayClock.order(b.startMinute), nowOrder) + minutes
-    val last = 1440 + DayClock.CUTOFF_MINUTE - 5 // não passa da virada do dia
-    return move(id, minOf(last, (t + 4) / 5 * 5) % 1440, key)
-}
+fun AppData.postpone(id: UUID, minutes: Int, key: DayKey, now: Instant, clock: DayClock): AppData =
+    postponed(id, minutes, key, now, clock)?.let { move(id, it, key) } ?: this
 
 fun AppData.move(id: UUID, minute: Int?, key: DayKey): AppData {
     val original = blocks.firstOrNull { it.id == id }?.startMinute

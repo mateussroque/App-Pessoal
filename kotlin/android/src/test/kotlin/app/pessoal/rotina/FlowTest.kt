@@ -21,9 +21,15 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
+import app.pessoal.rotina.core.AppData
+import app.pessoal.rotina.core.Category
+import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.QuietRule
 import app.pessoal.rotina.core.log
 import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -53,6 +59,36 @@ class FlowTest {
     private fun shot(name: String) {
         val file = File("build/telas").apply { mkdirs() }.resolve("fluxo-$name.png")
         file.outputStream().use { ui.onNode(isRoot()).captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun `quando o dia atrasa`() {
+        // Duas da tarde, qualquer que seja a hora do teste.
+        val old = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT%+d".format(14 - Instant.now().atZone(ZoneOffset.UTC).hour)))
+        try {
+            fun block(title: String, hour: Int, c: Category) = RoutineBlock(title = title, category = c, startMinute = hour * 60, durationMinutes = 60)
+            app.store.apply { _, _ -> AppData(onboarded = true, blocks = listOf(block("Estudo", 8, Category.ESTUDO), block("Treino", 18, Category.TREINO), block("Jantar", 19, Category.REFEICAO))) }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                val today = app.store.today
+                text("Encaixar no resto do dia").performScrollTo().tap()
+                shot("encaixar")
+                text("Encaixar").tap()
+                val study = data.log(today).moves[data.blocks[0].id]!!
+                assertTrue("$study", study in 14 * 60..15 * 60 + 5)
+                ui.onNodeWithText("Encaixar no resto do dia").assertDoesNotExist()
+
+                text("Treino").performScrollTo().tap()
+                text("+30 min").tap()
+                text("Jantar vem logo depois").assertIsDisplayed()
+                shot("empurrar")
+                text("Empurrar também").tap()
+                assertEquals(listOf(18 * 60 + 30, 19 * 60 + 30), data.blocks.drop(1).map { data.log(today).moves[it.id] })
+                // Agora o jantar é o último: muda sem perguntar.
+                text("Jantar").performScrollTo().tap()
+                text("+1 h").tap()
+                assertEquals(20 * 60 + 30, data.log(today).moves[data.blocks[2].id])
+            }
+        } finally { TimeZone.setDefault(old) }
     }
 
     @Test fun `primeiro dia de uso`() {

@@ -10,6 +10,7 @@ struct TodayView: View {
     @State private var notificationsOff = false
     @State private var showDone = false
     @State private var askingOff = false
+    @State private var askingFit = false
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
@@ -20,7 +21,7 @@ struct TodayView: View {
                     Section { header(now, missed: groups.missed.count + overdue) }
                     notices
                     section("Agora", groups.now)
-                    section("Ficou em aberto", groups.missed)
+                    missed(groups.missed, now)
                     section("A seguir", groups.next)
                     section("Dia todo", groups.allDay)
                     tasks
@@ -203,6 +204,27 @@ struct TodayView: View {
 
     @ViewBuilder private func section(_ title: String, _ list: [Entry]) -> some View {
         if !list.isEmpty { Section(title) { ForEach(list) { row($0) } } }
+    }
+
+    /// O que passou, e o convite para reorganizar nos horários livres de hoje. Mostra como fica antes de mudar.
+    @ViewBuilder private func missed(_ list: [Entry], _ now: Date) -> some View {
+        if !list.isEmpty {
+            let clock = store.clock
+            let fits = store.data.fitMissed(now, clock, busy: calendar.events.filter { !$0.allDay }.map { e in
+                let start = clock.minute(of: e.start)
+                return start...start + max(0, Int(e.end.timeIntervalSince(e.start) / 60))
+            })
+            Section("Ficou em aberto") {
+                ForEach(list) { row($0) }
+                if !fits.isEmpty {
+                    Button("Encaixar no resto do dia", systemImage: "arrow.turn.right.down") { askingFit = true }
+                        .confirmationDialog("Encaixar no resto do dia?", isPresented: $askingFit, titleVisibility: .visible) {
+                            Button("Encaixar") { store.apply { d, now, clock in d.move(fits, on: clock.key(for: now)) } }
+                            Button("Cancelar", role: .cancel) {}
+                        } message: { Text("Nos horários livres de hoje, sem mexer no que já está marcado:\n\(shiftsText(fits))") }
+                }
+            }
+        }
     }
 
     @ViewBuilder private func row(_ entry: Entry) -> some View {
