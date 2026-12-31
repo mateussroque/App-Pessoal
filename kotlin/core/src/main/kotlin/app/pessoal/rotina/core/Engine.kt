@@ -103,6 +103,13 @@ fun WorkTask.movable(today: DayKey): Boolean = doneAt == null && repeats == null
 fun AppData.bringForward(today: DayKey): AppData =
     copy(tasks = tasks.map { if (it.movable(today)) it.copy(dueDay = today, dueMinute = null) else it })
 
+/** Desfaz a mudança de dia ou a exclusão destas tarefas. Quem foi concluída nesse meio-tempo continua concluída. */
+fun AppData.restore(before: List<WorkTask>): AppData {
+    val old = before.associateBy { it.id }
+    val here = tasks.map { it.id }.toSet()
+    return copy(tasks = tasks.map { t -> old[t.id]?.let { t.copy(dueDay = it.dueDay, dueMinute = it.dueMinute) } ?: t } + before.filter { it.id !in here })
+}
+
 fun AppData.addTask(title: String, due: DayKey?, now: Instant): AppData {
     val t = title.trim()
     return if (t.isEmpty()) this else copy(tasks = tasks + WorkTask(title = t, dueDay = due, createdAt = now))

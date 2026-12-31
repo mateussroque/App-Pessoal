@@ -31,7 +31,7 @@ struct BlockSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .bottomActions { main(b, status) }
-            .presentationDetents(typeSize.isAccessibilitySize || picking ? [.large] : [.medium, .large])
+            .presentationDetents(typeSize.isAccessibilitySize || picking ? [.large] : [moved(b) && status == nil ? .fraction(0.62) : .medium, .large])
             .solidSheet()
             .presentationDragIndicator(.visible)
             .confirmationDialog(crowding.map { $0.others.count == 1 ? "\($0.others[0].block.title) vem logo depois" : "\($0.others.count) blocos vêm logo depois" } ?? "",
@@ -56,9 +56,12 @@ struct BlockSheet: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var original: Int? { store.data.blocks.first { $0.id == id }?.startMinute }
+    /// Já mudou de horário neste dia: a folha tem uma opção a mais, "Voltar para".
+    private func moved(_ b: RoutineBlock) -> Bool { original != nil && original != b.startMinute }
+
     private func later(_ b: RoutineBlock) -> some View {
-        let original = store.data.blocks.first { $0.id == id }?.startMinute
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(isToday ? "Mais tarde, só hoje" : "Outro horário, só amanhã").font(.subheadline).foregroundStyle(.secondary)
             row {
                 option("+30 min") { postpone(30) }

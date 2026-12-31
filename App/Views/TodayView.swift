@@ -42,6 +42,9 @@ struct TodayView: View {
                 }
                 .animation(.snappy, value: store.data.days)
                 .navigationTitle("Hoje")
+                .safeAreaInset(edge: .bottom, alignment: store.data.settings.leftHanded ? .leading : .trailing, spacing: 0) {
+                    UndoPill().padding(.horizontal, 20).padding(.bottom, router.undo == nil ? 0 : 12)
+                }
                 .nowBarInset()
             }
         }

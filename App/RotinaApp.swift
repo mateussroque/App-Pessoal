@@ -14,6 +14,18 @@ final class Router {
     /// O dia que a pessoa está contando. Fica guardado até a rotina ser salva.
     var story = ""
 
+    /// O que acabou de mudar numa tarefa e como voltar atrás. Some sozinho.
+    struct Undo: Identifiable {
+        let id = UUID()
+        var text: String
+        var action: () -> Void
+    }
+    var undo: Undo?
+    func offerUndo(_ text: String, _ action: @escaping () -> Void) {
+        undo = Undo(text: text, action: action)
+        AccessibilityNotification.Announcement("\(text). Dá para desfazer.").post()
+    }
+
     /// Uma folha por vez para o app inteiro. Trocar o valor troca a folha.
     enum Sheet: Identifiable, Equatable {
         /// Timer: em andamento, mostra a sessão; parado, a escolha de foco livre.

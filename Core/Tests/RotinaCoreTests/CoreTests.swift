@@ -547,9 +547,19 @@ final class CoreTests: XCTestCase {
         let yesterday = clock.adding(-1, to: day), tomorrow = clock.adding(1, to: day)
         d.tasks = [WorkTask(title: "Atrasada", dueDay: yesterday, dueMinute: 600, createdAt: at(8)), WorkTask(title: "Feita", dueDay: yesterday, doneAt: at(8), createdAt: at(8)),
                    WorkTask(title: "Amanhã", dueDay: tomorrow, dueMinute: 600, createdAt: at(8)), WorkTask(title: "Sem data", createdAt: at(8))]
+        let before = d
         d.bringForward(day)
         XCTAssertEqual(d.tasks.map(\.dueDay), [day, yesterday, tomorrow, nil])
         XCTAssertEqual(d.tasks.map(\.dueMinute), [nil, nil, 600, nil])
+
+        d.tasks[0].doneAt = at(9)
+        d.restore(before.movable(day))
+        XCTAssertEqual(d.tasks[0].dueDay, yesterday)
+        XCTAssertEqual(d.tasks[0].dueMinute, 600)
+        XCTAssertEqual(d.tasks[0].doneAt, at(9), "concluir nesse meio-tempo continua valendo")
+        let gone = d.tasks.removeLast()
+        d.restore([gone]); d.restore([gone])
+        XCTAssertEqual(d.tasks.map(\.id), before.tasks.map(\.id), "a apagada volta uma vez só")
 
         var rent = WorkTask(title: "Aluguel", dueDay: yesterday, dueMinute: 480, createdAt: at(8))
         rent.repeats = .monthly

@@ -127,6 +127,18 @@ public extension AppData {
         }
     }
 
+    /// Desfaz a mudança de dia ou a exclusão destas tarefas. Quem foi concluída nesse meio-tempo continua concluída.
+    mutating func restore(_ before: [WorkTask]) {
+        for task in before {
+            if let i = tasks.firstIndex(where: { $0.id == task.id }) {
+                tasks[i].dueDay = task.dueDay
+                tasks[i].dueMinute = task.dueMinute
+            } else {
+                tasks.append(task)
+            }
+        }
+    }
+
     mutating func addTask(_ title: String, due: DayKey?, _ now: Date) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }

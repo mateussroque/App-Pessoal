@@ -241,10 +241,17 @@ class CoreTest {
     @Test fun `atrasadas passam para hoje`() {
         val yesterday = clock.adding(-1, day)
         val tomorrow = clock.adding(1, day)
-        val d = AppData(tasks = listOf(WorkTask(title = "Atrasada", dueDay = yesterday, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Feita", dueDay = yesterday, doneAt = at(8), createdAt = at(8)),
-            WorkTask(title = "Amanhã", dueDay = tomorrow, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Sem data", createdAt = at(8)))).bringForward(day)
+        val before = AppData(tasks = listOf(WorkTask(title = "Atrasada", dueDay = yesterday, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Feita", dueDay = yesterday, doneAt = at(8), createdAt = at(8)),
+            WorkTask(title = "Amanhã", dueDay = tomorrow, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Sem data", createdAt = at(8))))
+        val d = before.bringForward(day)
         assertEquals(listOf(day, yesterday, tomorrow, null), d.tasks.map { it.dueDay })
         assertEquals(listOf(null, null, 600, null), d.tasks.map { it.dueMinute })
+
+        val finished = d.tasks[0].copy(doneAt = at(9))
+        val back = d.copy(tasks = listOf(finished) + d.tasks.drop(1)).restore(listOf(before.tasks[0]))
+        assertEquals(before.tasks[0].copy(doneAt = at(9)), back.tasks[0], "concluir nesse meio-tempo continua valendo")
+        val gone = back.tasks.last()
+        assertEquals(back.tasks, back.copy(tasks = back.tasks.dropLast(1)).restore(listOf(gone)).restore(listOf(gone)).tasks, "a apagada volta uma vez só")
 
         val rent = WorkTask(title = "Aluguel", dueDay = yesterday, dueMinute = 480, createdAt = at(8), repeats = TaskRepeat(months = 1))
         assertEquals(listOf(rent), AppData(tasks = listOf(rent)).bringForward(day).tasks, "a repetida guarda o dia do mês e a hora")

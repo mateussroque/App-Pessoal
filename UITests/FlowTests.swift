@@ -117,6 +117,16 @@ final class FlowTests: XCTestCase {
         app.buttons["Adicionar"].tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Dentista,'")).firstMatch.waitForExistence(timeout: 15))
 
+        // Apagar e desfazer
+        let dentist = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Dentista,'")).firstMatch
+        dentist.swipeLeft()
+        app.buttons["Apagar"].tap()
+        let undo = app.buttons["Desfazer: Tarefa apagada"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "apagar uma tarefa deveria oferecer Desfazer")
+        shot("07e2-desfazer")
+        undo.tap()
+        XCTAssertTrue(dentist.waitForExistence(timeout: 5), "a tarefa apagada deveria voltar")
+
         // Uma que se repete, e o editor dela
         app.buttons["Nova tarefa"].tap()
         XCTAssertTrue(task.waitForExistence(timeout: 5))

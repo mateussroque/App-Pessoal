@@ -83,6 +83,30 @@ struct AddButton: View {
     }
 }
 
+/// "Tarefa apagada · Desfazer", na altura do polegar. Fica alguns segundos.
+struct UndoPill: View {
+    @Environment(Router.self) private var router
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    var body: some View {
+        if let undo = router.undo {
+            Button { undo.action(); router.undo = nil } label: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { Text(undo.text).foregroundStyle(.primary); Text("Desfazer").fontWeight(.semibold) }
+                    Text("Desfazer").fontWeight(.semibold)
+                }
+                .font(.subheadline).lineLimit(1).frame(minHeight: 28)
+            }
+            .secondaryAction()
+            .accessibilityLabel("Desfazer: \(undo.text)")
+            .transition(.opacity)
+            .task(id: undo.id) {
+                try? await Task.sleep(for: .seconds(voiceOver ? 30 : 8))
+                if !Task.isCancelled, router.undo?.id == undo.id { withAnimation { router.undo = nil } }
+            }
+        }
+    }
+}
+
 // MARK: Peças
 
 struct Ring: View {
