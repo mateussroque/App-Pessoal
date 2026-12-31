@@ -24,7 +24,12 @@ final class FocusMode {
     /// Um Foco ligado pelo Prumo que sobrou de um timer encerrado fora do app.
     var leftover: Request?
 
-    @ObservationIgnored private var sent: (request: Request, purpose: Purpose)?
+    @ObservationIgnored private var sent: Sent?
+    private struct Sent {
+        let id = UUID()
+        var request: Request
+        var purpose: Purpose
+    }
     private enum Purpose { case start, stop, test }
     private static let key = "foco"
     private var store: Store { .shared }
@@ -62,9 +67,11 @@ final class FocusMode {
 
     /// O app voltou para a frente.
     func opened() {
+        let waiting = sent?.id
         Task {
             try? await Task.sleep(for: .seconds(1)) // a resposta do atalho chega junto
-            sent = nil
+            if sent?.id == waiting { sent = nil } // voltou sem resposta; um pedido feito depois segue valendo
+            if sent != nil { return }
             if let c = current, c.until <= Date() { current = nil }
             leftover = remaining
         }
@@ -87,7 +94,7 @@ final class FocusMode {
             + ["success", "cancel", "error"].map { .init(name: "x-\($0)", value: "rotinapessoal://atalho/\($0)") }
         c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = c.url else { return }
-        sent = (request, purpose)
+        sent = Sent(request: request, purpose: purpose)
         if await !UIApplication.shared.open(url) {
             sent = nil
             message = "Não consegui abrir o app Atalhos. Confira se ele está instalado."
@@ -96,9 +103,10 @@ final class FocusMode {
 
     /// A volta do app Atalhos.
     func answered(_ result: String) {
-        guard let (request, purpose) = sent else { return }
+        guard let done = sent else { return }
+        let request = done.request
         sent = nil
-        switch (result, purpose) {
+        switch (result, done.purpose) {
         case ("success", .start): current = request
         case ("success", .test):
             store.apply { d, _, _ in if d.quiet[request.activity] == nil { d.quiet[request.activity] = QuietRule() } }
