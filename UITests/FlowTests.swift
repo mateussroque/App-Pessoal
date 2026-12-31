@@ -98,7 +98,11 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Novo bloco"].waitForExistence(timeout: 5))
         shot("13-rotina")
         assertBrandColor(app.buttons["Novo bloco"])
-        app.staticTexts["Treino A"].firstMatch.tap()
+        // A lista passa por trás dos botões de baixo: rola até o bloco ficar acima deles, como uma pessoa faria.
+        let workout = app.staticTexts["Treino A"].firstMatch
+        for _ in 0..<4 where !workout.exists || workout.frame.maxY > app.buttons["Novo bloco"].frame.minY { app.swipeUp(velocity: .slow); sleep(1) }
+        shot("13b-rotina-fim")
+        workout.tap()
         XCTAssertTrue(app.buttons["Salvar"].waitForExistence(timeout: 5))
         shot("14-editar-bloco")
         app.buttons["Salvar"].tap()
