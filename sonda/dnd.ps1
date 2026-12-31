@@ -15,10 +15,23 @@ public static class Dnd {
   public static string Wnf() { ulong n = 0x0D83063EA3BF1C75; uint st; uint size = 4; var b = new byte[4]; int r = NtQueryWnfStateData(ref n, IntPtr.Zero, IntPtr.Zero, out st, b, ref size); return r.ToString("x") + " " + BitConverter.ToInt32(b, 0); }
 }
 "@
-try {
-  "antes: $([Dnd]::Get()) | wnf $([Dnd]::Wnf())"
-  foreach ($p in "PriorityOnly","AlarmsOnly","Unrestricted") {
-    "liga $p : $([Dnd]::Set("Microsoft.QuietHoursProfile.$p"))"
-    foreach ($i in 1..4) { Start-Sleep -Milliseconds 700; "  $([Dnd]::Get()) | wnf $([Dnd]::Wnf())" }
+
+$P = "Microsoft.QuietHoursProfile.PriorityOnly"; $O = "Microsoft.QuietHoursProfile.Unrestricted"
+$w = [Diagnostics.Stopwatch]::StartNew()
+function Watch($want, $ms) {
+  $s = [Diagnostics.Stopwatch]::StartNew(); $last = ""; $line = ""
+  while ($s.ElapsedMilliseconds -lt $ms) {
+    $g = [Dnd]::Get().Split(".")[-1] + "/wnf" + [Dnd]::Wnf().Split(" ")[-1]
+    if ($g -ne $last) { $line += " +$($s.ElapsedMilliseconds)ms=$g"; $last = $g }
+    Start-Sleep -Milliseconds 20
   }
-} catch { "ERRO: $_"; exit 1 }
+  $line
+}
+"primeira leitura $([Dnd]::Get()) em $($w.ElapsedMilliseconds)ms"
+"PRIMEIRO liga: $([Dnd]::Set($P)) $(Watch $P 8000)"
+"PRIMEIRO desliga: $([Dnd]::Set($O)) $(Watch $O 8000)"
+foreach ($gap in 0, 50, 200, 500, 1000, 2000) {
+  $a = [Dnd]::Set($P); Start-Sleep -Milliseconds $gap; $seen = [Dnd]::Get().Split(".")[-1]
+  $b = [Dnd]::Set($O); "liga $a, espera $gap (via $seen), desliga $b :$(Watch $O 4000)"
+  if ([Dnd]::Get() -notmatch "Unrestricted") { "  PERDIDO; repete: $([Dnd]::Set($O)) $(Watch $O 4000)" }
+}
