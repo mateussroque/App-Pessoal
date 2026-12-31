@@ -15,15 +15,14 @@ Pesquisa feita em dezembro de 2026, por páginas da App Store e análises public
 
 | | Prumo | Structured | Tiimo |
 |---|---|---|---|
-| Preço | Grátis, sem anúncio | Parte paga | Parte paga |
-| Conta | Não pede | Opcional | Pede |
+| Preço | Grátis, sem anúncio e sem conta | Parte paga | Parte paga |
 | iPhone, Android e Windows | Sim | iPhone, Android e web | iPhone e web |
 | Contar a rotina falando, sem internet | Sim | IA na versão paga | IA na versão paga |
 | Empurrar o resto do dia quando atrasa | Sim | Não | Não encontramos |
 | Encaixar o que ficou para trás nos horários livres | Sim | Não encontramos | Não encontramos |
 | Tempo próprio em cada passo | Sim | Não | Sim |
 | Liga o Foco ou o Não Perturbe com o timer | Sim | Não encontramos | Não encontramos |
-| Água e refeições junto da rotina | Sim | Não | Não |
+| Água e refeições junto da rotina | Sim | Não encontramos | Não encontramos |
 | Folga sem quebrar a sequência | Sim | Não encontramos | Não encontramos |
 
 ## Onde os outros ainda ganham
