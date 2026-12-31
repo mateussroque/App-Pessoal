@@ -40,6 +40,8 @@ Pesquisa feita em dezembro de 2026, por páginas da App Store e análises public
 4. **Tarefa com o dia no texto:** "Dentista amanhã às 15h" já vira data e lembrete.
 5. **Tarefas que se repetem,** no texto ou no editor. No Structured, é recurso pago.
 6. **Sincronizar sem conta:** por uma pasta da sua própria nuvem.
+7. **Carga no treino:** a última já aparece ao lado do exercício, sem precisar de um app só para isso.
+8. **Corrigir um dia que passou:** esquecer de marcar não estraga a sequência.
 
 ## Outras fontes
 
