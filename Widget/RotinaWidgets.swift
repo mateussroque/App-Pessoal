@@ -34,7 +34,7 @@ struct WaterControl: ControlWidget {
 struct TimerControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "controle-timer") {
-            ControlWidgetButton(action: QuickTimerIntent()) { Label("Timer", systemImage: "timer") }.tint(.prumo)
+            ControlWidgetButton(action: QuickTimerIntent()) { Label("Timer", systemImage: "timer") }.tint(.indigo)
         }
         .displayName("Timer")
         .description("Começa o bloco de agora, pausa e continua.")

@@ -12,13 +12,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { testes: "testDailyFlow", vezes: 2 }
-          - { testes: "testTellTheRoutine", vezes: 3 }
+          - { testes: "testDailyFlow", vezes: 2, fundo: liso }
+          - { testes: "testTellTheRoutine", vezes: 3, fundo: liso }
+          - { testes: "testDailyFlow", vezes: 2, fundo: sem }
+          - { testes: "testTellTheRoutine", vezes: 3, fundo: sem }
     steps:
       - uses: actions/checkout@v4
       - name: Gerar projeto
         run: |
           mkdir -p build
+          [ "${{ matrix.fundo }}" = liso ] || sed -i '' '/^ *\.solidSheet()$/d' App/Views/*.swift
           curl -fsSL --proto '=https' --tlsv1.2 -o build/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
           unzip -q build/xcodegen.zip -d build && build/xcodegen/bin/xcodegen generate
       - name: Testes de interface
