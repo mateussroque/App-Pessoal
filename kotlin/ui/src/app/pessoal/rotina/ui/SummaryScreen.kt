@@ -53,6 +53,7 @@ fun SummaryScreen(inner: PaddingValues) {
     val left = store.data.settings.leftHanded
     Page("Resumo", inner) {
         Week()
+        Section { NavCell(Icons.Rhythm, "Ver as últimas 4 semanas", null, 0, 1) { router.sheet = Sheet.Settings(SettingsPage.MONTH) } }
         Section("Tempo de foco na semana") {
             val now = Instant.now()
             // As de fábrica sempre; as criadas, quando já têm tempo.
@@ -181,6 +182,10 @@ fun SettingsSheet(page: SettingsPage) {
                         }
                     }
                 }
+            }
+            SettingsPage.MONTH -> {
+                SheetTitle("Últimas 4 semanas")
+                MonthPage()
             }
             SettingsPage.SYNC -> {
                 SheetTitle("Sincronizar aparelhos")

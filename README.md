@@ -22,6 +22,7 @@ Achou um problema? [Abra uma issue](https://github.com/mateussroque/App-Pessoal/
 - **Sua rotina, do seu jeito:** uma conversa inicial monta o dia, e você cria as atividades que quiser
 - **Contar falando:** diga ou escreva como é o seu dia e o app monta a rotina, sem internet
 - **Quando atrasa:** empurra o que vem depois e encaixa o que ficou para trás nos horários livres
+- **Seu ritmo:** quatro semanas em uma tela, com o que você cumpre e o horário em que costuma começar
 - **Foco:** timer com pausa, descanso entre séries e passos com tempo próprio
 - **Silêncio:** ao iniciar o timer, liga o Foco do iPhone ou o Não Perturbe do Android e do Windows, nas atividades que você escolher
 - **Sempre à vista:** contagem ao vivo e botões na Ilha Dinâmica do iPhone ou na notificação fixa do Android, sem abrir o app

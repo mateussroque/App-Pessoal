@@ -12,6 +12,7 @@ struct SummaryView: View {
         NavigationStack {
             List {
                 week
+                Section { NavigationLink { MonthView() } label: { Label("Ver as últimas 4 semanas", systemImage: "square.grid.4x3.fill") } }
                 time
                 Section("Ajustes") {
                     Button { Router.shared.reviewing = true } label: {

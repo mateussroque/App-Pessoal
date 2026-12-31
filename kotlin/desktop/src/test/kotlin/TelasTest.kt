@@ -99,6 +99,10 @@ class TelasTest {
             shot("windows-foco") { s, r -> s.apply { _, _ -> copy(quiet = mapOf("trabalho" to QuietRule())) }; r.sheet = Sheet.Settings(SettingsPage.QUIET) }
             shot("windows-timer") { s, r -> s.apply { now, clock -> copy(quiet = mapOf("trabalho" to QuietRule())).startSession("Trabalho", Category.TRABALHO, 50, now, clock) }; r.focus(true) }
         } finally { DesktopHost.quiet = null }
+        shot("mes") { s, r ->
+            s.apply { _, _ -> copy(blocks = blocks.map { if (it.title == "Treino") it.copy(startMinute = 1020) else it }) }
+            r.sheet = Sheet.Settings(SettingsPage.MONTH)
+        }
         val home = File.createTempFile("nuvem", "").apply { delete(); mkdirs() }
         shot("sincronizar", prepare = syncing(home, on = false))
         shot("sincronizando", prepare = syncing(home, on = true))

@@ -133,7 +133,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selected: ImageVect
     SUMMARY("Resumo", Icons.Summary, Icons.SummaryFill),
 }
 
-enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, SYNC, BACKUP }
+enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, SYNC, BACKUP, MONTH }
 
 /** Folha curta, por cima da tela. */
 sealed interface Sheet {
