@@ -221,6 +221,8 @@ public struct ActiveSession: Codable, Equatable, Sendable {
     public var pausedAt: Date?
     public var pausedSeconds: Double = 0
     public var restEndsAt: Date?
+    /// Quanto o timer marcava quando o passo da vez começou.
+    public var stepFrom: Double?
 
     /// Fim previsto se a sessão estiver correndo.
     public var endDate: Date { startedAt.addingTimeInterval(plannedSeconds + pausedSeconds) }

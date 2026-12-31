@@ -166,9 +166,9 @@ fun BlockEditor(original: RoutineBlock, weekday: Int, onClose: () -> Unit) {
                 when (it) { null -> "Nenhum"; 0 -> "Na hora"; else -> "$it min antes" }
             }, 3, 4) { block = block.copy(reminderLead = it) }
         }
-        if (block.category.hasTimer) Section(if (block.category == Category.TREINO) "Exercícios" else "Passos", "Um por linha. Aparecem para marcar durante o timer.") {
+        if (block.category.hasTimer) Section(if (block.category == Category.TREINO) "Exercícios" else "Passos", "Um por linha. Aparecem para marcar durante o timer. Com o tempo no texto, como “Alongar 5 min”, o passo avisa quando acaba e passa ao próximo.") {
             OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 10, shape = RoundedCornerShape(24.dp),
-                placeholder = { Text(if (block.category == Category.TREINO) "Supino 4x10\nRemada 4x10" else "Um item por linha") })
+                placeholder = { Text(if (block.category == Category.TREINO) "Aquecer 5 min\nSupino 4x10" else "Um item por linha") })
         }
         if (exists) Section {
             SwitchCell("Bloco ativo", block.isActive, 0, 2) { block = block.copy(isActive = it) }

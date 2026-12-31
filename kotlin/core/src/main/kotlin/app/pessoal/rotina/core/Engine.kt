@@ -170,7 +170,7 @@ fun AppData.startSession(
 }
 
 fun AppData.startSession(block: RoutineBlock, now: Instant, clock: DayClock): AppData =
-    startSession(block.title, block.category, block.focusMinutes, now, clock, block.id)
+    startSession(block.title, block.category, block.focusMinutes, now, clock, block.id).let { d -> d.copy(session = d.session!!.copy(plannedSeconds = block.timerSeconds)) }
 
 fun AppData.togglePause(now: Instant): AppData {
     val s = session ?: return this

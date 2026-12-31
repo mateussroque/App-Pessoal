@@ -10,6 +10,7 @@ import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.appDataFromJson
 import app.pessoal.rotina.core.addWater
+import app.pessoal.rotina.core.advanceSteps
 import app.pessoal.rotina.core.closeForgottenSession
 import app.pessoal.rotina.core.endSession
 import app.pessoal.rotina.core.extendSession
@@ -68,7 +69,7 @@ class Store(private val file: File, private val effects: Effects, private val no
         val now = time()
         val clock = clock
         effects.deliver(data, clock, now)
-        val next = data.closeForgottenSession(now, clock).change(now, clock).refreshPlan(now, clock)
+        val next = data.closeForgottenSession(now, clock).advanceSteps(now, clock).change(now, clock).refreshPlan(now, clock)
         if (next != data) {
             val old = data
             data = next

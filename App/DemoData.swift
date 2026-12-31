@@ -38,7 +38,7 @@ enum DemoData {
             d.blocks = [
                 RoutineBlock(title: "Café da manhã", category: .refeicao, startMinute: t(-180), durationMinutes: 30),
                 RoutineBlock(title: "Prioridades do trabalho", category: .trabalho, startMinute: t(-120), durationMinutes: 50),
-                RoutineBlock(title: "Estudo", category: .estudo, startMinute: t(-10), durationMinutes: 50, steps: ["Revisar anotações", "Resolver exercícios"]),
+                RoutineBlock(title: "Estudo", category: .estudo, startMinute: t(-10), durationMinutes: 50, steps: ["Revisar anotações 10 min", "Resolver exercícios 30 min"]),
                 RoutineBlock(title: "Almoço", category: .refeicao, startMinute: t(60), durationMinutes: 45),
                 RoutineBlock(title: "Treino A", category: .treino, startMinute: t(120), durationMinutes: 60, steps: ["Supino 4x10", "Remada 4x10", "Ombro 3x12"]),
             ]
@@ -59,7 +59,7 @@ enum DemoData {
             d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: Set(RotinaCore.Category.builtIn))
             for i in d.blocks.indices {
                 d.blocks[i].weekdays = Set(1...7)
-                if d.blocks[i].category == .treino { d.blocks[i].steps = ["Supino 4x10", "Remada 4x10", "Ombro 3x12"] }
+                if d.blocks[i].category == .treino { d.blocks[i].steps = ["Aquecer 5 min", "Supino 4x10", "Remada 4x10"] }
             }
             let today = clock.key(for: now)
             for back in (0...6).reversed() {

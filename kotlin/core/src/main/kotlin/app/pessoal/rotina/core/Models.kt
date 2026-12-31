@@ -152,6 +152,8 @@ data class ActiveSession(
     val pausedAt: Instant? = null,
     val pausedSeconds: Double = 0.0,
     val restEndsAt: Instant? = null,
+    /** Quanto o timer marcava quando o passo da vez começou. */
+    val stepFrom: Double? = null,
 ) {
     /** Fim previsto se a sessão estiver correndo. */
     val endDate: Instant get() = startedAt.plusSec(plannedSeconds + pausedSeconds)

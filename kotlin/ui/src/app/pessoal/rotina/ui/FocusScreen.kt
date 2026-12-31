@@ -68,6 +68,8 @@ import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.startRest
 import app.pessoal.rotina.core.startSession
+import app.pessoal.rotina.core.stepClock
+import app.pessoal.rotina.core.tapStep
 import app.pessoal.rotina.core.toggleStep
 import java.time.Duration
 import java.time.Instant
@@ -119,7 +121,7 @@ fun FocusScreen(onClose: () -> Unit) {
                 }
                 QuietChip(s, over)
                 Dial(s, now, rest, over, dial)
-                Steps(s)
+                Steps(s, now)
             }
             Controls(s, over, ending = s.remaining(now) <= 300, onClose)
         }
@@ -188,18 +190,23 @@ private fun Dial(s: ActiveSession, now: Instant, rest: Instant?, over: Boolean, 
 }
 
 @Composable
-private fun Steps(s: ActiveSession) {
+private fun Steps(s: ActiveSession, now: Instant) {
     val store = LocalStore.current
     val block = store.data.blocks.firstOrNull { it.id == s.blockID } ?: return
     if (block.steps.isEmpty()) return
     val day = store.clock.key(s.startedAt)
     val done = store.data.log(day).stepsDone[block.id].orEmpty()
+    val current = if (s.isOver(now)) null else store.data.stepClock(now, store.clock)
+    // O tempo do passo acabou com a tela aberta: marca e passa ao próximo na hora.
+    LaunchedEffect(current?.remaining == 0.0) { if (current?.remaining == 0.0) store.refresh() }
     Section(modifier = Modifier.widthIn(max = 560.dp).padding(bottom = 16.dp)) {
         block.steps.forEachIndexed { i, step ->
-            fun toggle() = store.apply { _, _ -> toggleStep(block.id, i, day) }
+            fun toggle() = store.apply { now, clock -> if (session == null) toggleStep(block.id, i, day) else tapStep(i, now, clock) }
             Cell(i, block.steps.size, onClick = ::toggle, clickLabel = "Marcar") {
                 Handed(target = { Check(step, i in done, accents.of(s.category), onToggle = ::toggle) }) {
-                    Text(step, Modifier.weight(1f), style = type.bodyLarge, color = if (i in done) colors.onSurfaceVariant else colors.onSurface)
+                    val now = i == current?.index
+                    Text(step, Modifier.weight(1f), style = if (now) type.titleMedium else type.bodyLarge, color = if (i in done) colors.onSurfaceVariant else colors.onSurface)
+                    if (now) current?.remaining?.let { Text(clockText(it), style = type.titleLarge.tabular(), color = accents.of(s.category)) }
                 }
             }
         }

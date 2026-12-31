@@ -130,7 +130,12 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           [ "$TEM_CHAVE" = true ] || rm pronto/Prumo.apk
-          gh release delete android-windows --cleanup-tag --yes || true
-          gh release create android-windows pronto/* --target "$GITHUB_SHA" \
-            --title "Prumo para Android e Windows (versão ${{ github.run_number }})" \
-            --notes "[Passo a passo](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/INSTALAR-ANDROID-WINDOWS.md)"
+          TITULO="Prumo para Android e Windows (versão ${{ github.run_number }})"
+          NOTAS="[Passo a passo](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/INSTALAR-ANDROID-WINDOWS.md). Feito do código em ${GITHUB_SHA:0:7}."
+          # Troca os arquivos no lugar: se algo falhar, o instalador anterior continua lá.
+          if gh release view android-windows > /dev/null 2>&1; then
+            gh release upload android-windows pronto/* --clobber
+            gh release edit android-windows --title "$TITULO" --notes "$NOTAS"
+          else
+            gh release create android-windows pronto/* --title "$TITULO" --notes "$NOTAS"
+          fi

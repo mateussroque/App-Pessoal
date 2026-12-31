@@ -58,7 +58,7 @@ class TelasTest {
     }
     @Test fun timer() {
         at(18 * 60 + 5)
-        val run: (Store, Router) -> Unit = { s, r -> s.start(s.data.blocks.first { it.title == "Treino" }); s.apply { _, _ -> copy(session = session!!.copy(startedAt = session!!.startedAt.minusSeconds(1300))) }; r.focus(true) }
+        val run: (Store, Router) -> Unit = { s, r -> s.start(s.data.blocks.first { it.title == "Treino" }); s.apply { _, _ -> copy(session = session!!.copy(startedAt = session!!.startedAt.minusSeconds(130))) }; r.focus(true) }
         shot("timer", prepare = run); shot("timer-escuro", dark = true, prepare = run); shot("timer-fonte", scale = 1.6f, prepare = run)
         shot("timer-pausado") { s, r -> run(s, r); s.session(SessionAction.TOGGLE_PAUSE) }
         shot("barra") { s, r -> run(s, r); r.cover = null }

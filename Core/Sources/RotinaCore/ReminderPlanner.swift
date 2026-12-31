@@ -2,7 +2,7 @@ import Foundation
 
 public struct PlannedNotification: Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case block, meal, check, followUp, water, task, morning, evening, sessionEnd, restEnd, paused, signature, renew
+        case block, meal, check, followUp, water, task, morning, evening, sessionEnd, restEnd, stepEnd, paused, signature, renew
     }
     public var kind: Kind
     public var date: Date
@@ -39,7 +39,7 @@ public enum ReminderPlanner {
             water += waterReminders(data, clock, key, isToday: offset == 0, now: now)
         }
         main += snoozed(data, today)
-        main += session(data, today, now)
+        main += session(data, today, clock)
         main = main.filter { $0.date > now }
 
         // Água cede a vez quando outro aviso toca a menos de 10 minutos.
@@ -174,7 +174,7 @@ public enum ReminderPlanner {
         }
     }
 
-    private static func session(_ data: AppData, _ today: DayKey, _ now: Date) -> [PlannedNotification] {
+    private static func session(_ data: AppData, _ today: DayKey, _ clock: DayClock) -> [PlannedNotification] {
         guard let s = data.session else { return [] }
         if let p = s.pausedAt {
             return [.init(kind: .paused, date: p.addingTimeInterval(900), title: "\(s.title) está em pausa",
@@ -186,6 +186,11 @@ public enum ReminderPlanner {
         ]
         if let r = s.restEndsAt, r < s.endDate {
             out.append(.init(kind: .restEnd, date: r, title: "Descanso acabou", body: "Próxima série.", target: nil, day: today, session: s.startedAt))
+        }
+        // O que acaba junto com o timer já tem o aviso dele.
+        for (at, next) in data.stepEnds(clock) where at < s.endDate.addingTimeInterval(-5) {
+            out.append(.init(kind: .stepEnd, date: at, title: next ?? "Passos concluídos", body: next == nil ? s.title : "Próximo passo de \(s.title)",
+                             target: nil, day: today, session: s.startedAt))
         }
         return out
     }

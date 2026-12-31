@@ -109,7 +109,12 @@ jobs:
         with: { name: Prumo }
       - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
-          gh release delete instalador --cleanup-tag --yes || true
-          gh release create instalador Prumo.ipa --target "$GITHUB_SHA" \
-            --title "Prumo (versão ${{ github.run_number }})" \
-            --notes "Instalador para iPhone com iOS 17 ou mais novo. [Passo a passo](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/INSTALAR.md)"
+          TITULO="Prumo (versão ${{ github.run_number }})"
+          NOTAS="Instalador para iPhone com iOS 17 ou mais novo. [Passo a passo](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/INSTALAR.md). Feito do código em ${GITHUB_SHA:0:7}."
+          # Troca o arquivo no lugar: se algo falhar, o instalador anterior continua lá.
+          if gh release view instalador > /dev/null 2>&1; then
+            gh release upload instalador Prumo.ipa --clobber
+            gh release edit instalador --title "$TITULO" --notes "$NOTAS"
+          else
+            gh release create instalador Prumo.ipa --title "$TITULO" --notes "$NOTAS"
+          fi

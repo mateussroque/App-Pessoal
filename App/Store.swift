@@ -54,6 +54,7 @@ final class Store {
         var next = data
         let now = Date()
         next.closeForgottenSession(now, clock)
+        next.advanceSteps(now, clock)
         change(&next, now, clock)
         next.refreshPlan(now, clock)
         if next != data {

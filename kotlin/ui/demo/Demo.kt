@@ -6,7 +6,7 @@ import java.time.Instant
 /** Dia comum com seis dias de histórico, só para testes e imagens. Os dados são inventados. */
 fun demoDay(now: Instant, clock: DayClock): AppData {
     val blocks = starterBlocks(390, 1350, Category.builtIn.toSet()).map {
-        it.copy(weekdays = (1..7).toSet(), steps = if (it.category == Category.TREINO) listOf("Supino 4x10", "Remada 4x10", "Ombro 3x12") else emptyList())
+        it.copy(weekdays = (1..7).toSet(), steps = if (it.category == Category.TREINO) listOf("Aquecer 5 min", "Supino 4x10", "Remada 4x10") else emptyList())
     }
     var d = AppData(onboarded = true, blocks = blocks)
     val today = clock.key(now)

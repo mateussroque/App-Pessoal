@@ -197,6 +197,7 @@ public extension AppData {
     mutating func startSession(block: RoutineBlock, _ now: Date, _ clock: DayClock) {
         startSession(title: block.title, category: block.category, minutes: block.focusMinutes,
                      blockID: block.id, now, clock)
+        session?.plannedSeconds = block.timerSeconds
     }
 
     mutating func togglePause(_ now: Date) {

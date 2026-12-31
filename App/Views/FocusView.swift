@@ -70,7 +70,7 @@ private struct RunningView: View {
                     }
                     .padding(.top, 36)
                     dial(now, over: over, rest: rest)
-                    steps
+                    steps(now, over: over)
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 20)
             }
@@ -102,17 +102,26 @@ private struct RunningView: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var steps: some View {
+    @ViewBuilder private func steps(_ now: Date, over: Bool) -> some View {
         if let id = session.blockID, let b = store.data.blocks.first(where: { $0.id == id }), !b.steps.isEmpty {
             let key = store.clock.key(for: session.startedAt)
             let done = store.data.log(key).stepsDone[id] ?? []
+            let current = over ? nil : store.data.stepClock(now, store.clock)
             VStack(spacing: 0) {
                 ForEach(Array(b.steps.enumerated()), id: \.offset) { i, step in
                     HandRow {
-                        Text(step).foregroundStyle(done.contains(i) ? .secondary : .primary).frame(maxWidth: .infinity, alignment: .leading)
+                        HStack {
+                            Text(step).foregroundStyle(done.contains(i) ? .secondary : .primary).fontWeight(i == current?.index ? .semibold : .regular)
+                            Spacer(minLength: 8)
+                            if i == current?.index, let left = current?.remaining {
+                                Text(clockText(left)).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(b.category.tint)
+                                    .contentTransition(.numericText(countsDown: true))
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
                     } target: {
                         CheckButton(label: step, done: done.contains(i), color: b.category.tint) {
-                            store.apply { d, _, _ in d.toggleStep(id, i, on: key) }
+                            store.apply { d, now, clock in d.tapStep(i, now, clock) }
                         }
                     }
                     if i < b.steps.count - 1 { Divider() }
@@ -120,6 +129,9 @@ private struct RunningView: View {
             }
             .padding(.horizontal, 16)
             .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
+            // O tempo do passo acabou com a tela aberta: marca e passa ao próximo na hora.
+            .onChange(of: current?.remaining == 0) { _, ended in if ended { store.refresh() } }
+            .sensoryFeedback(.success, trigger: done)
         }
     }
 
