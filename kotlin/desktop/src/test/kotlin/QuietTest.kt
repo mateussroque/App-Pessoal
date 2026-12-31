@@ -47,6 +47,21 @@ class QuietTest {
         assertEquals(listOf("PriorityOnly", "Unrestricted", "PriorityOnly", "Unrestricted"), pc.log)
     }
 
+    @Test fun `se o Windows nao responder, tenta de novo depois`() {
+        val pc = Fake(QuietHours.PRIORITY); val file = marker().apply { writeText("") }
+        var broken = true
+        val shaky = object : QuietHours {
+            override fun get() = if (broken) null else pc.get()
+            override fun set(profile: String) = !broken && pc.set(profile)
+        }
+        val quiet = DesktopQuiet(shaky, file)
+        quiet.sync(false); Thread.sleep(200)
+        assertTrue(file.exists())
+        broken = false
+        quiet.sync(false); quiet.close()
+        assertEquals(QuietHours.OFF, pc.profile); assertFalse(file.exists())
+    }
+
     @Test fun `depois de uma queda, a proxima abertura devolve o som`() {
         val pc = Fake(QuietHours.PRIORITY); val file = marker().apply { writeText("") }
         DesktopQuiet(pc, file).apply { sync(false) }.close()

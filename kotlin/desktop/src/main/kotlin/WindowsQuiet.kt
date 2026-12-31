@@ -1,10 +1,13 @@
 import app.pessoal.rotina.ui.QuietControl
 import com.sun.jna.Function
+import com.sun.jna.Memory
 import com.sun.jna.Pointer
 import com.sun.jna.WString
 import com.sun.jna.platform.win32.Guid.GUID
 import com.sun.jna.platform.win32.Ole32
 import com.sun.jna.platform.win32.WTypes
+import com.sun.jna.ptr.IntByReference
+import com.sun.jna.ptr.LongByReference
 import com.sun.jna.ptr.PointerByReference
 import java.awt.Desktop
 import java.io.File
@@ -51,12 +54,35 @@ object WindowsQuietHours : QuietHours {
         if (call(self, 3, text) != 0) null else text.value?.let { p -> p.getWideString(0).also { Ole32.INSTANCE.CoTaskMemFree(p) } }
     }
 
-    /** O Windows aceita o pedido e troca um pouco depois. Espera a troca, para a próxima leitura não ver o estado antigo. */
+    /**
+     * O Windows responde "ok" na hora, mas só aplica entre 30 ms e 2 s depois, e desfaz um pedido que chegue nesse meio.
+     * Por isso só termina quando a troca valeu de verdade, e pede de novo se ela for desfeita.
+     */
     override fun set(profile: String): Boolean {
-        val accepted = use { self -> call(self, 4, WString(profile)) == 0 } ?: false
-        if (accepted) for (i in 1..60) { if (get() == profile) break; Thread.sleep(50) }
-        return accepted
+        repeat(4) {
+            if (use { self -> call(self, 4, WString(profile)) == 0 } == true && settled(profile)) return true
+            Thread.sleep(250)
+        }
+        return get() == profile
     }
+
+    private fun settled(profile: String): Boolean {
+        fun right() = get() == profile && (silenced() ?: (profile != QuietHours.OFF)) == (profile != QuietHours.OFF)
+        val limit = System.nanoTime() + 3_000_000_000
+        while (System.nanoTime() < limit) {
+            if (right()) { Thread.sleep(150); if (right()) return true }
+            Thread.sleep(30)
+        }
+        return false
+    }
+
+    /** O estado em vigor, não o último pedido. null se esta versão do Windows não contar. */
+    private fun silenced(): Boolean? = runCatching {
+        val value = Memory(4)
+        val failed = Function.getFunction("ntdll", "NtQueryWnfStateData")
+            .invokeInt(arrayOf(LongByReference(0x0D83063EA3BF1C75), null, null, IntByReference(), value, IntByReference(4)))
+        if (failed != 0) null else value.getInt(0) != 0
+    }.getOrNull()
 }
 
 /** Liga o Não Perturbe com o timer e devolve como estava. [marker] lembra, mesmo se o computador cair, que fomos nós que ligamos. */
@@ -85,7 +111,9 @@ class DesktopQuiet(private val hours: QuietHours, private val marker: File) : Qu
 
     private fun end() {
         if (!marker.exists()) return
-        if (hours.get() == QuietHours.PRIORITY) hours.set(QuietHours.OFF)
+        // Sem resposta do Windows, a marca fica: a próxima atualização tenta de novo, para nunca sobrar silêncio.
+        val now = hours.get() ?: return
+        if (now == QuietHours.PRIORITY && !hours.set(QuietHours.OFF)) return
         Files.deleteIfExists(marker.toPath())
     }
 
