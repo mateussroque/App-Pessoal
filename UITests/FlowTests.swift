@@ -164,9 +164,7 @@ final class FlowTests: XCTestCase {
         shot("14-editar-bloco")
         app.buttons["Salvar"].tap()
         sleep(1)
-        app.swipeDown() // depois de rolar, a barra de abas fica recolhida
-        XCTAssertTrue(app.tabBars.buttons["Resumo"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Resumo"].tap()
+        openTab("Resumo")
         sleep(1)
         shot("15-resumo")
 
@@ -183,7 +181,7 @@ final class FlowTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(6)
         shot("20-ilha-compacta")
-        expandIsland(until: "Pausar")
+        expandIsland(until: "Pausar", tries: 10) // o simulador lento leva mais de um minuto para mostrar a Ilha
         shot("21-ilha-expandida")
         let pause = springboard.buttons["Pausar"]
         XCTAssertTrue(pause.waitForExistence(timeout: 5), "a Ilha deveria mostrar os controles da sessão")
@@ -283,9 +281,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Com PC"].waitForExistence(timeout: 15))
         shot("92-sincronizando")
         app.navigationBars.buttons.firstMatch.tap()
-        // Ao rolar, a barra de abas encolhe; voltar para cima a abre de novo.
-        for _ in 0..<4 where !app.tabBars.buttons["Rotina"].exists { app.swipeDown(); sleep(1) }
-        app.tabBars.buttons["Rotina"].tap()
+        openTab("Rotina")
         let violin = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Violão'")).firstMatch
         for _ in 0..<5 where !violin.exists { app.swipeUp(); sleep(1) }
         XCTAssertTrue(violin.exists, "o bloco do computador precisa chegar ao iPhone")
@@ -481,8 +477,16 @@ final class FlowTests: XCTestCase {
     }
 
     /// O simulador lento às vezes ignora o primeiro toque longo.
-    private func expandIsland(until button: String? = nil) {
-        for _ in 0..<3 {
+    /// Depois de rolar, a barra de abas encolhe; voltar para cima a abre de novo.
+    private func openTab(_ name: String) {
+        let tab = app.tabBars.buttons[name]
+        for _ in 0..<5 where !tab.waitForExistence(timeout: 2) { app.swipeDown() }
+        XCTAssertTrue(tab.exists, "a aba \(name) deveria voltar ao rolar para cima")
+        tab.tap()
+    }
+
+    private func expandIsland(until button: String? = nil, tries: Int = 3) {
+        for _ in 0..<tries {
             springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
             guard let button, !springboard.buttons[button].waitForExistence(timeout: 5) else { return }
         }
