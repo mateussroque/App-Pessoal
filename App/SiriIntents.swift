@@ -64,10 +64,13 @@ struct AddTaskIntent: AppIntent {
             d.addTask(told.title, due: told.day ?? store.today, now)
             d.tasks[d.tasks.count - 1].dueMinute = told.minute
             d.tasks[d.tasks.count - 1].important = told.important
+            d.tasks[d.tasks.count - 1].repeats = told.repeats
         }.value
         let day = store.clock.midnight(told.day ?? store.today).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR))
         let when = (told.day ?? store.today) == store.today ? "hoje" : day
-        return .result(dialog: "Tarefa para \(when)\(told.minute.map { ", às \(hhmm($0))" } ?? ""): \(told.title).")
+        let time = told.minute.map { ", às \(hhmm($0))" } ?? ""
+        let again = told.repeats.map { ". Repete: \($0.text.lowercased())" } ?? ""
+        return .result(dialog: "Tarefa para \(when)\(time): \(told.title)\(again).")
     }
 }
 
