@@ -63,8 +63,10 @@ struct RotinaApp: App {
         }
         .backgroundTask(.appRefresh(Self.refreshID)) {
             await scheduleRefresh()
-            await FolderSync.shared.sync()
+            // Os lembretes primeiro: a nuvem pode demorar mais que o tempo que o iOS dá.
             await Store.shared.refresh().value
+            await FolderSync.shared.sync()
+            await Store.shared.settle()
         }
     }
 

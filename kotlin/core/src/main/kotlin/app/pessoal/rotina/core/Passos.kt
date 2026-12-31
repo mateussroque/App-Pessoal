@@ -4,14 +4,21 @@ import java.time.Instant
 
 // Passos com tempo próprio. Mesmas regras de Core/Sources/RotinaCore/Steps.swift.
 
-private val TIME = Regex("""(\d{1,3})\s*(horas?|h|minutos?|min|segundos?|seg|s)(?!\p{L})""", RegexOption.IGNORE_CASE)
+private val TIME = Regex("""(\d{1,3})\s*(horas?|h|minutos?|min|segundos?|seg|s)(?:(\d{2})(?!\d)|\s*(?:e\s+)?(\d{1,2})\s*(minutos?|min|segundos?|seg|s))?(?!\p{L})""", RegexOption.IGNORE_CASE)
+/** Depois destas palavras vem a hora do relógio: "ligar às 18h". */
+private val CLOCK_WORDS = setOf("às", "as", "das", "até", "ate", "à", "a", "ao")
+private const val LONGEST = 4 * 3600
+private fun unit(text: String) = when (text.first().lowercaseChar()) { 'h' -> 3600; 'm' -> 60; else -> 1 }
 
-/** "Alongar 5 min" = 300. "Prancha 3x 30 s" não: são séries, e quem conta é a pessoa. */
+/** "Alongar 5 min" = 300, "Caminhar 1h30" = 5400. "Prancha 3x 30 s" não: são séries, e quem conta é a pessoa. */
 fun stepSeconds(step: String): Int? = TIME.findAll(step).firstNotNullOfOrNull { m ->
-    val before = step.substring(0, m.range.first).trimEnd().lastOrNull()
-    if (before != null && (before.isDigit() || before in "xX×.,:")) return@firstNotNullOfOrNull null
-    val n = m.groupValues[1].toInt()
-    when (m.groupValues[2].first().lowercaseChar()) { 'h' -> n * 3600; 'm' -> n * 60; else -> n }.takeIf { it > 0 }
+    val before = step.substring(0, m.range.first).trimEnd()
+    if (before.isNotEmpty() && (before.last().isDigit() || before.last() in "xX×.,:")) return@firstNotNullOfOrNull null
+    val big = unit(m.groupValues[2])
+    if (big == 3600 && before.takeLastWhile { it.isLetter() }.lowercase() in CLOCK_WORDS) return@firstNotNullOfOrNull null
+    val small = if (m.groupValues[5].isEmpty()) big / 60 else unit(m.groupValues[5]).takeIf { it < big } ?: 0
+    val rest = (m.groupValues[3] + m.groupValues[4]).toIntOrNull() ?: 0
+    (m.groupValues[1].toInt() * big + rest * small).takeIf { it in 1..LONGEST }
 }
 
 /** O passo da vez no timer. [remaining] e [total] só existem quando ele tem tempo próprio. */

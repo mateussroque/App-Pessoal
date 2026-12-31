@@ -17,7 +17,9 @@ class PassosTest {
 
     @Test fun `tempo no texto do passo`() {
         val cases = mapOf("Alongar 5 min" to 300, "Prancha 30s" to 30, "10 minutos de leitura" to 600, "Yoga 1h" to 3600, "Pausa 45 seg" to 45,
-            "Supino 4x10" to null, "Prancha 3x30s" to null, "Prancha 3 x 30 s" to null, "Correr 5 km" to null, "Ver 2 séries" to null, "Bater 0 min" to null, "Descanso 1,5 min" to null, "Sentar 20 MIN" to 1200)
+            "Supino 4x10" to null, "Prancha 3x30s" to null, "Prancha 3 x 30 s" to null, "Correr 5 km" to null, "Ver 2 séries" to null, "Bater 0 min" to null, "Descanso 1,5 min" to null, "Sentar 20 MIN" to 1200,
+            "Ligar às 18h" to null, "Ligar às 2h" to null, "Remédio 8h" to null, "Caminhada de 1h" to 3600, "Caminhar 1h30" to 5400, "Caminhar 1h30min" to 5400,
+            "Yoga 1 h e 15 min" to 4500, "Prancha 1 min 30 s" to 90, "Prancha 1min30" to 90, "Ler 30 min 2 capítulos" to 1800)
         for ((text, seconds) in cases) assertEquals(seconds, stepSeconds(text), text)
     }
 

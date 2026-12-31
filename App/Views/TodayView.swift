@@ -210,10 +210,7 @@ struct TodayView: View {
     @ViewBuilder private func missed(_ list: [Entry], _ now: Date) -> some View {
         if !list.isEmpty {
             let clock = store.clock
-            let fits = store.data.fitMissed(now, clock, busy: calendar.events.filter { !$0.allDay }.map { e in
-                let start = clock.minute(of: e.start)
-                return start...start + max(0, Int(e.end.timeIntervalSince(e.start) / 60))
-            })
+            let fits = store.data.fitMissed(now, clock, busy: calendar.events.filter { !$0.allDay }.compactMap { clock.busy($0.start, $0.end, on: store.today) })
             Section("Ficou em aberto") {
                 ForEach(list) { row($0) }
                 if !fits.isEmpty {

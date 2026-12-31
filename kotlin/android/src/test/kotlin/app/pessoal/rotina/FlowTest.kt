@@ -257,7 +257,7 @@ class FlowTest {
             ui.onNode(hasSetTextAction()).performTextInput("Regar as plantas todo dia")
             text("Hoje · Todo dia").assertIsDisplayed()
             text("Adicionar").tap()
-            button("Marcar Regar as plantas").tap()
+            button("Regar as plantas").tap()
             assertEquals(listOf<String?>(app.store.today, app.store.clock.adding(1, app.store.today)), data.tasks.filter { it.title == "Regar as plantas" }.map { it.dueDay })
             text("Concluída. Volta amanhã.").assertIsDisplayed()
             text("Desfazer").tap()

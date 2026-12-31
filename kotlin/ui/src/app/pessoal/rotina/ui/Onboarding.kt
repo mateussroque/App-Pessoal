@@ -52,6 +52,7 @@ import app.pessoal.rotina.core.hearRoutine
 import app.pessoal.rotina.core.hearing
 import app.pessoal.rotina.core.over
 import app.pessoal.rotina.core.question
+import app.pessoal.rotina.core.replay
 import app.pessoal.rotina.core.startRoutine
 import app.pessoal.rotina.core.starterTopics
 import app.pessoal.rotina.core.suggestions
@@ -84,7 +85,8 @@ fun Onboarding() {
     val host = LocalHost.current
     val router = LocalRouter.current
     val scope = rememberCoroutineScope()
-    val review = remember { store.data.onboarded }
+    val opened = remember { store.data }
+    val review = opened.onboarded
     var step by remember { mutableStateOf(if (router.telling) Step.Tell else Step.Choose) }
     val spoken = remember(router.story) { hearRoutine(router.story, store.data.settings).let { if (review) it.over(store.data.blocks) else it } }
     var guessed by remember { mutableStateOf(emptyList<String>()) }
@@ -144,7 +146,7 @@ fun Onboarding() {
         if (!last) { step = steps[index + 1]; return }
         scope.launch {
             if (!review) host.askNotifications()
-            store.apply { now, _ -> startRoutine(routine, settings, now) }
+            store.apply { now, _ -> replay(opened, opened.startRoutine(routine, settings, now)) }
             router.story = ""
             close()
         }

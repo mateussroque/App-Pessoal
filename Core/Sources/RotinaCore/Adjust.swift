@@ -40,7 +40,7 @@ extension AppData {
             }
     }
 
-    /// O primeiro horário livre de `minutes` minutos entre `after` e a hora de dormir. `busy` são os compromissos do calendário.
+    /// O primeiro horário livre de `minutes` minutos entre `after` (perto da virada do dia, pode passar de 1440) e a hora de dormir. `busy` são os compromissos do calendário.
     public func freeMinute(_ minutes: Int, after: Int, on key: DayKey, _ clock: DayClock, busy: [ClosedRange<Int>] = [], ignoring: Set<UUID> = []) -> Int? {
         var taken = busy.map { (DayClock.order($0.lowerBound), DayClock.order($0.lowerBound) + $0.count - 1) }
         taken += blocks(on: key, clock).filter { !ignoring.contains($0.id) && status($0.id, on: key) == nil }.map { ($0.from, $0.until) }
@@ -63,7 +63,7 @@ extension AppData {
         return missed.compactMap { b in
             let around = day.filter { $0.isLong && b.from >= $0.from && b.from < $0.until }.map(\.id)
             // Cinco minutos de folga para a pessoa se preparar.
-            guard let m = plan.freeMinute(b.durationMinutes, after: (nowOrder + 5) % 1440, on: key, clock, busy: busy,
+            guard let m = plan.freeMinute(b.durationMinutes, after: nowOrder + 5, on: key, clock, busy: busy,
                                           ignoring: gone.subtracting(plan.log(key).moves.keys).union(around)) else { return nil }
             plan.move(b.id, to: m, on: key)
             return Shift(block: b, minute: m)
@@ -71,6 +71,16 @@ extension AppData {
     }
 
     public mutating func move(_ shifts: [Shift], on key: DayKey) { for s in shifts { move(s.block.id, to: s.minute, on: key) } }
+}
+
+public extension DayClock {
+    /// Os minutos deste dia ocupados por um compromisso. O que começou ontem ou termina amanhã conta só a parte de hoje. nil = nenhum.
+    func busy(_ start: Date, _ end: Date, on key: DayKey) -> ClosedRange<Int>? {
+        let from = max(start, date(key, minute: Self.cutoffMinute)), until = min(end, date(adding(1, to: key), minute: Self.cutoffMinute))
+        guard from < until else { return nil }
+        let m = minute(of: from)
+        return m...m + Int(until.timeIntervalSince(from) / 60)
+    }
 }
 
 /// Uma linha para cada: "Treino às 18:30".

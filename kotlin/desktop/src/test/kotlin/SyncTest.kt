@@ -94,6 +94,49 @@ class SyncTest {
         assertEquals(250, syncFileFromJson(mine.readText()).data.log(pc.store.today).waterMl)
     }
 
+    @Test fun `a nuvem demorou e cada um entrou sozinho`() = runBlocking {
+        val phone = Device("iPhone", AppData(onboarded = true, blocks = listOf(block("Trabalho"))))
+        phone.sync.start(cloud.path, emptyList(), keep = false)
+        Thread.sleep(5)
+        val pc = Device("PC", AppData(onboarded = true, blocks = listOf(block("Violão"), block("trabalho"))))
+        pc.sync.start(cloud.path, emptyList(), keep = false)
+        phone.sync.sync(); pc.sync.sync()
+        assertEquals(listOf("Trabalho", "Violão"), phone.titles)
+        assertEquals(listOf("Trabalho", "Violão"), pc.titles)
+        assertEquals(listOf("Violão", "trabalho"), appDataFromJson(File(pc.home, "rotina-antes-de-sincronizar.json").readText()).blocks.map { it.title })
+    }
+
+    @Test fun `perder os dados nada apaga nos outros e a pasta devolve`() = runBlocking {
+        val phone = Device("iPhone", AppData(onboarded = true, blocks = listOf(block("Trabalho"))))
+        phone.sync.start(cloud.path, emptyList(), keep = false)
+        val pc = Device("PC", null)
+        pc.sync.start(cloud.path, pc.sync.look(cloud.path)!!, keep = false)
+        pc.store.water(250); pc.sync.sync()
+        File(pc.home, "rotina.json").writeText("{ pela metade")
+        pc.restart()
+        assertEquals(emptyList(), pc.titles)
+        pc.sync.sync(); phone.sync.sync()
+        assertEquals(listOf("Trabalho"), pc.titles)
+        assertEquals(listOf("Trabalho"), phone.titles)
+        assertEquals(listOf(250, 250), listOf(pc, phone).map { it.store.data.log(it.store.today).waterMl })
+    }
+
+    @Test fun `sem conseguir gravar o estado avisa e tenta de novo`() = runBlocking {
+        val pc = Device("PC", AppData(onboarded = true, blocks = listOf(block("Trabalho"))))
+        pc.sync.start(cloud.path, emptyList(), keep = false)
+        val blocker = File(pc.home, "sincronia.json.novo").apply { mkdir() } // no lugar do arquivo temporário
+        pc.store.water(250)
+        assertNotNull(pc.sync.problem)
+        pc.sync.sync()
+        assertNotNull(pc.sync.problem)
+        Files.delete(blocker.toPath())
+        pc.sync.sync()
+        assertNull(pc.sync.problem)
+        pc.restart()
+        pc.sync.sync()
+        assertEquals(250, pc.store.data.log(pc.store.today).waterMl)
+    }
+
     @Test fun `juntar as duas rotinas`() = runBlocking {
         val phone = Device("iPhone", AppData(onboarded = true, blocks = listOf(block("Trabalho"))))
         phone.sync.start(cloud.path, emptyList(), keep = false)

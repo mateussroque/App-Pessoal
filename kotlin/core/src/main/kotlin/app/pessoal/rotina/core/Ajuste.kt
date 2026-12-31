@@ -39,7 +39,7 @@ fun AppData.pushed(id: UUID, minute: Int, key: DayKey, clock: DayClock): List<Sh
         }
 }
 
-/** O primeiro horário livre de [minutes] minutos entre [after] e a hora de dormir. [busy] são os compromissos da agenda. */
+/** O primeiro horário livre de [minutes] minutos entre [after] (perto da virada do dia, pode passar de 1440) e a hora de dormir. [busy] são os compromissos da agenda. */
 fun AppData.freeMinute(minutes: Int, after: Int, key: DayKey, clock: DayClock, busy: List<IntRange> = emptyList(), ignoring: Set<UUID> = emptySet()): Int? {
     val taken = busy.map { DayClock.order(it.first) to DayClock.order(it.first) + (it.last - it.first) } +
         blocksOn(key, clock).filter { it.id !in ignoring && status(it.id, key) == null }.map { it.from to it.until } +
@@ -67,9 +67,16 @@ fun AppData.fitMissed(now: Instant, clock: DayClock, busy: List<IntRange> = empt
     return missed.mapNotNull { b ->
         val around = day.filter { it.isLong && b.from >= it.from && b.from < it.until }.map { it.id }
         // Cinco minutos de folga para a pessoa se preparar.
-        plan.freeMinute(b.durationMinutes, (nowOrder + 5) % 1440, key, clock, busy, gone - plan.log(key).moves.keys + around)
+        plan.freeMinute(b.durationMinutes, nowOrder + 5, key, clock, busy, gone - plan.log(key).moves.keys + around)
             ?.let { plan = plan.move(b.id, it, key); Shift(b, it) }
     }
+}
+
+/** Os minutos deste dia ocupados por um compromisso. O que começou ontem ou termina amanhã conta só a parte de hoje. null = nenhum. */
+fun DayClock.busy(start: Instant, end: Instant, key: DayKey): IntRange? {
+    val from = maxOf(start, date(key, DayClock.CUTOFF_MINUTE))
+    val until = minOf(end, date(adding(1, key), DayClock.CUTOFF_MINUTE))
+    return if (from < until) minute(from).let { it..it + (until.since(from) / 60).toInt() } else null
 }
 
 fun AppData.move(shifts: List<Shift>, key: DayKey): AppData = shifts.fold(this) { d, s -> d.move(s.block.id, s.minute, key) }

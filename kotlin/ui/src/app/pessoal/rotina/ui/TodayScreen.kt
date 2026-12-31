@@ -38,6 +38,7 @@ import app.pessoal.rotina.core.litros
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.setOff
 import app.pessoal.rotina.core.Shift
+import app.pessoal.rotina.core.busy
 import app.pessoal.rotina.core.fitMissed
 import app.pessoal.rotina.core.move
 import app.pessoal.rotina.core.text
@@ -46,7 +47,6 @@ import app.pessoal.rotina.core.status
 import app.pessoal.rotina.core.streak
 import app.pessoal.rotina.core.taskOrder
 import app.pessoal.rotina.core.tasksForToday
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -123,10 +123,7 @@ fun TodayScreen(inner: PaddingValues) {
         Notices()
         list("Agora", groups.current)
         if (groups.missed.isNotEmpty()) {
-            val fits = data.fitMissed(now, clock, events.filter { !it.allDay }.map { e ->
-                val start = e.start.atZone(clock.zone).toLocalTime().let { it.hour * 60 + it.minute }
-                start..start + Duration.between(e.start, e.end).toMinutes().toInt()
-            })
+            val fits = data.fitMissed(now, clock, events.filter { !it.allDay }.mapNotNull { clock.busy(it.start, it.end, today) })
             val count = groups.missed.size + if (fits.isEmpty()) 0 else 1
             Section("Ficou em aberto") {
                 groups.missed.forEachIndexed { i, e -> EntryRow(e, i, count, events) }

@@ -19,6 +19,10 @@ final class FolderSync {
     private(set) var others: [String] = []
 
     @ObservationIgnored private var receiving = false
+    /// Falso até conseguir ler o estado salvo. iPhone recém-reiniciado e ainda bloqueado: o arquivo existe mas não abre.
+    @ObservationIgnored private var loaded = false
+    /// A última gravação do estado falhou: tenta de novo na próxima vez.
+    @ObservationIgnored private var unsaved = false
     @ObservationIgnored private var queue: Task<Void, Never>?
     @ObservationIgnored private var soon: Task<Void, Never>?
     private let file = URL.applicationSupportDirectory.appendingPathComponent("sincronia.json")
@@ -29,16 +33,24 @@ final class FolderSync {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-uiReset") { try? FileManager.default.removeItem(at: file) }
         #endif
-        state = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
         store.onChange = { [weak self] old, new, now in self?.noticed(old, new, now) }
-        if let s = state {
-            var f = SyncFile(device: s.device, name: name, data: AppData(), marks: s.marks)
-            f.prune(today: store.today, store.clock)
-            keep(State(device: s.device, folder: s.folder, marks: f.marks))
-        }
+        load(store.data)
+    }
+
+    private func load(_ data: AppData) {
+        guard !loaded, store.loaded else { return }
+        guard FileManager.default.fileExists(atPath: file.path) else { loaded = true; return }
+        guard let raw = try? Data(contentsOf: file) else { return }
+        loaded = true
+        guard let s = try? JSONDecoder().decode(State.self, from: raw) else { return }
+        var f = SyncFile(device: s.device, name: name, data: AppData(), marks: s.marks)
+        // Os dados se perderam e as marcas não: com elas, os outros achariam que tudo foi apagado. Sem elas, a pasta devolve tudo.
+        if s.marks["pronto"] != nil, !data.onboarded { f.marks = [:] } else { f.prune(today: store.today, store.clock) }
+        keep(State(device: s.device, folder: s.folder, marks: f.marks))
     }
 
     private func noticed(_ old: AppData, _ new: AppData, _ now: Date) {
+        load(old)
         guard !receiving, let s = state else { return }
         var f = SyncFile(device: s.device, name: name, data: old, marks: s.marks)
         f.change(to: new, now)
@@ -86,12 +98,8 @@ final class FolderSync {
     func start(_ found: Found, keep both: Bool) async {
         let now = Date()
         var me = SyncFile(device: String(UUID().uuidString.prefix(8)), name: name, data: store.data)
-        if found.hasRoutine {
-            // Por garantia, fica uma cópia do que havia aqui.
-            do { try store.exportData().write(to: file.deletingLastPathComponent().appendingPathComponent("rotina-antes-de-sincronizar.json"), options: .atomic) }
-            catch { problem = "Não comecei, porque não consegui guardar uma cópia da sua rotina: \(error.localizedDescription)"; return }
-            var folder = found.files[0]
-            for f in found.files.dropFirst() { folder.merge(f) }
+        if let folder = SyncFile.routine(in: found.files) {
+            do { try copy() } catch { problem = "Não comecei, porque não consegui guardar uma cópia da sua rotina: \(error.localizedDescription)"; return }
             me.join(folder, keep: both, now)
             receive(me, found.folder)
         } else {
@@ -118,24 +126,29 @@ final class FolderSync {
     }
 
     private func once() async {
+        load(store.data)
         guard let s = state else { return }
         do {
             let folder = CloudFolder(bookmark: s.folder), mine = Self.fileName(s.device)
             let files = try await folder.read()
-            let read = files.filter { $0.key != mine }.sorted { $0.key < $1.key }.compactMap { Self.parse($0.value) }
+            let read = files.sorted { $0.key < $1.key }.compactMap { name, raw in Self.parse(raw).map { (name: name, file: $0) } }
             // A pessoa pode ter mexido no app durante a leitura: junta com o que há agora.
             guard let now = state else { return }
             var both = SyncFile(device: now.device, name: name, data: store.data, marks: now.marks)
-            for f in read { both.merge(f) }
+            let origin = both.origin
+            both.settle(read.map(\.file), Date())
+            // Os dois começaram sem se ver, e este aparelho vai se juntar ao outro.
+            if origin != nil, both.origin != origin { try copy() }
             if both.data != store.data || both.marks != now.marks { receive(both, now.folder) }
             var out = SyncFile(device: now.device, name: name, data: store.data, marks: state?.marks ?? [:])
             out.data.session = nil
             out.data.quiet = [:]
             // Só grava se mudou, para a nuvem não ficar levando o mesmo arquivo.
             if files[mine].flatMap(Self.parse) != out { try await folder.write(mine, JSONEncoder().encode(out)) }
-            others = Array(Set(read.map(\.name))).sorted()
+            others = Array(Set(read.filter { $0.name != mine }.map(\.file.name))).sorted()
+            if unsaved, let s = state { keep(s) }
             last = Date()
-            problem = nil
+            if !unsaved { problem = nil }
         } catch {
             problem = "Não consegui sincronizar: \(error.localizedDescription)"
         }
@@ -152,7 +165,18 @@ final class FolderSync {
 
     private func keep(_ new: State) {
         state = new
-        do { try JSONEncoder().encode(new).write(to: file, options: .atomic) } catch { problem = "Não consegui salvar: \(error.localizedDescription)" }
+        do {
+            try JSONEncoder().encode(new).write(to: file, options: .atomic)
+            unsaved = false
+        } catch {
+            unsaved = true
+            problem = "Não consegui guardar a sincronização: \(error.localizedDescription)"
+        }
+    }
+
+    /// Por garantia, uma cópia do que havia aqui antes de juntar com outra rotina.
+    private func copy() throws {
+        try store.exportData().write(to: file.deletingLastPathComponent().appendingPathComponent("rotina-antes-de-sincronizar.json"), options: .atomic)
     }
 
     private static func fileName(_ device: String) -> String { "prumo-\(device).json" }
@@ -203,10 +227,18 @@ private struct CloudFolder: Sendable {
         }.value
     }
 
+    /// Desiste depois de 15 segundos: um arquivo preso na nuvem não pode segurar o app.
+    private static func patient() -> NSFileCoordinator {
+        nonisolated(unsafe) let coordinator = NSFileCoordinator()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 15) { coordinator.cancel() }
+        return coordinator
+    }
+
     private func coordinate<T>(reading url: URL, _ body: (URL) throws -> T) throws -> T {
         var failure: NSError?
         var result: Result<T, Error>?
-        NSFileCoordinator().coordinate(readingItemAt: url, error: &failure) { u in result = Result { try body(u) } }
+        let coordinator = Self.patient()
+        coordinator.coordinate(readingItemAt: url, error: &failure) { u in result = Result { try body(u) } }
         if let failure { throw failure }
         return try result!.get()
     }
@@ -214,7 +246,8 @@ private struct CloudFolder: Sendable {
     private func coordinate(writing url: URL, _ options: NSFileCoordinator.WritingOptions, _ body: (URL) throws -> Void) throws {
         var failure: NSError?
         var result: Result<Void, Error>?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: options, error: &failure) { u in result = Result { try body(u) } }
+        let coordinator = Self.patient()
+        coordinator.coordinate(writingItemAt: url, options: options, error: &failure) { u in result = Result { try body(u) } }
         if let failure { throw failure }
         try result!.get()
     }

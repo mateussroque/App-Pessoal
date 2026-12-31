@@ -2,12 +2,20 @@ import Foundation
 
 // Passos com tempo próprio. Mesmas regras de kotlin/core (Passos.kt).
 
-/// "Alongar 5 min" = 300. "Prancha 3x 30 s" não: são séries, e quem conta é a pessoa.
+/// "Alongar 5 min" = 300, "Caminhar 1h30" = 5400. "Prancha 3x 30 s" não: são séries, e quem conta é a pessoa.
 public func stepSeconds(_ step: String) -> Int? {
-    for m in step.matches(of: #/(\d{1,3})\s*(horas?|h|minutos?|min|segundos?|seg|s)(?!\p{L})/#.ignoresCase()) {
-        if let before = step[..<m.range.lowerBound].last(where: { !$0.isWhitespace }), before.isNumber || "xX×.,:".contains(before) { continue }
-        guard let n = Int(m.1), n > 0 else { continue }
-        switch m.2.lowercased().first { case "h": return n * 3600; case "m": return n * 60; default: return n }
+    func unit(_ text: Substring) -> Int { switch text.lowercased().first { case "h": 3600; case "m": 60; default: 1 } }
+    // Depois destas palavras vem a hora do relógio: "ligar às 18h".
+    let clockWords: Set<String> = ["às", "as", "das", "até", "ate", "à", "a", "ao"]
+    for m in step.matches(of: #/(\d{1,3})\s*(horas?|h|minutos?|min|segundos?|seg|s)(?:(\d{2})(?!\d)|\s*(?:e\s+)?(\d{1,2})\s*(minutos?|min|segundos?|seg|s))?(?!\p{L})/#.ignoresCase()) {
+        let before = step[..<m.range.lowerBound].trimmingCharacters(in: .whitespaces)
+        if let last = before.last, last.isNumber || "xX×.,:".contains(last) { continue }
+        let big = unit(m.2)
+        let word = String(before.reversed().prefix { $0.isLetter }.reversed()).lowercased()
+        if big == 3600, clockWords.contains(word) { continue }
+        let small = m.5.map { unit($0) < big ? unit($0) : 0 } ?? big / 60
+        let total = (Int(m.1) ?? 0) * big + (Int(m.3 ?? m.4 ?? "") ?? 0) * small
+        if (1...4 * 3600).contains(total) { return total }
     }
     return nil
 }

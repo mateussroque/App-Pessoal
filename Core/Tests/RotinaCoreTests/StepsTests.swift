@@ -25,7 +25,9 @@ final class StepsTests: XCTestCase {
         let cases: [(String, Int?)] = [
             ("Alongar 5 min", 300), ("Prancha 30s", 30), ("10 minutos de leitura", 600), ("Yoga 1h", 3600), ("Pausa 45 seg", 45),
             ("Supino 4x10", nil), ("Prancha 3x30s", nil), ("Prancha 3 x 30 s", nil), ("Correr 5 km", nil), ("Ver 2 séries", nil), ("Bater 0 min", nil),
-            ("Descanso 1,5 min", nil), ("Sentar 20 MIN", 1200)]
+            ("Descanso 1,5 min", nil), ("Sentar 20 MIN", 1200),
+            ("Ligar às 18h", nil), ("Ligar às 2h", nil), ("Remédio 8h", nil), ("Caminhada de 1h", 3600), ("Caminhar 1h30", 5400), ("Caminhar 1h30min", 5400),
+            ("Yoga 1 h e 15 min", 4500), ("Prancha 1 min 30 s", 90), ("Prancha 1min30", 90), ("Ler 30 min 2 capítulos", 1800)]
         for (text, seconds) in cases { XCTAssertEqual(stepSeconds(text), seconds, text) }
     }
 

@@ -192,7 +192,7 @@ struct TaskRow: View {
 @MainActor private func suggestedMinute(_ today: Bool, _ store: Store) -> Int? {
     guard today else { return 9 * 60 }
     let clock = store.clock, now = Date()
-    return store.data.freeMinute(30, after: (clock.minute(of: now) + 5) % 1440, on: store.today, clock) ?? clock.nextHour(after: now)
+    return store.data.freeMinute(30, after: DayClock.order(clock.minute(of: now)) + 5, on: store.today, clock) ?? clock.nextHour(after: now)
 }
 
 struct TaskEditor: View {

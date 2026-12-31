@@ -71,6 +71,32 @@ class SyncTest {
         assertEquals(phone.data.shared(), pc.data.shared())
     }
 
+    @Test fun `quem começou sem ver o outro se junta depois, sem repetir`() {
+        val phone = Device("FONE", AppData(onboarded = true, blocks = listOf(block("Trabalho"), block("Yoga", 400))), start = true)
+        val pc = Device("PC", AppData(onboarded = true, blocks = listOf(block("trabalho", 480), block("Violão", 1200))))
+        pc.file = pc.file.copy(marks = markAll(pc.data, "PC", at(8, 5)))
+        val alone = phone.file
+        phone.file = settle(phone.file, listOf(pc.file), at(9))
+        assertEquals(alone, phone.file, "quem começou primeiro espera")
+        repeat(2) { pc.file = settle(pc.file, listOf(phone.file, pc.file), at(9)); phone.file = settle(phone.file, listOf(pc.file, phone.file), at(9)) }
+        assertEquals(listOf("Trabalho", "Violão", "Yoga"), phone.data.blocks.map { it.title }.sorted())
+        assertEquals(phone.data.shared(), pc.data.shared())
+        // Perdeu os dados e as marcas: o próprio arquivo da pasta traz tudo de volta.
+        pc.change(at(10)) { addWater(250, at(10), clock) }
+        assertEquals(pc.data.shared(), settle(SyncFile("PC", "PC", AppData()), listOf(phone.file, pc.file), at(11)).data.shared())
+        assertEquals("Trabalho, Violão, Yoga", folderRoutine(listOf(phone.file, SyncFile("X", "X", AppData())))!!.data.blocks.map { it.title }.sorted().joinToString())
+    }
+
+    @Test fun `rever a rotina não apaga o que chegou de outro aparelho`() {
+        val work = block("Trabalho"); val yoga = block("Yoga", 400); val violin = block("Violão", 1200)
+        val opened = AppData(onboarded = true, blocks = listOf(work, yoga))
+        val arrived = opened.copy(blocks = listOf(work.copy(durationMinutes = 90), yoga, violin)).addWater(250, at(9), clock)
+        val saved = arrived.replay(opened, opened.startRoutine(listOf(work, block("Inglês", 1000)), opened.settings.copy(wakeMinute = 360), at(9, 5)))
+        assertEquals(listOf("Inglês 60", "Trabalho 90", "Violão 60"), saved.blocks.map { "${it.title} ${it.durationMinutes}" }.sorted())
+        assertEquals(listOf(360, 250), listOf(saved.settings.wakeMinute, saved.log(day).waterMl))
+        assertEquals(opened.copy(blocks = listOf(yoga)), opened.replay(opened, opened.copy(blocks = listOf(yoga))))
+    }
+
     @Test fun `três aparelhos sempre terminam iguais`() {
         val random = Random(11)
         repeat(60) {

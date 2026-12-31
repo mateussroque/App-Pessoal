@@ -38,7 +38,8 @@ Pesquisa feita em dezembro de 2026, por páginas da App Store e análises public
 2. **Encaixar no resto do dia:** o que passou da hora vai para os horários livres, sem mexer no que já estava marcado.
 3. **Passos com tempo:** a ideia do Routinery, sem tela nova. Basta escrever o tempo no passo, como "Alongar 5 min".
 4. **Tarefa com o dia no texto:** "Dentista amanhã às 15h" já vira data e lembrete.
-5. **Sincronizar sem conta:** por uma pasta da sua própria nuvem.
+5. **Tarefas que se repetem,** no texto ou no editor. No Structured, é recurso pago.
+6. **Sincronizar sem conta:** por uma pasta da sua própria nuvem.
 
 ## Outras fontes
 

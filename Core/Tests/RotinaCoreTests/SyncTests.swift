@@ -62,6 +62,48 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(shared(phone.data), shared(pc.data))
     }
 
+    /// Mesmos casos de SyncTest.kt.
+    func testWhoeverStartedAloneJoinsLaterWithoutRepeating() throws {
+        var phone = SyncFile(device: "FONE", name: "iPhone", data: AppData()), pc = SyncFile(device: "PC", name: "PC", data: AppData())
+        phone.data.onboarded = true
+        phone.data.blocks = [block("Trabalho"), block("Yoga", 400)]
+        phone.markAll(at(8))
+        pc.data.onboarded = true
+        pc.data.blocks = [block("trabalho", 480), block("Violão", 1200)]
+        pc.markAll(at(8, 5))
+        let alone = phone
+        phone.settle([pc], at(9))
+        XCTAssertEqual(alone, phone, "quem começou primeiro espera")
+        for _ in 0..<2 { pc.settle([phone, pc], at(9)); phone.settle([pc, phone], at(9)) }
+        XCTAssertEqual(phone.data.blocks.map(\.title).sorted(), ["Trabalho", "Violão", "Yoga"])
+        XCTAssertEqual(shared(phone.data), shared(pc.data))
+        // Perdeu os dados e as marcas: o próprio arquivo da pasta traz tudo de volta.
+        change(&pc, at(10)) { $0.addWater(250, at(10), clock) }
+        var empty = SyncFile(device: "PC", name: "PC", data: AppData())
+        empty.settle([phone, pc], at(11))
+        XCTAssertEqual(shared(empty.data), shared(pc.data))
+    }
+
+    func testReviewingTheRoutineKeepsWhatArrivedMeanwhile() {
+        let work = block("Trabalho"), yoga = block("Yoga", 400), violin = block("Violão", 1200)
+        var opened = AppData()
+        opened.onboarded = true
+        opened.blocks = [work, yoga]
+        var now = opened
+        now.blocks[0].durationMinutes = 90
+        now.blocks.append(violin)
+        now.addWater(250, at(9), clock)
+        var edited = opened, settings = opened.settings
+        settings.wakeMinute = 360
+        Starter.apply([work, block("Inglês", 1000)], settings, to: &edited, at(9, 5))
+        now.replay(opened, edited)
+        XCTAssertEqual(now.blocks.map { "\($0.title) \($0.durationMinutes)" }.sorted(), ["Inglês 60", "Trabalho 90", "Violão 60"])
+        XCTAssertEqual([now.settings.wakeMinute, now.log(day).waterMl], [360, 250])
+        now = opened
+        now.replay(opened, edited)
+        XCTAssertEqual(now, edited)
+    }
+
     func testThreeDevicesAlwaysEndUpEqual() throws {
         var seed: UInt64 = 5
         func random(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(n)) }

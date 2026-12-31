@@ -33,7 +33,7 @@ class AndroidVoice(private val activity: Activity, private val allow: suspend ()
         silences = 0
         val inside = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)
         if (!inside && !SpeechRecognizer.isRecognitionAvailable(activity)) { problem = NONE; return }
-        open(inside)
+        open(inside && !retried)
     }
 
     private fun open(inside: Boolean) {

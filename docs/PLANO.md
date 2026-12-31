@@ -71,6 +71,12 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - Mudar nome, ícone ou cor vale em todos os blocos que a usam.
 - Duas coisas ao mesmo tempo são normais. O destaque fica com a que começou por último; se começaram juntas, com a mais curta.
 
+**Tarefas que se repetem**
+- "Tirar o lixo toda terça e quinta", "Pagar aluguel todo dia 5". Também dá para escolher em **Repetir**, ao editar.
+- A próxima só aparece quando você conclui a atual, sempre em um dia depois de hoje. Quem se atrasou não recebe várias iguais. Desfazer tira a próxima.
+- Todo mês no dia 31 vira o último dia nos meses mais curtos e volta ao 31 depois.
+- Apagar a tarefa aberta encerra a repetição.
+
 **Quando o dia muda**
 - Cada bloco empurrado anda só o necessário: um intervalo livre absorve o atraso. O que já acontecia ao mesmo tempo continua junto.
 - O expediente (mais de 2 h) não é empurrado, nem o que já foi marcado.
@@ -116,7 +122,7 @@ Você escolhe, em **Resumo › Ajustes › Foco por atividade**, quais atividade
 - **Android:** usa o reconhecimento do próprio celular; se ele não existir, o do Google, que pode usar a internet.
 - **Windows:** a tecla Windows + H dita em qualquer campo.
 - Ao mudar uma rotina pronta, só muda o que você disse. O que faltar vira um palpite, avisado na revisão.
-- **Tarefa:** o dia, a hora e "urgente" podem ir no texto: "Dentista amanhã às 15h, urgente". Um toque desfaz o que o app entendeu.
+- **Tarefa:** o dia, a hora, a repetição e "urgente" podem ir no texto: "Dentista amanhã às 15h, urgente". Um toque desfaz o que o app entendeu.
 
 ### Sincronizar aparelhos
 
@@ -125,6 +131,8 @@ Opcional, em **Resumo › Ajustes › Sincronizar aparelhos**. Você escolhe a m
 - **Sem conta e sem servidor do Prumo.** Cada aparelho grava um arquivo só seu na pasta e lê os dos outros.
 - **Vale a mudança mais recente, parte por parte:** marcar o almoço no computador e beber água no celular não se atrapalham. Apagar também conta como mudança.
 - **Ao entrar em uma pasta com rotina,** o app pergunta: usar a da pasta ou juntar as duas. Antes, guarda uma cópia da sua.
+- **Se dois aparelhos começarem sem se ver,** porque a nuvem demorou, o que começou depois se junta ao primeiro. Atividades de mesmo nome não se repetem.
+- **Se um aparelho perder os dados,** a pasta devolve a rotina. Isso não apaga nada nos outros.
 - **Fica em cada aparelho:** o timer em andamento, os avisos, a mão usada e quem pode interromper.
 - **Quando acontece:** com o app aberto, logo depois de cada mudança e de minuto em minuto. Fechado, o iPhone só sincroniza quando o iOS deixa.
 - **Android:** Google Drive e outras nuvens podem não aparecer na escolha da pasta. Nesse caso, é preciso um app que mantenha uma pasta do celular igual à do computador.

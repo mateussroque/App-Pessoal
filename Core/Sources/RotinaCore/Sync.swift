@@ -58,6 +58,24 @@ public struct SyncFile: Codable, Equatable, Sendable {
         for key in own where folder.marks[key] == nil { marks[key] = "\(ms(now))-\(device)" }
     }
 
+    /// Quando começou a rotina que está neste arquivo. Arquivos da mesma sincronização têm a mesma origem. nil = ainda não há rotina.
+    public var origin: String? { data.onboarded ? marks["pronto"] : nil }
+
+    /// A rotina que já está na pasta: a que começou primeiro. nil = nenhuma.
+    public static func routine(in files: [SyncFile]) -> SyncFile? {
+        guard let first = files.compactMap(\.origin).min() else { return nil }
+        let same = files.filter { $0.origin == first }
+        return same.dropFirst().reduce(into: same[0]) { $0.merge($1) }
+    }
+
+    /// Fica como deve ser depois de ler a pasta. Se dois começaram separados, sem ver o arquivo um do outro, quem começou depois
+    /// se junta ao primeiro, sem repetir o que tem o mesmo nome; o primeiro espera. `others` pode trazer o arquivo deste próprio aparelho.
+    public mutating func settle(_ others: [SyncFile], _ now: Date) {
+        let own = origin
+        if let folder = Self.routine(in: others), let first = folder.origin, own.map({ first < $0 }) ?? true { join(folder, keep: true, now) }
+        else { for f in others where f.origin == own { merge(f) } }
+    }
+
     /// Esquece marcas antigas de dias passados: depois de quatro meses, todos os aparelhos já leram.
     public mutating func prune(today: DayKey, _ clock: DayClock) {
         let limit = "dia:" + clock.adding(-120, to: today)
@@ -66,6 +84,17 @@ public struct SyncFile: Codable, Equatable, Sendable {
 }
 
 private func ms(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 * 1000).rounded()) }
+
+public extension AppData {
+    /// Aplica aqui só o que mudou de `before` para `after`: o que outro aparelho trouxe enquanto a pessoa editava fica.
+    mutating func replay(_ before: AppData, _ after: AppData) {
+        guard self != before else { self = after; return }
+        let a = before.parts(), b = after.parts()
+        var mine = parts()
+        for key in Set(a.keys).union(b.keys) where a[key] != b[key] { mine[key] = b[key] }
+        self = AppData(mine, mine: self)
+    }
+}
 
 /// Uma parte independente dos dados.
 private enum Part: Equatable {

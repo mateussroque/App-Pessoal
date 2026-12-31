@@ -39,6 +39,16 @@ class AjusteTest {
         assertEquals(null, data.freeMinute(120, 18 * 60, day, clock))
     }
 
+    @Test fun `compromisso que atravessa a noite só ocupa a parte de hoje`() {
+        val tomorrow = clock.adding(1, day)
+        assertEquals(240..720, clock.busy(clock.date(clock.adding(-1, day), 22 * 60), clock.date(day, 12 * 60), day))
+        assertEquals(22 * 60..28 * 60, clock.busy(clock.date(day, 22 * 60), clock.date(tomorrow, 12 * 60), day))
+        assertEquals(60..120, clock.busy(clock.date(day, 60), clock.date(day, 120), day)) // 01:00 da madrugada ainda é hoje
+        assertEquals(null, clock.busy(clock.date(tomorrow, 600), clock.date(tomorrow, 660), day))
+        // 03:57: não sobra dia, e o horário não pode dar a volta para a manhã que já passou.
+        assertEquals(null, data.copy(settings = data.settings.copy(sleepMinute = 239)).freeMinute(30, 1677 + 5, day, clock))
+    }
+
     @Test fun `encaixa o que ficou em aberto`() {
         // Às 19:20, treino e música passaram. A reunião era dentro do expediente, que também acabou.
         assertEquals("Reunião às 20:10\nTreino às 21:50".lines().first(), data.fitMissed(at(1920), clock).text.lines().first())

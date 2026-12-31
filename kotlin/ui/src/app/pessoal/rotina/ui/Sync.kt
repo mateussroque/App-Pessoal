@@ -7,11 +7,13 @@ import app.pessoal.rotina.core.APP_NAME
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.SyncFile
 import app.pessoal.rotina.core.SyncState
+import app.pessoal.rotina.core.folderRoutine
 import app.pessoal.rotina.core.join
 import app.pessoal.rotina.core.mark
 import app.pessoal.rotina.core.markAll
-import app.pessoal.rotina.core.merge
+import app.pessoal.rotina.core.origin
 import app.pessoal.rotina.core.prune
+import app.pessoal.rotina.core.settle
 import app.pessoal.rotina.core.syncFileFromJson
 import app.pessoal.rotina.core.syncStateFromJson
 import app.pessoal.rotina.core.toJson
@@ -78,6 +80,8 @@ class Sync(private val file: File, private val store: Store, private val name: S
     private val changed = Channel<Unit>(Channel.CONFLATED)
     /** Dados que acabaram de chegar: não são mudança deste aparelho. */
     private var incoming: AppData? = null
+    /** A última gravação do estado falhou: tenta de novo na próxima vez. */
+    private var unsaved = false
 
     init {
         store.onChange = { old, new, now ->
@@ -86,7 +90,11 @@ class Sync(private val file: File, private val store: Store, private val name: S
                 if (marks != s.marks) { keep(s.copy(marks = marks)); if (incoming == null) changed.trySend(Unit) }
             }
         }
-        state?.let { keep(it.copy(marks = prune(it.marks, store.today, store.clock))) }
+        state?.let {
+            // Os dados se perderam e as marcas não: com elas, os outros achariam que tudo foi apagado. Sem elas, a pasta devolve tudo.
+            val lost = "pronto" in it.marks && !store.data.onboarded
+            keep(it.copy(marks = if (lost) emptyMap() else prune(it.marks, store.today, store.clock)))
+        }
     }
 
     /** Fica de olho: logo depois de uma mudança aqui e, sem mudança, de minuto em minuto. */
@@ -108,11 +116,11 @@ class Sync(private val file: File, private val store: Store, private val name: S
         val now = store.time()
         val device = UUID.randomUUID().toString().take(8).uppercase()
         val me = SyncFile(device, name, store.data)
-        if (found.none { it.data.onboarded }) keep(SyncState(device, folder, markAll(store.data, device, now)))
+        val routine = folderRoutine(found)
+        if (routine == null) keep(SyncState(device, folder, markAll(store.data, device, now)))
         else {
-            // Por garantia, fica uma cópia do que havia aqui.
-            runCatching { File(file.parentFile, "rotina-antes-de-sincronizar.json").writeText(store.data.toJson()) }.onFailure { problem = it.message }
-            receive(join(me, found.reduce(::merge), keep, now), folder)
+            try { copy() } catch (e: Exception) { problem = "Não comecei, porque não consegui guardar uma cópia da sua rotina: ${e.message}"; return }
+            receive(join(me, routine, keep, now), folder)
         }
         sync()
     }
@@ -129,16 +137,20 @@ class Sync(private val file: File, private val store: Store, private val name: S
         try {
             val folder = open(s.folder)
             val files = withContext(io) { folder.read() }
-            val read = withContext(io) { (files - mine(s)).values.mapNotNull(::parse) }
+            val read = withContext(io) { files.mapNotNull { (name, text) -> parse(text)?.let { name to it } } }
             // A pessoa pode ter mexido no app durante a leitura: junta com o que há agora.
             val now = state ?: return@withLock
-            val both = read.fold(SyncFile(now.device, name, store.data, now.marks), ::merge)
+            val me = SyncFile(now.device, name, store.data, now.marks)
+            val both = settle(me, read.map { it.second }, store.time())
+            // Os dois começaram sem se ver, e este aparelho vai se juntar ao outro.
+            if (me.origin != null && both.origin != me.origin) copy()
             if (both.data != store.data || both.marks != now.marks) receive(both, now.folder)
             val out = SyncFile(now.device, name, store.data.copy(session = null, quiet = emptyMap()), state!!.marks).toJson()
             if (files[mine(s)] != out) withContext(io) { folder.write(mine(s), out) }
-            others = read.map { it.name }.distinct()
+            others = read.filter { it.first != mine(now) }.map { it.second.name }.distinct()
+            if (unsaved) keep(state!!)
             last = store.time()
-            problem = null
+            if (!unsaved) problem = null
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             problem = "Não consegui sincronizar: ${e.message ?: "a pasta não abriu"}"
@@ -151,13 +163,22 @@ class Sync(private val file: File, private val store: Store, private val name: S
         try { store.apply { _, _ -> new.data } } finally { incoming = null }
     }
 
+    /** Por garantia, uma cópia do que havia aqui antes de juntar com outra rotina. */
+    private fun copy() = File(file.parentFile, "rotina-antes-de-sincronizar.json").writeText(store.data.toJson())
+
     private fun mine(s: SyncState) = "prumo-${s.device}.json"
     private fun parse(text: String) = runCatching { syncFileFromJson(text) }.getOrNull()
 
     private fun keep(new: SyncState) {
         state = new
-        val temp = File(file.path + ".novo")
-        temp.writeText(new.toJson())
-        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        unsaved = try {
+            val temp = File(file.path + ".novo")
+            temp.writeText(new.toJson())
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            false
+        } catch (e: Exception) {
+            problem = "Não consegui guardar a sincronização: ${e.message}"
+            true
+        }
     }
 }

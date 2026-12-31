@@ -20,9 +20,11 @@ struct OnboardingView: View {
     @Environment(\.scenePhase) private var phase
 
     private let review: Bool
+    @State private var opened: AppData
 
     init(data: AppData) {
         review = data.onboarded
+        _opened = State(initialValue: data)
         _step = State(initialValue: Router.shared.telling ? .tell : .choose)
         let topics = Starter.topics(data)
         _settings = State(initialValue: data.settings)
@@ -354,7 +356,11 @@ struct OnboardingView: View {
         let list = routine
         Task {
             if !review { _ = await Notifier.shared.requestPermission() }
-            store.apply { d, now, _ in Starter.apply(list, s, to: &d, now) }
+            store.apply { d, now, _ in
+                var edited = opened
+                Starter.apply(list, s, to: &edited, now)
+                d.replay(opened, edited)
+            }
             router.story = ""
             close()
         }

@@ -130,6 +130,35 @@ fun join(mine: SyncFile, folder: SyncFile, keep: Boolean, now: Instant): SyncFil
     return both.copy(marks = both.marks + (own.parts().keys - folder.marks.keys).associateWith { "${now.toEpochMilli()}-${mine.device}" })
 }
 
+/** Quando começou a rotina que está neste arquivo. Arquivos da mesma sincronização têm a mesma origem. null = ainda não há rotina. */
+val SyncFile.origin: String? get() = marks["pronto"].takeIf { data.onboarded }
+
+/** A rotina que já está na pasta: a que começou primeiro. null = nenhuma. */
+fun folderRoutine(files: List<SyncFile>): SyncFile? {
+    val first = files.mapNotNull { it.origin }.minOrNull() ?: return null
+    return files.filter { it.origin == first }.reduce(::merge)
+}
+
+/**
+ * O que este aparelho deve ter depois de ler a pasta. Se dois começaram separados, sem ver o arquivo um do outro, quem começou depois
+ * se junta ao primeiro, sem repetir o que tem o mesmo nome; o primeiro espera. [others] pode trazer o arquivo deste próprio aparelho.
+ */
+fun settle(mine: SyncFile, others: List<SyncFile>, now: Instant): SyncFile {
+    val first = others.mapNotNull { it.origin }.minOrNull()
+    val own = mine.origin
+    return if (first != null && (own == null || first < own)) join(mine, folderRoutine(others)!!, keep = true, now)
+    else others.filter { it.origin == own }.fold(mine, ::merge)
+}
+
+/** Aplica em [this] só o que mudou de [before] para [after]: o que outro aparelho trouxe enquanto a pessoa editava fica. */
+fun AppData.replay(before: AppData, after: AppData): AppData {
+    if (this == before) return after
+    val a = before.parts()
+    val b = after.parts()
+    val changed = (a.keys + b.keys).filter { a[it] != b[it] }.toSet()
+    return build(parts() - changed + b.filterKeys { it in changed }, this)
+}
+
 /** Esquece marcas antigas de dias passados: depois de quatro meses, todos os aparelhos já leram. */
 fun prune(marks: Map<String, String>, today: DayKey, clock: DayClock): Map<String, String> {
     val limit = "dia:" + clock.adding(-120, today)

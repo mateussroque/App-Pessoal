@@ -40,6 +40,18 @@ final class AdjustTests: XCTestCase {
         XCTAssertNil(d.freeMinute(120, after: 18 * 60, on: day, clock))
     }
 
+    func testAnEventThroughTheNightTakesOnlyTodaysPart() {
+        let yesterday = clock.adding(-1, to: day), tomorrow = clock.adding(1, to: day)
+        XCTAssertEqual(clock.busy(clock.date(yesterday, minute: 22 * 60), clock.date(day, minute: 12 * 60), on: day), 240...720)
+        XCTAssertEqual(clock.busy(clock.date(day, minute: 22 * 60), clock.date(tomorrow, minute: 12 * 60), on: day), 22 * 60...28 * 60)
+        XCTAssertEqual(clock.busy(clock.date(day, minute: 60), clock.date(day, minute: 120), on: day), 60...120) // 01:00 da madrugada ainda é hoje
+        XCTAssertNil(clock.busy(clock.date(tomorrow, minute: 600), clock.date(tomorrow, minute: 660), on: day))
+        // 03:57: não sobra dia, e o horário não pode dar a volta para a manhã que já passou.
+        var d = data()
+        d.settings.sleepMinute = 239
+        XCTAssertNil(d.freeMinute(30, after: 1677 + 5, on: day, clock))
+    }
+
     func testFitsWhatWasMissed() {
         var d = data()
         XCTAssertEqual(d.fitMissed(at(1920), clock).first?.minute, 20 * 60 + 10)

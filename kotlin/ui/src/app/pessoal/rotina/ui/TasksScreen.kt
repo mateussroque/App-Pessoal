@@ -132,7 +132,7 @@ fun TaskRow(task: WorkTask, index: Int, count: Int, showsDay: Boolean = true) {
 private fun suggestedMinute(today: Boolean, store: Store): Int? {
     if (!today) return 9 * 60
     val now = store.clock.minute(store.time())
-    store.data.freeMinute(30, (now + 5) % 1440, store.today, store.clock)?.let { return it }
+    store.data.freeMinute(30, DayClock.order(now) + 5, store.today, store.clock)?.let { return it }
     val hour = now / 60
     return if ((hour + 1) * 60 == DayClock.CUTOFF_MINUTE) null else (hour + 1) % 24 * 60
 }
