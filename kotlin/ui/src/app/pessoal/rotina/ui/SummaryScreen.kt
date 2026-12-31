@@ -1,0 +1,207 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package app.pessoal.rotina.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
+import app.pessoal.rotina.core.durationText
+import app.pessoal.rotina.core.Category
+import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.GOOD_DAY
+import app.pessoal.rotina.core.Settings
+import app.pessoal.rotina.core.litros
+import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.minutes
+import app.pessoal.rotina.core.score
+import app.pessoal.rotina.core.streak
+import app.pessoal.rotina.core.toJson
+import java.time.Instant
+import kotlinx.coroutines.launch
+
+@Composable
+fun SummaryScreen(inner: PaddingValues) {
+    val store = LocalStore.current
+    val router = LocalRouter.current
+    val host = LocalHost.current
+    val left = store.data.settings.leftHanded
+    Page("Resumo", inner) {
+        Week()
+        Section("Tempo de foco na semana") {
+            val now = Instant.now()
+            // As de fábrica sempre; as criadas, quando já têm tempo.
+            val shown = listOf(Category.ESTUDO, Category.TREINO, Category.TRABALHO) + store.data.activities.filter { store.data.minutes(it, 7, now, store.clock) > 0 }
+            shown.forEachIndexed { i, c ->
+                Cell(i, shown.size) {
+                    CategoryIcon(c)
+                    Text(c.label, Modifier.weight(1f), style = type.titleMedium)
+                    Text(durationText(store.data.minutes(c, 7, now, store.clock)), style = type.bodyLarge, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+        var activities by remember { mutableStateOf(false) }
+        if (activities) ActivitiesDialog(null, onDismiss = { activities = false })
+        Section("Ajustes") {
+            @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = Cell(i, 7, onClick = open) {
+                Icon(icon, null, tint = colors.primary)
+                Text(text, Modifier.weight(1f), style = type.bodyLarge)
+                Icon(Icons.More, null, tint = colors.onSurfaceVariant)
+            }
+            link(0, Icons.Tasks, "Rever minha rotina") { router.reviewing = true }
+            link(1, Icons.Drop, "Horários e água") { router.sheet = Sheet.Settings(SettingsPage.HOURS) }
+            link(2, Icons.activity("estrela"), "Minhas atividades") { activities = true }
+            link(3, Icons.Bell, "Avisos") { router.sheet = Sheet.Settings(SettingsPage.ALERTS) }
+            link(4, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa") { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+            link(5, Icons.Backup, "Backup") { router.sheet = Sheet.Settings(SettingsPage.BACKUP) }
+            Cell(6, 7, onClick = { store.set { copy(leftHanded = !leftHanded) } }, clickLabel = "Trocar") {
+                Icon(Icons.Hand, null, tint = colors.primary)
+                Text("Mão que uso", Modifier.weight(1f), style = type.bodyLarge)
+                Text(if (left) "Esquerda" else "Direita", style = type.titleMedium, color = colors.primary)
+                Icon(Icons.Swap, null, tint = colors.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Week() {
+    val store = LocalStore.current
+    val data = store.data
+    val days = (6 downTo 0).map { store.clock.adding(-it, store.today) }
+    val good = days.count { (data.score(it) ?: 0.0) >= GOOD_DAY }
+    val streak = data.streak(Instant.now(), store.clock)
+    val first = good == 0 && days.count { data.score(it) != null } < 2
+    Section(footer = "Um dia é bom quando você cumpre 70% dos blocos e da água. Folga não quebra a sequência.") {
+        Column(Modifier.fillMaxWidth().background(accents.card, segment(0, 1)).padding(20.dp), Arrangement.spacedBy(18.dp)) {
+            Column {
+                Text(if (first) "Dia 1" else if (good == 1) "1 dia bom" else "$good dias bons", style = type.displaySmall)
+                Text(if (first) "Sua semana começa hoje" else if (streak > 1) "$streak seguidos" else "nos últimos 7 dias", style = type.bodyLarge, color = colors.onSurfaceVariant)
+            }
+            Row {
+                days.forEach { day ->
+                    val score = data.score(day)
+                    val isGood = (score ?: 0.0) >= GOOD_DAY
+                    val off = data.log(day).off
+                    val name = shortWeekday(store.clock.weekday(day))
+                    val text = "$name: ${score?.let { "${(it * 100).toInt()} por cento" } ?: if (off) "folga" else "sem registro"}"
+                    Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = text }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                        Box(Modifier.size(36.dp), Alignment.Center) {
+                            Ring(score?.toFloat() ?: 0f, if (isGood) accents.good else colors.primary, Modifier.size(36.dp), 5.dp)
+                            if (off) Icon(Icons.NightFill, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                            if (isGood) Icon(Icons.Check, null, Modifier.size(18.dp), tint = accents.good)
+                        }
+                        Text(name, style = type.labelMedium, color = if (day == store.today) colors.primary else colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Store.set(change: Settings.() -> Settings) = apply { _, _ -> copy(settings = settings.change()) }
+
+@Composable
+fun SettingsSheet(page: SettingsPage) {
+    val store = LocalStore.current
+    val host = LocalHost.current
+    val router = LocalRouter.current
+    val scope = rememberCoroutineScope()
+    val s = store.data.settings
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        when (page) {
+            SettingsPage.HOURS -> {
+                SheetTitle("Horários e água")
+                Section("Meu dia") {
+                    TimeCell("Acordo", s.wakeMinute, 0, 2) { store.set { copy(wakeMinute = maxOf(DayClock.CUTOFF_MINUTE, it)) } }
+                    TimeCell("Durmo", s.sleepMinute, 1, 2) { store.set { copy(sleepMinute = it) } }
+                }
+                Section("Água") {
+                    GoalCell(s.waterGoalMl, 0, 2) { store.set { copy(waterGoalMl = it) } }
+                    CupCell(s.cupMl, 1, 2) { store.set { copy(cupMl = it) } }
+                }
+            }
+            SettingsPage.ALERTS -> {
+                SheetTitle("Avisos")
+                Section {
+                    SwitchCell("Blocos da rotina", s.blockReminders, 0, 3) { store.set { copy(blockReminders = it) } }
+                    SwitchCell("Perguntar se fiz, ao terminar", s.followUps, 1, 3) { store.set { copy(followUps = it) } }
+                    SwitchCell("Resumo de manhã e à noite", s.dailySummaries, 2, 3) { store.set { copy(dailySummaries = it) } }
+                }
+                Section(footer = "Conta a partir do último copo e para quando você bate a meta.") {
+                    val rows = if (s.waterReminders) 2 else 1
+                    SwitchCell("Água", s.waterReminders, 0, rows) { store.set { copy(waterReminders = it) } }
+                    if (s.waterReminders) PickCell("Depois de", listOf(45, 60, 90, 120, 180), s.waterEveryMinutes, { "$it min" }, 1, 2) {
+                        store.set { copy(waterEveryMinutes = it) }
+                    }
+                }
+            }
+            SettingsPage.INTEGRATIONS -> {
+                SheetTitle(if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa")
+                Section(footer = "Mostra o bloco atual ou o próximo, sem som. O timer aparece mesmo com isto desligado.") {
+                    SwitchCell("Rotina sempre à vista", s.islandDay) { store.set { copy(islandDay = it) } }
+                }
+                host.calendar?.let { calendar ->
+                    Section(footer = "Seus compromissos aparecem em Hoje. O app só lê, nunca altera.") {
+                        SwitchCell("Agenda do ${host.device}", s.calendarEnabled) { on ->
+                            scope.launch {
+                                val ok = on && calendar.allow()
+                                store.set { copy(calendarEnabled = ok) }
+                                if (on && !ok) router.say("Permita o acesso à agenda nos ajustes do ${host.device}.")
+                            }
+                        }
+                    }
+                }
+            }
+            SettingsPage.BACKUP -> {
+                SheetTitle("Backup")
+                Section(footer = "Seus dados ficam só neste ${host.device}. Apagar o app apaga tudo; guarde um backup de vez em quando. O arquivo também abre no Prumo do iPhone.") {
+                    Cell(0, 2, onClick = { host.saveBackup(store, router) }) { Icon(Icons.Upload, null, tint = colors.primary); Text("Salvar backup", style = type.bodyLarge) }
+                    Cell(1, 2, onClick = { host.openBackup(router) }) { Icon(Icons.Download, null, tint = colors.primary); Text("Restaurar backup", style = type.bodyLarge) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetTitle(text: String) = Text(text, Modifier.padding(start = 4.dp), style = type.headlineMedium)
+
+/** Arquivo escolhido: confirma antes de substituir os dados. */
+@Composable
+fun RestoreDialog() {
+    val store = LocalStore.current
+    val router = LocalRouter.current
+    var failed by remember { mutableStateOf(false) }
+    val json = router.backup
+    if (json != null) {
+        if (json.isBlank()) { SideEffect { router.backup = null; failed = true } }
+        else OptionsDialog("Substituir tudo pelo backup?", "O que está no app agora será trocado pelo conteúdo do arquivo.", listOf("Substituir" to {
+            if (store.restore(json)) router.say("Backup restaurado.") else failed = true
+        }), destructive = true) { router.backup = null }
+    }
+    if (failed) OptionsDialog("Não consegui abrir esse backup", "Escolha o arquivo prumo-backup.json salvo pelo app.", emptyList()) { failed = false }
+}

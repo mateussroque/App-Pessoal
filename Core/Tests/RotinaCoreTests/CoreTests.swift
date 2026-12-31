@@ -49,6 +49,17 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(d.currentBlock(at(10, 30), clock))
     }
 
+    func testLitros() {
+        XCTAssertEqual([250, 1000, 1500, 1750, 2000, 10000].map(litros), ["250 ml", "1 L", "1,5 L", "1,75 L", "2 L", "10 L"])
+    }
+
+    func testBlocksCreatedLateStartNextTime() {
+        var d = base()
+        d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: [.refeicao], createdAt: at(17))
+        XCTAssertEqual(d.blocks(on: day, clock).map(\.title), ["Jantar"])
+        XCTAssertEqual(d.blocks(on: "2026-12-29", clock).count, 4)
+    }
+
     // MARK: Sessão
 
     func testSessionPauseExtendAndFinish() {
@@ -133,6 +144,13 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(today(at(10, 1)).isEmpty)
     }
 
+    func testMealNotifiesOnlyOnce() {
+        var d = base()
+        d.settings.followUps = true
+        d.blocks = [RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 720, durationMinutes: 30, reminderLead: 0)]
+        XCTAssertEqual(ReminderPlanner.plan(d, clock, now: at(9)).filter { $0.day == day }.map(\.kind), [.meal])
+    }
+
     func testSnoozeReplacesReminder() {
         var d = base()
         let a = RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 720, durationMinutes: 30, reminderLead: 0)
@@ -168,24 +186,291 @@ final class CoreTests: XCTestCase {
     func testPlanRespectsSystemLimitAndKeepsReserved() {
         var d = AppData()
         d.onboarded = true
-        d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: Set(Category.allCases))
+        d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: Set(Category.builtIn))
         d.settings.waterEveryMinutes = 30
         let expiry = at(9).addingTimeInterval(6 * 86_400)
         let plan = ReminderPlanner.plan(d, clock, now: at(9), signatureExpiry: expiry)
         XCTAssertLessThanOrEqual(plan.count, 60)
-        XCTAssertEqual(plan.filter { $0.kind == .signature }.map(\.date), [expiry.addingTimeInterval(-86_400)])
+        XCTAssertEqual(plan.filter { $0.kind == .signature }.map(\.date), [clock.date("2027-01-02", minute: 19 * 60)])
         XCTAssertEqual(plan.filter { $0.kind == .renew }.count, 1)
         XCTAssertEqual(Set(plan.map(\.id)).count, plan.count)
         XCTAssertTrue(plan.allSatisfy { $0.date > at(9) })
     }
 
-    func testPausedSessionDoesNotRing() {
+    func testSignatureWarningDoesNotDrift() {
+        let expiry = at(20)
+        func dates(_ now: Date) -> [Date] {
+            ReminderPlanner.plan(base(), clock, now: now, signatureExpiry: expiry).filter { $0.kind == .signature }.map(\.date)
+        }
+        XCTAssertEqual(dates(at(8)), [at(9)])
+        XCTAssertEqual(dates(at(8, 59)), [at(9)])
+        XCTAssertTrue(dates(at(10)).isEmpty, "o resto do dia fica com a faixa em Hoje")
+    }
+
+    func testPausedSessionRemindsOnce() {
         var d = base()
         d.startSession(title: "Foco", category: .estudo, minutes: 25, at(10), clock)
         d.startRest(seconds: 60, at(10, 1))
         XCTAssertEqual(ReminderPlanner.plan(d, clock, now: at(10, 1)).map(\.kind), [.restEnd, .sessionEnd, .renew])
         d.togglePause(at(10, 5))
-        XCTAssertTrue(ReminderPlanner.plan(d, clock, now: at(10, 6)).isEmpty)
+        let n = ReminderPlanner.plan(d, clock, now: at(10, 6)).filter { $0.kind != .renew }
+        XCTAssertEqual(n.map(\.kind), [.paused])
+        XCTAssertEqual(n.first?.date, at(10, 20))
+        XCTAssertEqual(n.first?.session, at(10))
+    }
+
+    // MARK: Quando o dia sai do plano
+
+    func testPostponeOnlyToday() {
+        var d = base()
+        let a = RoutineBlock(title: "Treino", category: .treino, startMinute: 1080, durationMinutes: 60, reminderLead: 15)
+        d.blocks = [a]
+        d.postpone(a.id, by: 30, on: day, at(9), clock)
+        XCTAssertEqual(d.blocks(on: day, clock)[0].startMinute, 1110, "ainda não começou: soma ao horário")
+        d.postpone(a.id, by: 30, on: day, at(19, 2), clock)
+        XCTAssertEqual(d.blocks(on: day, clock)[0].startMinute, 19 * 60 + 35, "já passou: conta a partir de agora")
+        XCTAssertEqual(ReminderPlanner.plan(d, clock, now: at(19, 2)).first?.date, at(19, 30))
+        XCTAssertEqual(d.blocks(on: "2026-12-29", clock)[0].startMinute, 1080)
+        XCTAssertEqual(d.blocks[0].startMinute, 1080, "a rotina da semana não muda")
+        d.postpone(a.id, by: 600, on: day, at(22), clock)
+        XCTAssertEqual(d.blocks(on: day, clock)[0].startMinute, 235, "não passa da virada do dia")
+        d.move(a.id, to: 1080, on: day)
+        XCTAssertTrue(d.log(day).moves.isEmpty)
+    }
+
+    func testDayOffIsSilentAndKeepsStreak() {
+        var d = base()
+        d.settings.waterReminders = true
+        d.settings.dailySummaries = true
+        d.blocks = [RoutineBlock(title: "A", category: .refeicao, startMinute: 1200, durationMinutes: 30)]
+        for i in 1...2 {
+            let t = at(9).addingTimeInterval(Double(-i - 1) * 86_400)
+            d.refreshPlan(t, clock)
+            d.addWater(2000, t, clock)
+            d.setStatus(d.blocks[0].id, .done, on: clock.key(for: t))
+        }
+        d.setOff(days: 1, at(9).addingTimeInterval(-86_400), clock) // ontem
+        d.setOff(days: 1, at(9), clock)
+        d.refreshPlan(at(9), clock)
+        XCTAssertTrue(d.blocks(on: day, clock).isEmpty)
+        XCTAssertTrue(ReminderPlanner.plan(d, clock, now: at(9)).allSatisfy { $0.day != day })
+        XCTAssertNil(d.score(day))
+        XCTAssertEqual(d.streak(at(9), clock), 2)
+        d.setOff(days: 0, at(10), clock)
+        XCTAssertEqual(d.blocks(on: day, clock).count, 1)
+    }
+
+    func testEditOneWeekdayOnly() {
+        var d = base()
+        let a = RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 750, durationMinutes: 45)
+        d.blocks = [a]
+        d.setStatus(a.id, .done, on: day)
+        var edited = a
+        edited.startMinute = 780
+        d.saveBlock(edited, onlyOn: 2, at(14), clock)
+        XCTAssertEqual(d.blocks(on: day, clock).map(\.startMinute), [780])
+        XCTAssertEqual(d.blocks(on: "2026-12-29", clock).map(\.startMinute), [750])
+        XCTAssertEqual(d.status(d.blocks(on: day, clock)[0].id, on: day), .done, "a marcação de hoje acompanha")
+        d.deleteBlock(a.id, onlyOn: 3)
+        XCTAssertTrue(d.blocks(on: "2026-12-29", clock).isEmpty)
+        XCTAssertEqual(d.blocks(on: "2026-12-30", clock).count, 1)
+    }
+
+    func testEditKeepsTodaysPostponement() {
+        var d = base()
+        let a = RoutineBlock(title: "Treino", category: .treino, startMinute: 1080, durationMinutes: 60)
+        d.blocks = [a]
+        d.refreshPlan(at(9), clock)
+        d.move(a.id, to: 1140, on: day)
+        var edited = a
+        edited.steps = ["Supino"]
+        var all = d, one = d, later = d
+        all.saveBlock(edited, at(9), clock)
+        XCTAssertEqual(all.blocks(on: day, clock).map(\.startMinute), [1140])
+        one.saveBlock(edited, onlyOn: 2, at(9), clock)
+        XCTAssertEqual(one.blocks(on: day, clock).map(\.startMinute), [1140])
+        edited.startMinute = 1020
+        later.saveBlock(edited, at(9), clock)
+        XCTAssertEqual(later.blocks(on: day, clock).map(\.startMinute), [1020], "horário novo vale já hoje")
+    }
+
+    func testTwoThingsAtTheSameTime() {
+        var d = base()
+        let coffee = RoutineBlock(title: "Café da manhã", category: .refeicao, startMinute: 540, durationMinutes: 30)
+        let work = RoutineBlock(title: "Trabalho", category: .trabalho, startMinute: 540, durationMinutes: 50)
+        d.blocks = [work, coffee]
+        XCTAssertEqual(d.nextBlock(at(8), clock)?.title, "Trabalho")
+        XCTAssertEqual(d.alongside(at(8), clock), "com Café da manhã")
+        XCTAssertEqual(d.currentBlock(at(9, 10), clock)?.title, "Café da manhã", "o mais curto fica em destaque")
+        XCTAssertEqual(d.alongside(at(9, 10), clock), "com Trabalho")
+        XCTAssertNil(d.alongside(at(9, 40), clock), "o café já acabou")
+        d.startSession(block: work, at(9, 5), clock)
+        XCTAssertEqual(d.alongside(at(9, 10), clock), "com Café da manhã", "o timer não esconde o café")
+        d.setStatus(coffee.id, .done, on: day)
+        XCTAssertNil(d.alongside(at(9, 10), clock))
+    }
+
+    func testOwnActivities() throws {
+        var d = base()
+        var piano = Category(id: "p", label: "Piano", icon: "musica", color: "roxo")
+        d.saveActivity(piano)
+        d.blocks = [RoutineBlock(title: "Piano", category: piano, startMinute: 600, durationMinutes: 30),
+                    RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 750, durationMinutes: 45)]
+        d.startSession(block: d.blocks[0], at(10), clock)
+        piano.label = "Teclado"; piano.color = "menta"
+        d.saveActivity(piano)
+        XCTAssertEqual(d.activities, [piano])
+        XCTAssertEqual(d.blocks[0].category, piano, "os blocos acompanham")
+        XCTAssertEqual(d.session?.category.label, "Teclado")
+        d.endSession(completed: true, at(10, 31), clock)
+        XCTAssertEqual(d.minutes(piano, lastDays: 7, at(11), clock), 30)
+        let raw = try JSONEncoder().encode(d)
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: raw), d)
+        XCTAssertTrue(String(decoding: raw, as: UTF8.self).contains(#""category":"refeicao""#), "as de fábrica continuam gravadas pelo nome")
+        d.deleteActivity("p")
+        XCTAssertEqual(d.blocks[0].category.label, "Teclado", "apagar da lista não mexe na rotina")
+        var tampered = d
+        tampered.saveActivity(.treino)
+        XCTAssertEqual(tampered, d, "as de fábrica não mudam")
+    }
+
+    func testLongBlockTakesFocusRounds() {
+        var d = base()
+        let work = RoutineBlock(title: "Trabalho", category: .trabalho, startMinute: 540, durationMinutes: 540)
+        d.blocks = [work]
+        XCTAssertEqual(work.endMinute, 1080)
+        d.startSession(block: work, at(9), clock)
+        XCTAssertEqual(d.session?.plannedSeconds, 3000, "50 min de foco, não 9 horas")
+        d.endSession(completed: true, at(10), clock)
+        XCTAssertNil(d.status(work.id, on: day), "o expediente continua")
+        XCTAssertEqual(d.minutes(.trabalho, lastDays: 1, at(10), clock), 50)
+        d.startSession(block: work, at(17, 30), clock)
+        d.endSession(completed: true, at(18, 25), clock)
+        XCTAssertEqual(d.status(work.id, on: day), .done, "a última rodada fecha o dia de trabalho")
+    }
+
+    func testDayPlanShowsFreeTimeAndWhatHappensTogether() {
+        let work = RoutineBlock(title: "Trabalho", category: .trabalho, startMinute: 540, durationMinutes: 540)
+        let coffee = RoutineBlock(title: "Café", category: .refeicao, startMinute: 540, durationMinutes: 30)
+        let lunch = RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 750, durationMinutes: 45)
+        let read = RoutineBlock(title: "Leitura", category: .estudo, startMinute: 10, durationMinutes: 20)
+        XCTAssertEqual(DaySlot.plan([read, lunch, coffee, work], wake: 510, sleep: 40), [
+            .free(start: 510, minutes: 30), .block(work, during: nil), .block(coffee, during: "Trabalho"),
+            .block(lunch, during: "Trabalho"), .free(start: 1080, minutes: 370), .block(read, during: nil),
+        ])
+        XCTAssertEqual(DaySlot.plan([], wake: 420, sleep: 1380), [.free(start: 420, minutes: 960)])
+    }
+
+    func testInterviewBuildsTheRoutine() {
+        let all = Starter.suggestions(wake: 510, sleep: 40)
+        XCTAssertEqual(Set(all.map(\.title)).count, all.count)
+        XCTAssertTrue(Starter.usual.isSubset(of: all.map(\.title)))
+        for b in all {
+            XCTAssertTrue((0..<1440).contains(b.startMinute), b.title)
+            XCTAssertTrue(Category.icons.contains(b.category.icon) && Category.colors.contains(b.category.color), b.title)
+        }
+        var d = AppData()
+        let own = Starter.custom(Category(label: "Violão"))
+        Starter.apply([all[0], own, all.first { $0.title == "Pet" }!], Settings(), to: &d, at(8))
+        XCTAssertTrue(d.onboarded)
+        XCTAssertEqual(d.activities.map(\.label), ["Violão", "Pet"])
+        XCTAssertEqual(d.blocks.map(\.createdAt), [at(8), at(8), at(8)])
+        XCTAssertEqual(Starter.question(all[0]), "Quando você trabalha?")
+        XCTAssertEqual(Starter.question(own), "Violão: quando é?")
+
+        let first = Starter.topics(AppData())
+        XCTAssertEqual(Set(first.filter(\.chosen).map(\.title)), Starter.usual)
+        // Rever depois: o que existe vem marcado e continua o mesmo bloco.
+        d.move(own.id, to: 1200, on: day)
+        d.setStatus(own.id, .done, on: day)
+        let again = Starter.topics(d)
+        XCTAssertEqual(Set(again.filter(\.chosen).map(\.title)), ["Trabalho", "Violão", "Pet"])
+        XCTAssertEqual(again.count, first.count + 1)
+        var kept = again.filter(\.chosen).flatMap(\.blocks)
+        kept[kept.firstIndex { $0.id == own.id }!].startMinute = 600
+        Starter.apply(kept, d.settings, to: &d, at(9))
+        XCTAssertEqual(d.blocks.first { $0.id == own.id }?.createdAt, at(8))
+        XCTAssertEqual(d.status(own.id, on: day), .done)
+        XCTAssertEqual(d.blocks(on: day, clock).first { $0.id == own.id }?.startMinute, 600)
+        XCTAssertEqual(d.activities.count, 2)
+    }
+
+    func testCheckOnlyActivityHasItsOwnReminder() {
+        var d = base()
+        d.blocks = [RoutineBlock(title: "Remédio", category: Category(label: "Remédio", hasTimer: false), startMinute: 600, durationMinutes: 5, reminderLead: 0)]
+        let kinds = ReminderPlanner.plan(d, clock, now: at(9)).filter { $0.day == day && $0.title == "Remédio" }.map(\.kind)
+        XCTAssertEqual(kinds, [.check], "sem timer: só marcar, e sem perguntar de novo depois")
+    }
+
+    func testNextHourNeverSuggestsThePast() {
+        XCTAssertEqual(clock.nextHour(after: at(14, 10)), 900)
+        XCTAssertEqual(clock.nextHour(after: at(23, 10)), 0)
+        XCTAssertEqual(clock.nextHour(after: at(1, 20)), 120)
+        XCTAssertNil(clock.nextHour(after: at(3, 20)), "às 04:00 já é outro dia")
+    }
+
+    func testFinishedTimerCountsWhenNextStarts() {
+        var d = base()
+        let a = RoutineBlock(title: "Treino", category: .treino, startMinute: 1080, durationMinutes: 60)
+        let b = RoutineBlock(title: "Estudo", category: .estudo, startMinute: 1230, durationMinutes: 50)
+        d.blocks = [a, b]
+        d.startSession(block: a, at(18), clock)
+        d.startSession(block: b, at(19, 30), clock)
+        XCTAssertEqual(d.status(a.id, on: day), .done)
+    }
+
+    func testForgottenSessionCloses() {
+        var d = base()
+        let a = RoutineBlock(title: "Estudo", category: .estudo, startMinute: 1200, durationMinutes: 60)
+        d.blocks = [a]
+        d.startSession(block: a, at(20), clock)
+        d.closeForgottenSession(at(21, 30), clock)
+        XCTAssertNotNil(d.session, "logo após o fim ainda dá para continuar")
+        d.closeForgottenSession(at(22, 1), clock)
+        XCTAssertNil(d.session)
+        XCTAssertEqual(d.status(a.id, on: day), .done)
+
+        d = base()
+        d.blocks = [a]
+        d.startSession(block: a, at(20), clock)
+        d.togglePause(at(20, 10))
+        d.closeForgottenSession(at(23), clock)
+        XCTAssertNotNil(d.session)
+        d.closeForgottenSession(at(20).addingTimeInterval(43_200), clock)
+        XCTAssertNil(d.session)
+        XCTAssertNil(d.status(a.id, on: day), "pausado não vale como feito")
+        XCTAssertEqual(d.log(day).sessions.map(\.minutes), [10])
+    }
+
+    func testRestNearTheEndExtends() {
+        var d = base()
+        d.startSession(title: "Treino", category: .treino, minutes: 60, at(18), clock)
+        d.startRest(seconds: 90, at(18, 30))
+        XCTAssertEqual(d.session!.endDate, at(19))
+        d.startRest(seconds: 90, at(18, 59))
+        XCTAssertEqual(d.session!.endDate, at(19, 5))
+        d.startRest(seconds: 60, at(19, 20))
+        XCTAssertEqual(d.session!.endDate, at(19, 25))
+        XCTAssertEqual(d.session!.restEndsAt, at(19, 21))
+    }
+
+    func testEveningIsNotNoisy() {
+        var d = AppData()
+        d.onboarded = true
+        d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: Set(Category.builtIn))
+        let n = ReminderPlanner.plan(d, clock, now: at(21, 30)).filter { $0.day == day && $0.kind != .renew }
+        XCTAssertEqual(n.map(\.kind), [.block, .evening])
+        d.startSession(title: "Foco", category: .estudo, minutes: 180, at(9), clock)
+        XCTAssertFalse(ReminderPlanner.plan(d, clock, now: at(9)).contains { $0.kind == .water && $0.date < at(12) })
+    }
+
+    func testWidgetDoesNotClaimWhatItCannotKnow() {
+        var d = base()
+        d.blocks = [RoutineBlock(title: "A", category: .estudo, startMinute: 600, durationMinutes: 60)]
+        let s = WidgetSnapshot(d, clock, now: at(9))
+        XCTAssertEqual(s.missed(at(12), clock), 1)
+        XCTAssertFalse(s.isExpired(at(12), clock))
+        XCTAssertTrue(s.isExpired(at(9).addingTimeInterval(2 * 86_400), clock))
     }
 
     // MARK: Persistência
@@ -196,6 +481,8 @@ final class CoreTests: XCTestCase {
         d.setStatus(d.blocks[0].id, .done, on: day)
         d.toggleStep(d.blocks[0].id, 1, on: day)
         d.addWater(250, at(9), clock)
+        d.move(d.blocks[0].id, to: 700, on: day)
+        d.setOff(days: 2, at(9), clock)
         XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d)), d)
 
         let old = #"{"onboarded":true,"blocks":[],"settings":{"cupMl":300}}"#

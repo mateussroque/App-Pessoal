@@ -2,25 +2,21 @@ import RotinaCore
 import SwiftUI
 
 extension RotinaCore.Category {
-    var color: Color {
-        switch self {
-        case .estudo: .indigo
-        case .treino: .orange
-        case .trabalho: .blue
-        case .refeicao: .green
-        case .pessoal: .pink
-        }
-    }
+    var symbol: String { Self.symbols[icon] ?? "star.fill" }
+    var tint: Color { Self.tints[color] ?? .purple }
 
-    var icon: String {
-        switch self {
-        case .estudo: "book.fill"
-        case .treino: "dumbbell.fill"
-        case .trabalho: "briefcase.fill"
-        case .refeicao: "fork.knife"
-        case .pessoal: "heart.fill"
-        }
-    }
+    static let symbols = [
+        "estrela": "star.fill", "livro": "book.fill", "leitura": "books.vertical.fill", "escola": "graduationcap.fill", "maleta": "briefcase.fill",
+        "codigo": "laptopcomputer", "haltere": "dumbbell.fill", "corrida": "figure.run", "bicicleta": "bicycle", "mente": "figure.mind.and.body",
+        "talher": "fork.knife", "cafe": "cup.and.saucer.fill", "coracao": "heart.fill", "familia": "figure.2.and.child.holdinghands", "pessoas": "person.2.fill",
+        "ajuda": "hands.sparkles.fill", "pet": "pawprint.fill", "planta": "leaf.fill", "casa": "house.fill", "cama": "bed.double.fill",
+        "banho": "shower.fill", "remedio": "pills.fill", "compras": "cart.fill", "dinheiro": "creditcard.fill", "carro": "car.fill",
+        "telefone": "phone.fill", "musica": "music.note", "jogo": "gamecontroller.fill", "tela": "tv.fill", "arte": "paintbrush.fill",
+    ]
+    static let tints: [String: Color] = [
+        "indigo": .indigo, "roxo": .purple, "rosa": .pink, "vermelho": .red, "laranja": .orange,
+        "amarelo": .yellow, "verde": .green, "menta": .mint, "azul": .blue, "marrom": .brown,
+    ]
 }
 
 extension Color {
@@ -28,7 +24,7 @@ extension Color {
 }
 
 extension Date {
-    var hhmm: String { formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
+    var hhmm: String { formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "pt_BR"))) }
 }
 
 func clockText(_ seconds: Double) -> String {

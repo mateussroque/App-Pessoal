@@ -7,65 +7,113 @@ struct RoutineView: View {
     @State private var editing: RoutineBlock?
 
     static let order = [2, 3, 4, 5, 6, 7, 1]
+    /// "Só às terças", "Só aos sábados"
+    static func only(_ wd: Int) -> String {
+        ["", "Só aos domingos", "Só às segundas", "Só às terças", "Só às quartas", "Só às quintas", "Só às sextas", "Só aos sábados"][wd]
+    }
     static func short(_ wd: Int) -> String { ["", "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][wd] }
 
     var body: some View {
         let list = store.data.blocks.filter { $0.weekdays.contains(weekday) }
-            .sorted { DayClock.order($0.startMinute) < DayClock.order($1.startMinute) }
+        let plan = DaySlot.plan(list, wake: store.data.settings.wakeMinute, sleep: store.data.settings.sleepMinute)
         NavigationStack {
             List {
-                Section {
-                    ForEach(list) { b in
-                        Button { editing = b } label: {
-                            HStack(spacing: 12) {
-                                CategoryBadge(category: b.category)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(b.title).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-                                    Text("\(hhmm(b.startMinute)) · \(b.durationMinutes) min\(b.isActive ? "" : " · pausado")")
-                                        .font(.subheadline).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if b.reminderLead != nil { Image(systemName: "bell.fill").foregroundStyle(.tertiary).accessibilityLabel("Com lembrete") }
+                if !list.isEmpty {
+                    Section {
+                        ForEach(plan, id: \.key) { slot in
+                            switch slot {
+                            case .block(let b, let during):
+                                Button { editing = b } label: { SlotRow(slot: slot) }
+                                    .padding(.leading, during == nil ? 0 : 24) // o que acontece dentro de outra coisa entra um pouco
+                                    .swipeActions {
+                                        Button(b.isActive ? "Desativar" : "Ativar") {
+                                            store.apply { d, _, _ in if let i = d.blocks.firstIndex(where: { $0.id == b.id }) { d.blocks[i].isActive.toggle() } }
+                                        }.tint(.gray)
+                                    }
+                            case .free(let start, let minutes):
+                                Button { editing = newBlock(at: start, minutes: min(50, minutes)) } label: { SlotRow(slot: slot) }
+                                    .accessibilityHint("Adiciona um bloco nesse horário")
                             }
-                            .opacity(b.isActive ? 1 : 0.5)
                         }
-                    }
-                } footer: { if !list.isEmpty { Text("A rotina se repete toda semana. Mudanças valem de hoje em diante e não alteram seu histórico.") } }
+                    } footer: { Text("Repete toda semana. Ao editar, você escolhe se muda só este dia. Para adiar uma vez, toque no bloco em Hoje.") }
+                }
             }
             .overlay {
-                if list.isEmpty { ContentUnavailableView("Dia livre", systemImage: "calendar", description: Text("Adicione um bloco aqui embaixo.")) }
+                if list.isEmpty { ContentUnavailableView("Dia livre", systemImage: "calendar", description: Text("Toque em + para adicionar um bloco.")) }
             }
-            .navigationTitle("Rotina da semana")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 10) {
-                    WeekdayChips(isOn: { $0 == weekday }) { weekday = $0 }
-                    Button {
-                        editing = RoutineBlock(title: "", category: .estudo, weekdays: [weekday], startMinute: 480, durationMinutes: 50)
-                    } label: { Label("Novo bloco", systemImage: "plus") }
-                        .buttonStyle(BigButtonStyle(color: .indigo))
+            .navigationTitle("Rotina")
+            .bottomActions {
+                VStack(spacing: 12) {
+                    AddButton(label: "Novo bloco") {
+                        editing = newBlock(at: 480, minutes: 50)
+                    }
+                    Picker("Dia da semana", selection: $weekday) { ForEach(Self.order, id: \.self) { Text(Self.short($0)).tag($0) } }
+                        .pickerStyle(.segmented).controlSize(.large)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
             }
+            .nowBarInset()
         }
-        .sheet(item: $editing) { BlockEditor(block: $0) }
+        .sheet(item: $editing) { BlockEditor(block: $0, weekday: weekday) }
+    }
+
+    private func newBlock(at start: Int, minutes: Int) -> RoutineBlock {
+        RoutineBlock(title: "", category: .estudo, weekdays: [weekday], startMinute: start, durationMinutes: minutes, createdAt: Date())
+    }
+}
+
+extension DaySlot {
+    var key: String {
+        switch self {
+        case .block(let b, _): b.id.uuidString
+        case .free(let start, _): "livre-\(start)"
+        }
+    }
+}
+
+/// Uma linha do dia: o bloco, ou o espaço livre entre dois.
+struct SlotRow: View {
+    var slot: DaySlot
+    var body: some View {
+        switch slot {
+        case .block(let b, let during):
+            HStack(spacing: 12) {
+                CategoryIcon(category: b.category)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(b.title).foregroundStyle(Color.primary)
+                    Text(b.isActive ? durationText(b.durationMinutes) + (during.map { " · junto com \($0)" } ?? "") : "Desativado")
+                        .font(.subheadline).foregroundStyle(Color.secondary)
+                }
+                Spacer()
+                Text(hhmm(b.startMinute)).foregroundStyle(Color.secondary).monospacedDigit()
+            }
+            .opacity(b.isActive ? 1 : 0.5)
+        case .free(let start, let minutes):
+            HStack(spacing: 12) {
+                Image(systemName: "plus").font(.footnote.weight(.semibold)).frame(width: 34)
+                Text("Livre por \(durationText(minutes))")
+                Spacer()
+                Text(hhmm(start)).monospacedDigit()
+            }
+            .font(.subheadline).foregroundStyle(Color.secondary)
+        }
     }
 }
 
 struct WeekdayChips: View {
-    var isOn: (Int) -> Bool
-    var tap: (Int) -> Void
+    @Binding var selection: Set<Int>
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(RoutineView.order, id: \.self) { wd in
-                Button { tap(wd) } label: {
-                    Text(RoutineView.short(wd)).font(.footnote.weight(.semibold))
+                let on = selection.contains(wd)
+                Button { if selection.remove(wd) == nil { selection.insert(wd) } } label: {
+                    Text(RoutineView.short(wd).prefix(1)).font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(isOn(wd) ? Color.white : Color.primary)
-                        .background(isOn(wd) ? AnyShapeStyle(Color.indigo) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .rect(cornerRadius: 12))
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .background { Circle().fill(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)) }
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(isOn(wd) ? .isSelected : [])
+                .accessibilityLabel(RoutineView.short(wd))
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }
@@ -74,67 +122,101 @@ struct WeekdayChips: View {
 struct BlockEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State var block: RoutineBlock
-    @State private var stepsText = ""
+    @State private var block: RoutineBlock
+    @State private var stepsText: String
     @State private var confirmDelete = false
+    @State private var askScope = false
+    private let original: RoutineBlock
+    private let weekday: Int
+    @FocusState private var naming: Bool
+
+    init(block: RoutineBlock, weekday: Int) {
+        original = block
+        self.weekday = weekday
+        _block = State(initialValue: block)
+        _stepsText = State(initialValue: block.steps.joined(separator: "\n"))
+    }
+
+    private var edited: RoutineBlock {
+        var b = block
+        b.title = b.title.trimmingCharacters(in: .whitespaces)
+        b.steps = stepsText.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return b
+    }
+
+    /// Só pergunta "este dia ou todos" quando o bloco repete e os dias não foram mexidos.
+    private var repeats: Bool { original.weekdays.count > 1 && original.weekdays.contains(weekday) }
 
     private var exists: Bool { store.data.blocks.contains { $0.id == block.id } }
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Nome", text: $block.title)
-                Picker("Tipo", selection: $block.category) {
-                    ForEach(RotinaCore.Category.allCases, id: \.self) { Label($0.label, systemImage: $0.icon).tag($0) }
-                }
-            }
-            Section("Quando") {
-                WeekdayChips(isOn: { block.weekdays.contains($0) }) {
-                    if block.weekdays.remove($0) == nil { block.weekdays.insert($0) }
-                }
-                MinutePicker(title: "Início", minute: $block.startMinute)
-                Stepper("Duração: \(block.durationMinutes) min", value: $block.durationMinutes, in: 5...480, step: 5)
-                Picker("Lembrete", selection: $block.reminderLead) {
-                    Text("Sem lembrete").tag(Int?.none)
-                    Text("Na hora").tag(Int?.some(0))
-                    ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) min antes").tag(Int?.some($0)) }
-                }
-            }
-            Section {
-                TextField("Um item por linha", text: $stepsText, axis: .vertical).lineLimit(3...10)
-            } header: { Text(block.category == .treino ? "Exercícios" : "Passos") }
-            if exists {
+        NavigationStack {
+            Form {
                 Section {
-                    Toggle("Ativo", isOn: $block.isActive)
-                    Button("Apagar bloco", role: .destructive) { confirmDelete = true }
+                    TextField("Nome", text: $block.title).focused($naming)
+                    NavigationLink { ActivitiesView(selection: $block.category) } label: {
+                        // Um Label dentro de LabeledContent estica a linha no iOS 26.
+                        HStack(spacing: 8) {
+                            Text("Atividade")
+                            Spacer()
+                            Image(systemName: block.category.symbol).foregroundStyle(block.category.tint).accessibilityHidden(true)
+                            Text(block.category.label).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Section {
+                    WeekdayChips(selection: $block.weekdays)
+                    MinutePicker(title: "Início", minute: $block.startMinute)
+                    MinutePicker(title: "Fim", minute: $block.endMinute)
+                    Stepper("Duração: \(durationText(block.durationMinutes))", value: $block.durationMinutes, in: 5...1435, step: 5)
+                    Picker("Lembrete", selection: $block.reminderLead) {
+                        Text("Nenhum").tag(Int?.none)
+                        Text("Na hora").tag(Int?.some(0))
+                        ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) min antes").tag(Int?.some($0)) }
+                    }
+                }
+                if block.category.hasTimer {
+                    Section {
+                        TextField(block.category == .treino ? "Supino 4x10\nRemada 4x10" : "Um item por linha", text: $stepsText, axis: .vertical).lineLimit(3...10)
+                    } header: { Text(block.category == .treino ? "Exercícios" : "Passos") } footer: { Text("Um por linha. Aparecem para marcar durante o timer.") }
+                }
+                if exists {
+                    Section {
+                        Button("Apagar bloco", role: .destructive) { confirmDelete = true }
+                            .confirmationDialog("Apagar este bloco?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                if repeats { Button(RoutineView.only(weekday), role: .destructive) { delete(weekday) } }
+                                Button(repeats ? "Todos os dias" : "Apagar", role: .destructive) { delete(nil) }
+                            }
+                    }
+                }
+            }
+            // Escolheu a atividade antes de escrever: o nome dela já serve.
+            .onChange(of: block.category) { old, new in if block.title.isEmpty || block.title == old.label { block.title = new.label } }
+            .navigationTitle(exists ? "Editar bloco" : "Novo bloco")
+            .navigationBarTitleDisplayMode(.inline)
+            .bottomActions {
+                SaveBar(dirty: edited != original, canSave: !edited.title.isEmpty && !block.weekdays.isEmpty) {
+                    if exists, repeats, edited != original, block.weekdays == original.weekdays { askScope = true } else { save(nil) }
+                }
+                .confirmationDialog("Aplicar a mudança", isPresented: $askScope, titleVisibility: .visible) {
+                    Button(RoutineView.only(weekday)) { save(weekday) }
+                    Button("Todos os dias deste bloco") { save(nil) }
                 }
             }
         }
-        .onAppear { stepsText = block.steps.joined(separator: "\n") }
-        .safeAreaInset(edge: .bottom) {
-            ThumbBar {
-                Button("Salvar", action: save)
-                    .buttonStyle(BigButtonStyle(color: block.category.color))
-                    .disabled(block.title.trimmingCharacters(in: .whitespaces).isEmpty || block.weekdays.isEmpty)
-            }
-        }
-        .confirmationDialog("Apagar este bloco de todos os dias?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Apagar", role: .destructive) {
-                store.apply { d, _, _ in d.blocks.removeAll { $0.id == block.id } }
-                dismiss()
-            }
-        }
-        .fontDesign(.rounded)
+        .interactiveDismissDisabled(edited != original)
+        .onAppear { naming = !exists }
         .presentationDragIndicator(.visible)
     }
 
-    private func save() {
-        var b = block
-        b.title = b.title.trimmingCharacters(in: .whitespaces)
-        b.steps = stepsText.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        store.apply { d, _, _ in
-            if let i = d.blocks.firstIndex(where: { $0.id == b.id }) { d.blocks[i] = b } else { d.blocks.append(b) }
-        }
+    private func save(_ onlyOn: Int?) {
+        let b = edited
+        store.apply { d, now, clock in d.saveBlock(b, onlyOn: onlyOn, now, clock) }
+        dismiss()
+    }
+
+    private func delete(_ onlyOn: Int?) {
+        store.apply { d, _, _ in d.deleteBlock(original.id, onlyOn: onlyOn) }
         dismiss()
     }
 }

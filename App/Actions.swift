@@ -14,25 +14,40 @@ enum Actions {
             : "Anotado. \(litros(log.waterMl)) de \(litros(goal))."
     }
 
-    static func session(_ action: SessionAction) async {
+    /// `started` identifica a sessão do aviso: se já for outra, não mexe nela.
+    @discardableResult
+    static func session(_ action: SessionAction, started: Date? = nil) async -> Bool {
+        if let started, abs(store.data.session?.startedAt.timeIntervalSince(started) ?? .infinity) > 1 { return false }
         await store.apply { d, now, clock in
             switch action {
             case .togglePause: d.togglePause(now)
+            case .pause: if d.session?.isPaused == false { d.togglePause(now) }
+            case .resume: if d.session?.isPaused == true { d.togglePause(now) }
             case .finish: d.endSession(completed: true, now, clock)
             case .extend: d.extendSession(minutes: 5, now)
-            case .rest: d.startRest(seconds: 60, now)
+            case .rest: d.startRest(seconds: d.settings.restSeconds, now)
             }
+        }.value
+        return true
+    }
+
+    static func start(_ id: UUID) async {
+        await store.apply { d, now, clock in
+            guard d.session?.blockID != id, let b = d.blocks.first(where: { $0.id == id }) else { return }
+            d.startSession(block: b, now, clock)
         }.value
     }
 
     static func complete(_ id: UUID, _ status: BlockStatus = .done, day: DayKey? = nil) async {
         await store.apply { d, now, clock in
+            let key = day ?? clock.key(for: now)
             if d.tasks.contains(where: { $0.id == id }) {
                 d.setTask(id, done: true, now)
-            } else if status == .done, d.session?.blockID == id {
+            } else if status == .done, let s = d.session, s.blockID == id, clock.key(for: s.startedAt) == key {
                 d.endSession(completed: true, now, clock)
+                d.setStatus(id, .done, on: key) // marcar vale também no meio de um período longo
             } else {
-                d.setStatus(id, status, on: day ?? clock.key(for: now))
+                d.setStatus(id, status, on: key)
             }
         }.value
     }

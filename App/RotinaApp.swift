@@ -5,8 +5,26 @@ import SwiftUI
 @MainActor @Observable
 final class Router {
     static let shared = Router()
-    enum Tab: Hashable { case hoje, tarefas, foco, rotina, mais }
+    enum Tab: Hashable { case hoje, tarefas, rotina, resumo }
     var tab: Tab = .hoje
+    /// A pessoa pediu para rever a rotina inteira.
+    var reviewing = false
+
+    /// Uma folha por vez para o app inteiro. Trocar o valor troca a folha.
+    enum Sheet: Identifiable, Equatable {
+        /// Timer: em andamento, mostra a sessão; parado, a escolha de foco livre.
+        case focus
+        case block(UUID, DayKey)
+        case edit(RoutineBlock, weekday: Int)
+        var id: String {
+            switch self {
+            case .focus: "foco"
+            case .block(let id, let day): "bloco-\(id)-\(day)"
+            case .edit(let b, let wd): "editar-\(b.id)-\(wd)"
+            }
+        }
+    }
+    var sheet: Sheet?
 }
 
 @main
@@ -16,6 +34,7 @@ struct RotinaApp: App {
 
     init() {
         Notifier.shared.setUp()
+        UIDatePicker.appearance().minuteInterval = 5 // a roda anda de 5 em 5
         #if DEBUG
         DemoData.seedIfAsked()
         #endif
@@ -28,7 +47,9 @@ struct RotinaApp: App {
                 .environment(Router.shared)
                 .environment(CalendarService.shared)
                 .environment(\.locale, Locale(identifier: "pt_BR"))
-                .onOpenURL { url in Router.shared.tab = url.host() == "foco" ? .foco : .hoje }
+                .onOpenURL { url in
+                    if url.host() == "foco" { Router.shared.sheet = .focus } else { Router.shared.tab = .hoje }
+                }
         }
         .onChange(of: phase) { _, new in
             if new == .active { Store.shared.refresh() }
@@ -53,18 +74,28 @@ struct RootView: View {
     @Environment(Router.self) private var router
 
     var body: some View {
+        Group { if store.data.onboarded, !router.reviewing { tabs } else { OnboardingView(data: store.data) } }
+            .tint(.prumo)
+            #if DEBUG
+            .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-uiDark") ? .dark : nil)
+            #endif
+    }
+
+    private var tabs: some View {
         @Bindable var router = router
-        if store.data.onboarded {
-            TabView(selection: $router.tab) {
+        return TabView(selection: $router.tab) {
                 TodayView().tabItem { Label("Hoje", systemImage: "sun.max.fill") }.tag(Router.Tab.hoje)
                 TasksView().tabItem { Label("Tarefas", systemImage: "checklist") }.tag(Router.Tab.tarefas)
-                FocusView().tabItem { Label("Foco", systemImage: "timer") }.tag(Router.Tab.foco)
                 RoutineView().tabItem { Label("Rotina", systemImage: "calendar") }.tag(Router.Tab.rotina)
-                MoreView().tabItem { Label("Mais", systemImage: "ellipsis.circle") }.tag(Router.Tab.mais)
+                SummaryView().tabItem { Label("Resumo", systemImage: "chart.bar.fill") }.tag(Router.Tab.resumo)
             }
-            .fontDesign(.rounded)
-        } else {
-            OnboardingView().fontDesign(.rounded)
-        }
+            .modifier(NowAccessory())
+            .sheet(item: $router.sheet) { sheet in
+                switch sheet {
+                case .focus: FocusSheet()
+                case .block(let id, let day): BlockSheet(id: id, day: day)
+                case .edit(let b, let wd): BlockEditor(block: b, weekday: wd)
+                }
+            }
     }
 }

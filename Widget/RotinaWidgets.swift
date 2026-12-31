@@ -30,7 +30,8 @@ struct SnapshotProvider: TimelineProvider {
         }
         // Uma entrada a cada início/fim de bloco e na virada do dia: muda sozinho, sem abrir o app.
         let turn = clock.date(clock.adding(1, to: clock.key(for: now)), minute: DayClock.cutoffMinute)
-        let dates = Set(s.items.flatMap { [$0.start, $0.end] } + [turn]).filter { $0 > now }.sorted().prefix(40)
+        let nextTurn = clock.date(clock.adding(2, to: clock.key(for: now)), minute: DayClock.cutoffMinute)
+        let dates = Set(s.items.flatMap { [$0.start, $0.end] } + [turn, nextTurn]).filter { $0 > now }.sorted().prefix(40)
         completion(.init(entries: ([now] + dates).map { .init(date: $0, snapshot: s) }, policy: .atEnd))
     }
 }
@@ -55,26 +56,27 @@ struct NowWidgetView: View {
     var entry: SnapshotEntry
 
     var body: some View {
-        if let s = entry.snapshot {
+        if let s = entry.snapshot, !s.isExpired(entry.date, DayClock()) {
             let items = s.upcoming(entry.date)
+            let missed = s.missed(entry.date, DayClock())
             if let first = items.first {
                 if family == .accessoryRectangular {
                     VStack(alignment: .leading) {
                         Text(caption(first)).font(.caption)
-                        Label(first.title, systemImage: first.category.icon).font(.headline).lineLimit(1)
+                        Label(first.title, systemImage: first.category.symbol).font(.headline).lineLimit(1)
                         if items.count > 1 { Text("depois \(items[1].title)").font(.caption).lineLimit(1) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Image(systemName: first.category.icon).font(.title3).foregroundStyle(first.category.color)
+                            Image(systemName: first.category.symbol).font(.title3).foregroundStyle(first.category.tint)
                             Spacer(minLength: 0)
                             Text(caption(first)).font(.caption).foregroundStyle(.secondary)
                             Text(first.title).font(.headline).lineLimit(2)
                             if first.start <= entry.date {
                                 Button(intent: CompleteBlockIntent(first.id.uuidString)) { Label("Feito", systemImage: "checkmark").font(.caption.bold()) }
-                                    .tint(first.category.color)
+                                    .tint(first.category.tint)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,7 +84,7 @@ struct NowWidgetView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 ForEach(items.dropFirst().prefix(3), id: \.start) { i in
                                     HStack(spacing: 6) {
-                                        Image(systemName: i.category.icon).foregroundStyle(i.category.color).frame(width: 18)
+                                        Image(systemName: i.category.symbol).foregroundStyle(i.category.tint).frame(width: 18)
                                         Text(i.title).lineLimit(1)
                                         Spacer(minLength: 2)
                                         Text(i.start.hhmm).foregroundStyle(.secondary).monospacedDigit()
@@ -96,7 +98,11 @@ struct NowWidgetView: View {
                         }
                     }
                 }
-            } else { Label("Tudo feito", systemImage: "checkmark.seal.fill").font(.headline) }
+            } else if missed > 0 {
+                Label("\(missed) em aberto", systemImage: "circle.dashed").font(.headline)
+            } else {
+                Label("Nada pendente", systemImage: "checkmark.seal.fill").font(.headline)
+            }
         } else { OpenApp() }
     }
 
@@ -131,7 +137,7 @@ struct WaterWidgetView: View {
     @Environment(\.widgetFamily) private var family
     var entry: SnapshotEntry
     var body: some View {
-        if let s = entry.snapshot {
+        if let s = entry.snapshot, !s.isExpired(entry.date, DayClock()) {
             let ml = s.water(entry.date, DayClock())
             let value = min(1, Double(ml) / Double(max(1, s.waterGoalMl)))
             if family == .accessoryCircular {

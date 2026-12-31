@@ -8,8 +8,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private var center: UNUserNotificationCenter { .current() }
 
     private enum Action {
-        static let start = "start", done = "done", offPlan = "offPlan", skip = "skip", snooze = "snooze"
-        static let water = "water", extend = "extend", finish = "finish"
+        static let start = "start"
+        static let done = "done"
+        static let offPlan = "offPlan"
+        static let skip = "skip"
+        static let snooze = "snooze"
+        static let water = "water"
+        static let extend = "extend"
+        static let finish = "finish"
+        static let resume = "resume"
+        static let later = "later"
     }
 
     func setUp() {
@@ -22,13 +30,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
         let done = act(Action.done, "Feito", "checkmark")
         let snooze = act(Action.snooze, "Lembrar em 10 min", "clock")
+        let later = act(Action.later, "Adiar 30 min", "clock.arrow.circlepath")
         center.setNotificationCategories([
-            category(.block, [act(Action.start, "Iniciar timer", "play.fill", .foreground), done, snooze]),
+            category(.block, [act(Action.start, "Iniciar timer", "play.fill", .foreground), done, snooze, later]),
             category(.meal, [done, act(Action.offPlan, "Fora do plano", "arrow.triangle.branch"), snooze]),
-            category(.followUp, [done, act(Action.skip, "Pular hoje", "forward.fill")]),
+            category(.check, [done, snooze, later]),
+            category(.followUp, [done, later, act(Action.skip, "Pular hoje", "forward.fill")]),
             category(.water, [act(Action.water, "Bebi um copo", "drop.fill")]),
             category(.task, [done, snooze]),
             category(.sessionEnd, [act(Action.finish, "Concluir", "checkmark"), act(Action.extend, "Mais 5 min", "plus")]),
+            category(.paused, [act(Action.resume, "Continuar", "play.fill"), act(Action.finish, "Concluir", "checkmark")]),
         ])
     }
 
@@ -48,10 +59,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             let c = UNMutableNotificationContent()
             c.title = n.title
             c.body = n.body
-            c.sound = .default
+            c.sound = n.quiet ? nil : .default
             c.categoryIdentifier = n.kind.rawValue
             c.threadIdentifier = n.kind == .water ? "agua" : "rotina"
             c.userInfo = ["day": n.day, "target": n.target?.uuidString ?? ""]
+            if let s = n.session { c.userInfo["session"] = s.timeIntervalSinceReferenceDate }
             let parts = clock.calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: n.date)
             try? await center.add(UNNotificationRequest(
                 identifier: n.id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
@@ -66,6 +78,15 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             let day = info["day"] as? String ?? ""
             if n.request.content.categoryIdentifier == PlannedNotification.Kind.water.rawValue {
                 return (data.log(day).water.last?.at ?? .distantPast) > n.date
+            }
+            // Avisos de timer só valem para a sessão atual; o do descanso, só para o último descanso.
+            if let started = info["session"] as? Double {
+                guard let s = data.session, abs(s.startedAt.timeIntervalSinceReferenceDate - started) < 1 else { return true }
+                switch PlannedNotification.Kind(rawValue: n.request.content.categoryIdentifier) {
+                case .restEnd: return abs((s.restEndsAt ?? .distantPast).timeIntervalSince(n.date)) > 5
+                case .paused: return !s.isPaused
+                default: return s.endDate > Date()
+                }
             }
             guard let raw = info["target"] as? String, let id = UUID(uuidString: raw) else { return false }
             return data.status(id, on: day) != nil || data.tasks.contains { $0.id == id && $0.doneAt != nil }
@@ -87,34 +108,49 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let target = (info["target"] as? String).flatMap(UUID.init(uuidString:))
         let kind = PlannedNotification.Kind(rawValue: response.notification.request.content.categoryIdentifier)
         let action = response.actionIdentifier
+        let session = (info["session"] as? Double).map(Date.init(timeIntervalSinceReferenceDate:))
         Task { @MainActor in
-            await Self.handle(action, kind, target, day)
+            await Self.handle(action, kind, target, day, session)
             done()
         }
     }
 
     @MainActor
-    private static func handle(_ action: String, _ kind: PlannedNotification.Kind?, _ target: UUID?, _ day: DayKey) async {
+    private static func handle(_ action: String, _ kind: PlannedNotification.Kind?, _ target: UUID?, _ day: DayKey,
+                               _ session: Date?) async {
         let store = Store.shared
+        // Aviso de bloco de outro dia: iniciar ou adiar mexeria no de hoje.
+        if day != store.today, kind != .task, [Action.start, Action.later, Action.snooze].contains(action) {
+            Router.shared.tab = .hoje
+            return
+        }
         switch action {
         case Action.water: _ = await Actions.logWater(nil)
-        case Action.extend: await Actions.session(.extend)
-        case Action.finish: await Actions.session(.finish)
+        case Action.extend: await Actions.session(.extend, started: session)
+        case Action.resume: await Actions.session(.resume, started: session)
+        case Action.finish:
+            // Já começou outra sessão: conclui o bloco do aviso, não o atual.
+            if await !Actions.session(.finish, started: session), let target { await Actions.complete(target, day: day) }
+        case Action.later:
+            if let target { await store.apply { d, now, clock in d.postpone(target, by: 30, on: clock.key(for: now), now, clock) }.value }
         case Action.done: if let target { await Actions.complete(target, day: day) }
         case Action.offPlan: if let target { await Actions.complete(target, .offPlan, day: day) }
         case Action.skip: if let target { await Actions.complete(target, .skipped, day: day) }
         case Action.snooze:
             if let target { await store.apply { d, now, clock in d.snooze(target, minutes: 10, on: clock.key(for: now), now) }.value }
         case Action.start:
-            if let b = store.data.blocks.first(where: { $0.id == target }) {
-                Router.shared.tab = .foco
-                await store.apply { d, now, clock in d.startSession(block: b, now, clock) }.value
+            if let target {
+                await Actions.start(target)
+                Router.shared.sheet = .focus
             }
         case UNNotificationDefaultActionIdentifier:
             switch kind {
-            case .sessionEnd, .restEnd: Router.shared.tab = .foco
+            case .sessionEnd, .restEnd, .paused: Router.shared.sheet = .focus
             case .task: Router.shared.tab = .tarefas
-            case .signature: Router.shared.tab = .mais
+            case .signature: Router.shared.tab = .resumo
+            case .block, .meal, .check, .followUp:
+                Router.shared.tab = .hoje
+                if let target, day == store.today { Router.shared.sheet = .block(target, day) }
             default: Router.shared.tab = .hoje
             }
         default: break

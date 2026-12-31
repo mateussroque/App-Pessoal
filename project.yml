@@ -6,7 +6,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    APP_NAME: Meu Dia
+    APP_NAME: Prumo
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
@@ -27,6 +27,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.pessoal.rotina
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MAIN_APP"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
       path: build/generated/App-Info.plist
       properties:
@@ -34,6 +35,7 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleLocalizations: [pt-BR]
+        NSAccentColorName: AccentColor
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSSupportsLiveActivities: true

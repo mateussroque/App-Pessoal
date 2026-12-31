@@ -1,0 +1,134 @@
+package app.pessoal.rotina.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.pessoal.rotina.core.AppData
+import app.pessoal.rotina.core.BlockStatus
+import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.DayKey
+import app.pessoal.rotina.core.RoutineBlock
+import app.pessoal.rotina.core.appDataFromJson
+import app.pessoal.rotina.core.addWater
+import app.pessoal.rotina.core.closeForgottenSession
+import app.pessoal.rotina.core.endSession
+import app.pessoal.rotina.core.extendSession
+import app.pessoal.rotina.core.litros
+import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.refreshPlan
+import app.pessoal.rotina.core.setStatus
+import app.pessoal.rotina.core.setTask
+import app.pessoal.rotina.core.startRest
+import app.pessoal.rotina.core.startSession
+import app.pessoal.rotina.core.toJson
+import app.pessoal.rotina.core.togglePause
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+/** O que acontece fora das telas depois de cada mudança: avisos, notificação fixa e widgets. */
+interface Effects {
+    /** Antes de mudar: entrega o que já venceu, com os dados de antes. */
+    fun deliver(data: AppData, clock: DayClock, now: Instant)
+    /** Depois de mudar: atualiza tudo e marca o próximo despertador. */
+    fun sync(data: AppData, clock: DayClock, now: Instant)
+}
+
+enum class SessionAction { TOGGLE_PAUSE, RESUME, FINISH, EXTEND, REST }
+
+/** Única fonte de verdade. Toda mudança passa por [apply], que salva e atualiza o resto. Só na thread principal. */
+class Store(private val file: File, private val effects: Effects, private val now: () -> Instant = { Instant.now() }) {
+    var data by mutableStateOf(AppData())
+        private set
+    var problem by mutableStateOf<String?>(null)
+        private set
+
+    val clock: DayClock get() = DayClock()
+    val today: DayKey get() = clock.key(now())
+    /** Precisão de milésimo, a mesma do arquivo. */
+    fun time(): Instant = now().truncatedTo(ChronoUnit.MILLIS)
+
+    init {
+        if (file.exists()) try {
+            data = appDataFromJson(file.readText())
+        } catch (_: Exception) {
+            // Nunca sobrescreve o que não conseguiu ler.
+            file.copyTo(File(file.parentFile, "rotina-ilegivel-${now().epochSecond}.json"), overwrite = true)
+            problem = "Não consegui ler seus dados salvos. Guardei uma cópia. Se você tem um backup, restaure antes de continuar."
+        }
+    }
+
+    fun apply(change: AppData.(Instant, DayClock) -> AppData) {
+        val now = time()
+        val clock = clock
+        effects.deliver(data, clock, now)
+        val next = data.closeForgottenSession(now, clock).change(now, clock).refreshPlan(now, clock)
+        if (next != data) {
+            data = next
+            save()
+        }
+        effects.sync(data, clock, now)
+    }
+
+    /** Refaz tudo a partir do estado atual (ao abrir o app, ao acordar…). */
+    fun refresh() = apply { _, _ -> this }
+
+    private fun save() {
+        try {
+            file.parentFile?.mkdirs()
+            val temp = File(file.path + ".novo")
+            temp.writeText(data.toJson())
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            problem = null
+        } catch (e: Exception) {
+            problem = "Não consegui salvar: ${e.message}"
+        }
+    }
+
+    fun restore(json: String): Boolean {
+        val backup = try { appDataFromJson(json) } catch (_: Exception) { return false }
+        apply { _, _ -> backup }
+        return true
+    }
+
+    // Ações usadas também pelos avisos, widgets e atalhos.
+
+    fun water(ml: Int? = null): String {
+        apply { now, clock -> addWater(ml ?: settings.cupMl, now, clock) }
+        val drunk = data.log(today).waterMl
+        val goal = data.settings.waterGoalMl
+        return if (drunk >= goal) "Meta batida: ${litros(drunk)} hoje." else "Anotado. ${litros(drunk)} de ${litros(goal)}."
+    }
+
+    /** [started] identifica a sessão do aviso: se já for outra, não mexe nela. */
+    fun session(action: SessionAction, started: Instant? = null): Boolean {
+        if (data.session == null || started != null && data.session?.startedAt != started) return false
+        apply { now, clock ->
+            when (action) {
+                SessionAction.TOGGLE_PAUSE -> togglePause(now)
+                SessionAction.RESUME -> if (session?.isPaused == true) togglePause(now) else this
+                SessionAction.FINISH -> endSession(true, now, clock)
+                SessionAction.EXTEND -> extendSession(5, now)
+                SessionAction.REST -> startRest(settings.restSeconds, now)
+            }
+        }
+        return true
+    }
+
+    fun start(block: RoutineBlock) = apply { now, clock ->
+        if (session?.blockID == block.id) this else startSession(block, now, clock)
+    }
+
+    fun complete(id: UUID, status: BlockStatus = BlockStatus.DONE, day: DayKey = today) = apply { now, clock ->
+        val s = session
+        when {
+            tasks.any { it.id == id } -> setTask(id, true, now)
+            status == BlockStatus.DONE && s?.blockID == id && clock.key(s.startedAt) == day ->
+                endSession(true, now, clock).setStatus(id, BlockStatus.DONE, day) // marcar vale também no meio de um período longo
+            else -> setStatus(id, status, day)
+        }
+    }
+}

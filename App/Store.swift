@@ -40,7 +40,7 @@ final class Store {
             let copy = file.deletingLastPathComponent()
                 .appendingPathComponent("rotina-ilegivel-\(Int(Date().timeIntervalSince1970)).json")
             try? raw.write(to: copy)
-            problem = "Não consegui ler seus dados salvos. Guardei uma cópia; restaure um backup em Mais › Backup."
+            problem = "Não consegui ler seus dados salvos. Guardei uma cópia. Se você tem um backup, restaure antes de continuar."
         }
         loaded = true
     }
@@ -51,6 +51,7 @@ final class Store {
         guard loaded else { return Task {} }
         var next = data
         let now = Date()
+        next.closeForgottenSession(now, clock)
         change(&next, now, clock)
         next.refreshPlan(now, clock)
         if next != data {
@@ -78,9 +79,9 @@ final class Store {
         let task = Task { @MainActor in
             await previous?.value // uma de cada vez, senão duas filas de lembretes se misturam
             let snapshot = data, clock = clock, now = Date()
+            await Island.sync(snapshot, clock, now: now) // primeiro: é o que está na tela após um toque
             SharedGroup.write(WidgetSnapshot(snapshot, clock, now: now))
             WidgetCenter.shared.reloadAllTimelines()
-            await Island.sync(snapshot, clock, now: now)
             await Notifier.shared.reschedule(snapshot, clock, now: now)
         }
         effects = task

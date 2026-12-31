@@ -32,6 +32,12 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// Itens ainda não encerrados neste instante.
     public func upcoming(_ date: Date) -> [Item] { items.filter { $0.end > date } }
+    /// Blocos do dia que terminaram sem marcação.
+    public func missed(_ date: Date, _ clock: DayClock) -> Int {
+        items.filter { $0.end <= date && clock.key(for: $0.start) == clock.key(for: date) }.count
+    }
+    /// O recorte cobre hoje e amanhã. Depois disso não há o que afirmar sem abrir o app.
+    public func isExpired(_ date: Date, _ clock: DayClock) -> Bool { clock.key(for: date) > clock.adding(1, to: day) }
     /// A água zera sozinha na virada do dia, mesmo sem abrir o app.
     public func water(_ date: Date, _ clock: DayClock) -> Int { clock.key(for: date) == day ? waterMl : 0 }
 }

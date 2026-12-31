@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="agua" android:icon="@drawable/ic_drop" android:shortcutShortLabel="@string/shortcut_water">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.pessoal.prumo" android:targetClass="app.pessoal.rotina.MainActivity" android:data="prumo://abrir/agua" />
+    </shortcut>
+    <shortcut android:shortcutId="foco" android:icon="@drawable/ic_timer" android:shortcutShortLabel="@string/shortcut_focus">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.pessoal.prumo" android:targetClass="app.pessoal.rotina.MainActivity" android:data="prumo://abrir/foco" />
+    </shortcut>
+    <shortcut android:shortcutId="tarefa" android:icon="@drawable/ic_add_task" android:shortcutShortLabel="@string/shortcut_task">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.pessoal.prumo" android:targetClass="app.pessoal.rotina.MainActivity" android:data="prumo://abrir/nova-tarefa" />
+    </shortcut>
+</shortcuts>

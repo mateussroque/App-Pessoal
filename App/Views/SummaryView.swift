@@ -1,0 +1,176 @@
+import CoreTransferable
+import RotinaCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SummaryView: View {
+    @Environment(Store.self) private var store
+    @State private var importing = false
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                week
+                time
+                Section("Ajustes") {
+                    Button { Router.shared.reviewing = true } label: {
+                        Label { Text("Rever minha rotina").foregroundStyle(Color.primary) } icon: { Image(systemName: "list.bullet.clipboard") }
+                    }
+                    NavigationLink { hoursAndWater } label: { Label("Horários e água", systemImage: "drop") }
+                    NavigationLink { ActivitiesView() } label: { Label("Minhas atividades", systemImage: "square.grid.2x2") }
+                    NavigationLink { alerts } label: { Label("Avisos", systemImage: "bell") }
+                    NavigationLink { integrations } label: { Label("Ilha, Calendário e Siri", systemImage: "app.connected.to.app.below.fill") }
+                    NavigationLink { Form { backup }.navigationTitle("Backup") } label: { Label("Backup", systemImage: "externaldrive") }
+                    Picker(selection: bind(\.leftHanded)) {
+                        Text("Direita").tag(false)
+                        Text("Esquerda").tag(true)
+                    } label: { Label("Mão que uso", systemImage: "hand.point.up.left") }
+                }
+                if let exp = SharedGroup.signatureExpiry {
+                    Section { LabeledContent("Instalação válida até", value: exp.formatted(.dateTime.weekday().day().month().hour().minute().locale(ptBR))) }
+                        footer: { Text("Renove pelo computador antes dessa data, sem apagar o app. Seus dados continuam aqui.") }
+                }
+            }
+            .navigationTitle("Resumo")
+            .nowBarInset()
+        }
+        .modifier(BackupImporter(isPresented: $importing))
+        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK", role: .cancel) { message = nil } }
+    }
+
+    private var week: some View {
+        let clock = store.clock
+        let days = (0..<7).reversed().map { clock.adding(-$0, to: store.today) }
+        let good = days.filter { (store.data.score($0) ?? 0) >= AppData.goodDay }.count
+        let streak = store.data.streak(Date(), clock)
+        return Section {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if days.filter({ store.data.score($0) != nil }).count < 2, good == 0 {
+                        Text("Dia 1").font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        Text("Sua semana começa hoje").foregroundStyle(.secondary)
+                    } else {
+                        Text(good == 1 ? "1 dia bom" : "\(good) dias bons").font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        Text(streak > 1 ? "\(streak) seguidos" : "nos últimos 7 dias").foregroundStyle(.secondary)
+                    }
+                }
+                HStack {
+                    ForEach(days, id: \.self) { key in
+                        let score = store.data.score(key)
+                        let isGood = (score ?? 0) >= AppData.goodDay
+                        VStack(spacing: 6) {
+                            ZStack {
+                                Ring(value: score ?? 0, color: isGood ? .green : .prumo, width: 5)
+                                if store.data.log(key).off { Image(systemName: "moon.zzz.fill").font(.caption2).foregroundStyle(.secondary) }
+                                if isGood { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.green) }
+                            }
+                            .frame(width: 34, height: 34)
+                            Text(RoutineView.short(clock.weekday(key))).font(.caption2)
+                                .foregroundStyle(key == store.today ? .primary : .secondary).fontWeight(key == store.today ? .bold : .regular)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(RoutineView.short(clock.weekday(key))): \(score.map { "\(Int($0 * 100)) por cento" } ?? (store.data.log(key).off ? "folga" : "sem registro"))")
+                    }
+                }
+            }
+            .padding(.vertical, 6)
+        } footer: { Text("Um dia é bom quando você cumpre 70% dos blocos e da água. Folga não quebra a sequência.") }
+    }
+
+    private var time: some View {
+        Section("Tempo de foco na semana") {
+            let now = Date()
+            // As de fábrica sempre; as criadas, quando já têm tempo.
+            ForEach([RotinaCore.Category.estudo, .treino, .trabalho] + store.data.activities.filter { store.data.minutes($0, lastDays: 7, now, store.clock) > 0 }) { c in
+                let m = store.data.minutes(c, lastDays: 7, now, store.clock)
+                HStack(spacing: 12) {
+                    CategoryIcon(category: c)
+                    Text(c.label)
+                    Spacer()
+                    Text(durationText(m)).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+        }
+    }
+
+    private var hoursAndWater: some View {
+        let s = store.data.settings
+        return Form {
+            Section("Meu dia") {
+                MinutePicker(title: "Acordo", minute: Binding(get: { s.wakeMinute }, set: { v in set { $0.wakeMinute = max(DayClock.cutoffMinute, v) } }))
+                MinutePicker(title: "Durmo", minute: bind(\.sleepMinute))
+            }
+            Section("Água") {
+                AmountPicker.goal(bind(\.waterGoalMl))
+                AmountPicker.cup(bind(\.cupMl))
+            }
+        }
+        .navigationTitle("Horários e água")
+    }
+
+    private var alerts: some View {
+        let s = store.data.settings
+        return Form {
+            Section {
+                Toggle("Blocos da rotina", isOn: bind(\.blockReminders))
+                Toggle("Perguntar se fiz, ao terminar", isOn: bind(\.followUps))
+                Toggle("Resumo de manhã e à noite", isOn: bind(\.dailySummaries))
+            }
+            Section {
+                Toggle("Água", isOn: bind(\.waterReminders))
+                if s.waterReminders {
+                    Picker("Depois de", selection: bind(\.waterEveryMinutes)) {
+                        ForEach([45, 60, 90, 120, 180], id: \.self) { Text("\($0) min").tag($0) }
+                    }
+                }
+            } footer: { Text("Conta a partir do último copo e para quando você bate a meta.") }
+        }
+        .navigationTitle("Avisos")
+    }
+
+    private var integrations: some View {
+        let s = store.data.settings
+        return Form {
+            Section {
+                Toggle("Rotina na Ilha Dinâmica", isOn: bind(\.islandDay))
+            } footer: { Text("Mostra o bloco atual ou o próximo. O timer aparece na Ilha mesmo com isto desligado.") }
+            Section {
+                Toggle("Calendário do iPhone", isOn: Binding(get: { s.calendarEnabled }, set: setCalendar))
+            } footer: { Text("Seus compromissos aparecem em Hoje. O app só lê, nunca altera.") }
+            Section("Diga à Siri") {
+                ForEach(["Registrar água no", "Iniciar foco no", "O que vem agora no", "Nova tarefa no"], id: \.self) { Text("“\($0) \(AppInfo.name)”") }
+            }
+        }
+        .navigationTitle("Ilha, Calendário e Siri")
+    }
+
+    private var backup: some View {
+        Section {
+            ShareLink(item: BackupFile(), preview: SharePreview("Backup do \(AppInfo.name)")) { Label("Salvar backup", systemImage: "square.and.arrow.up") }
+            Button { importing = true } label: { Label("Restaurar backup", systemImage: "square.and.arrow.down") }
+        } footer: { Text("Seus dados ficam só neste iPhone. Apagar o app apaga tudo; guarde um backup no Arquivos de vez em quando.") }
+    }
+
+    private func set(_ change: @escaping (inout Settings) -> Void) { store.apply { d, _, _ in change(&d.settings) } }
+
+    private func bind<T>(_ path: WritableKeyPath<Settings, T>) -> Binding<T> {
+        Binding(get: { store.data.settings[keyPath: path] }, set: { v in set { $0[keyPath: path] = v } })
+    }
+
+    private func setCalendar(_ on: Bool) {
+        guard on else { set { $0.calendarEnabled = false }; return }
+        Task {
+            if await CalendarService.shared.requestAccess() { set { $0.calendarEnabled = true } }
+            else { message = "Permita o acesso em Ajustes › Privacidade e Segurança › Calendários." }
+        }
+    }
+}
+
+struct BackupFile: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .json) { _ in try await Store.shared.exportData() }
+            .suggestedFileName("prumo-backup.json")
+    }
+}

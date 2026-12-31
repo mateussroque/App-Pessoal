@@ -1,58 +1,106 @@
 import RotinaCore
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Barra de ações fixa logo acima das abas: tudo que é frequente fica na área do polegar.
-struct ThumbBar<Content: View>: View {
+// MARK: Botões do sistema (Liquid Glass no iOS 26, equivalentes nos anteriores)
+
+extension View {
+    /// Ação principal da tela. Uma por contexto.
+    @ViewBuilder func primaryAction() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(.prumoFill)
+        } else {
+            buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).tint(.prumoFill)
+        }
+    }
+
+    @ViewBuilder func secondaryAction() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
+        } else {
+            buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+        }
+    }
+
+    /// Ações presas à base, sobre o conteúdo, com o desfoque de borda do sistema.
+    @ViewBuilder func bottomActions<C: View>(@ViewBuilder _ content: @escaping () -> C) -> some View {
+        if #available(iOS 26, *) {
+            safeAreaBar(edge: .bottom) { content().padding(.horizontal, 20).padding(.vertical, 12) }
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0) { content().padding(.horizontal, 20).padding(.vertical, 12).background(.bar) }
+        }
+    }
+}
+
+/// Agrupa botões de vidro vizinhos, para o sistema tratá-los como um material só.
+struct GlassGroup<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
-        HStack(spacing: 12) { content }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.bar)
+        if #available(iOS 26, *) { GlassEffectContainer(spacing: 12) { content } } else { content }
     }
 }
 
-struct BigButtonStyle: ButtonStyle {
-    var color: Color
-    var filled = true
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .padding(.horizontal, 10)
-            .foregroundStyle(filled ? Color.white : color)
-            .background(filled ? AnyShapeStyle(color.gradient) : AnyShapeStyle(color.opacity(0.16)),
-                        in: .rect(cornerRadius: 18))
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(.rect(cornerRadius: 18))
+struct WideLabel: View {
+    var text: String
+    var icon: String?
+    var body: some View {
+        Group {
+            if let icon { Label(text, systemImage: icon) } else { Text(text) }
+        }
+        .font(.headline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, minHeight: 32)
     }
 }
+
+/// Botão "+" flutuante, do lado da mão que a pessoa usa.
+struct AddButton: View {
+    @Environment(Store.self) private var store
+    var label: String
+    var action: () -> Void
+    var body: some View {
+        HStack {
+            if !store.data.settings.leftHanded { Spacer() }
+            Button(action: action) {
+                Image(systemName: "plus").font(.title2.weight(.semibold)).frame(width: 36, height: 36)
+            }
+            .primaryAction()
+            .buttonBorderShape(.circle)
+            .accessibilityLabel(label)
+            if store.data.settings.leftHanded { Spacer() }
+        }
+    }
+}
+
+// MARK: Peças
 
 struct Ring: View {
     var value: Double
-    var color: Color = .orange
+    var color: Color
     var width: CGFloat = 7
     var body: some View {
         ZStack {
-            Circle().stroke(color.opacity(0.18), lineWidth: width)
+            Circle().stroke(color.opacity(0.2), lineWidth: width)
             Circle().trim(from: 0, to: min(1, max(0, value)))
-                .stroke(color.gradient, style: .init(lineWidth: width, lineCap: .round))
+                .stroke(color, style: .init(lineWidth: width, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
+        .padding(width / 2)
         .animation(.snappy, value: value)
     }
 }
 
-struct CategoryBadge: View {
+struct CategoryIcon: View {
+    @ScaledMetric(relativeTo: .body) private var size = 34
     var category: RotinaCore.Category
     var body: some View {
-        Image(systemName: category.icon)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(category.color)
-            .frame(width: 40, height: 40)
-            .background(category.color.opacity(0.16), in: .rect(cornerRadius: 12))
+        Image(systemName: category.symbol)
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(category.tint)
+            .frame(width: size, height: size)
+            .background(category.tint.opacity(0.15), in: .circle)
             .accessibilityHidden(true)
     }
 }
@@ -69,15 +117,129 @@ struct HandRow<Content: View, Target: View>: View {
     }
 }
 
+struct CheckButton: View {
+    var label: String
+    var done: Bool
+    var color: Color
+    var icon = "checkmark.circle.fill"
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: done ? icon : "circle")
+                .font(.title)
+                .foregroundStyle(done ? AnyShapeStyle(color) : AnyShapeStyle(.tertiary))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(minWidth: 48, minHeight: 48)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: done) { _, new in new }
+        .accessibilityLabel(done ? "Desmarcar \(label)" : "Marcar \(label)")
+    }
+}
+
+/// Quantidades prontas num menu, em vez de vários toques no "+".
+struct AmountPicker: View {
+    var title: String
+    @Binding var value: Int
+    var options: [Int]
+    var text: (Int) -> String
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Picker(title, selection: $value) {
+                ForEach(Set(options + [value]).sorted(), id: \.self) { Text(text($0)).tag($0) }
+            }
+            .labelsHidden().pickerStyle(.menu)
+        }
+    }
+    static func goal(_ value: Binding<Int>) -> Self {
+        .init(title: "Meta de água", value: value, options: Array(stride(from: 1000, through: 5000, by: 500)), text: litros)
+    }
+    static func cup(_ value: Binding<Int>) -> Self {
+        .init(title: "Meu copo", value: value, options: [150, 200, 250, 300, 350, 400, 500, 600, 750, 1000], text: { "\($0) ml" })
+    }
+}
+
 struct MinutePicker: View {
     var title: String
     @Binding var minute: Int
+    var body: some View { DatePicker(title, selection: minuteDate($minute), displayedComponents: .hourAndMinute) }
+}
+
+/// Liga minutos desde 00:00 a um seletor de hora.
+func minuteDate(_ minute: Binding<Int>) -> Binding<Date> {
+    Binding(
+        get: { Calendar.current.date(bySettingHour: minute.wrappedValue / 60, minute: minute.wrappedValue % 60, second: 0, of: Date()) ?? Date() },
+        set: {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+            minute.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        })
+}
+
+/// Fechar e Salvar ao alcance do polegar. Com algo alterado, fechar pergunta antes.
+struct SaveBar: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var asking = false
+    var dirty: Bool
+    var canSave: Bool
+    var save: () -> Void
     var body: some View {
-        DatePicker(title, selection: Binding(
-            get: { Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date() },
-            set: {
-                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
-                minute = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-            }), displayedComponents: .hourAndMinute)
+        GlassGroup {
+            HStack(spacing: 12) {
+                Button { if dirty { asking = true } else { dismiss() } } label: { Image(systemName: "xmark").font(.headline).frame(width: 32, height: 32) }
+                    .secondaryAction().buttonBorderShape(.circle).accessibilityLabel("Fechar")
+                    .confirmationDialog("Descartar as alterações?", isPresented: $asking, titleVisibility: .visible) {
+                        Button("Descartar", role: .destructive) { dismiss() }
+                    }
+                Button(action: save) { WideLabel(text: "Salvar") }.primaryAction().disabled(!canSave)
+            }
+        }
     }
+}
+
+/// Escolhe um arquivo, confirma e substitui os dados.
+struct BackupImporter: ViewModifier {
+    @Environment(Store.self) private var store
+    @Binding var isPresented: Bool
+    @State private var pending: Data?
+    @State private var message: String?
+    func body(content: Content) -> some View {
+        content
+            .fileImporter(isPresented: $isPresented, allowedContentTypes: [.json]) { result in
+                guard case .success(let url) = result else { return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                pending = try? Data(contentsOf: url)
+                if pending == nil { message = "Não consegui abrir esse arquivo." }
+            }
+            .confirmationDialog("Substituir tudo pelo backup?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                                titleVisibility: .visible, presenting: pending) { raw in
+                Button("Substituir", role: .destructive) {
+                    do { try store.importData(raw); message = "Backup restaurado." } catch { message = "Esse arquivo não é um backup válido." }
+                }
+            }
+            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK", role: .cancel) { message = nil } }
+    }
+}
+
+let ptBR = Locale(identifier: "pt_BR")
+
+extension Color {
+    /// Índigo da marca para texto e ícones.
+    static let prumo = adaptive(light: (0.31, 0.28, 0.78), dark: (0.62, 0.59, 1))
+    /// Fundo de botão: escuro o bastante para o texto branco nos dois temas.
+    static let prumoFill = adaptive(light: (0.31, 0.28, 0.78), dark: (0.42, 0.38, 0.92))
+
+    private static func adaptive(light l: (Double, Double, Double), dark d: (Double, Double, Double)) -> Color {
+        Color(uiColor: UIColor { t in
+            let c = t.userInterfaceStyle == .dark ? d : l
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
+}
+
+extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

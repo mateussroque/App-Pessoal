@@ -7,4 +7,21 @@ DerivedData/
 *.mobileprovision
 *.p12
 # Backups exportados pelo app têm dados pessoais: nunca versionar
-meu-dia-backup*.json
+prumo-backup*.json
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xcresult
+*.dSYM.zip
+
+# Segredos
+.env
+.env.*
+*.p8
+*.cer
+
+# Editores e sistema
+.idea/
+.vscode/
+Thumbs.db

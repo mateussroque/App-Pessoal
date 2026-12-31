@@ -42,6 +42,12 @@ public struct DayClock {
         calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
     }
 
+    /// Próxima hora cheia ainda neste dia. nil = o dia está virando.
+    public func nextHour(after date: Date) -> Int? {
+        let next = (minute(of: date) / 60 + 1) * 60
+        return next == Self.cutoffMinute ? nil : next % 1440
+    }
+
     public func midnight(_ key: DayKey) -> Date {
         let p = key.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3,
@@ -62,5 +68,9 @@ public func hhmm(_ minute: Int) -> String {
 }
 
 public func litros(_ ml: Int) -> String {
-    ml < 1000 ? "\(ml) ml" : String(format: "%.1f L", Double(ml) / 1000).replacingOccurrences(of: ".", with: ",")
+    guard ml >= 1000 else { return "\(ml) ml" }
+    var text = String(format: "%.2f", Double(ml) / 1000)
+    while text.hasSuffix("0") { text.removeLast() }
+    if text.hasSuffix(".") { text.removeLast() }
+    return text.replacingOccurrences(of: ".", with: ",") + " L"
 }
