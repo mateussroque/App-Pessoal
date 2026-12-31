@@ -22,6 +22,7 @@ fun demoDay(now: Instant, clock: DayClock): AppData {
                 }))
             }
         }
+        if (back in setOf(2, 5)) d = d.setLoad("supino", if (back == 5) 40_000 else 42_500, key).setLoad("remada", 35_000, key)
         repeat(if (back == 4) 4 else 7) { cup ->
             val at = clock.date(key, 420 + cup * 120)
             if (at <= now) d = d.addWater(250, at, clock)

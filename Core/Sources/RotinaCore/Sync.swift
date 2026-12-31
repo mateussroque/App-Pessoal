@@ -145,6 +145,7 @@ private extension AppData {
             for (id, v) in log.stepsDone { out[p + "passos:\(id.uuidString)"] = .steps(v) }
             for (id, v) in log.snoozes { out[p + "adiado:\(id.uuidString)"] = .snooze(v) }
             for (id, v) in log.moves { out[p + "mudou:\(id.uuidString)"] = .int(v) }
+            for (name, v) in log.loads { out[p + "carga:\(name)"] = .int(v) }
             for w in log.water { out[p + "agua:\(ms(w.at))"] = .water(w) }
             for s in log.sessions { out[p + "sessao:\(ms(s.at))"] = .session(s) }
         }
@@ -161,7 +162,7 @@ private extension AppData {
         settings.waterEveryMinutes = int("intervalo", settings.waterEveryMinutes); settings.restSeconds = int("descanso", settings.restSeconds)
         blocks = []; tasks = []; activities = []; days = [:]
         for (key, part) in parts {
-            let path = key.split(separator: ":").map(String.init)
+            let path = key.split(separator: ":", maxSplits: 3).map(String.init)
             switch part {
             case .block(let b): blocks.append(b)
             case .task(let t): tasks.append(t)
@@ -180,7 +181,7 @@ private extension AppData {
             case .status(let v): if let id { log.status[id] = v }
             case .steps(let v): if let id { log.stepsDone[id] = v }
             case .snooze(let v): if let id { log.snoozes[id] = v }
-            case .int(let v): if let id { log.moves[id] = v }
+            case .int(let v): if path[2] == "carga" { log.loads[path[3]] = v } else if let id { log.moves[id] = v }
             case .water(let v): log.water.append(v)
             case .session(let v): log.sessions.append(v)
             case .block, .task, .activity: break

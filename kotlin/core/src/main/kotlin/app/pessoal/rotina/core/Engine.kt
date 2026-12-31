@@ -72,7 +72,7 @@ fun AppData.tasksForToday(key: DayKey): List<WorkTask> =
 // endregion
 // region Ações
 
-private fun AppData.onDay(key: DayKey, change: DayLog.() -> DayLog): AppData = copy(days = days + (key to log(key).change()))
+internal fun AppData.onDay(key: DayKey, change: DayLog.() -> DayLog): AppData = copy(days = days + (key to log(key).change()))
 
 private fun <V> Map<UUID, V>.with(id: UUID, value: V?): Map<UUID, V> = if (value == null) this - id else this + (id to value)
 

@@ -35,6 +35,7 @@ private fun AppData.parts(days: Map<DayKey, DayLog> = this.days): Map<String, An
         log.stepsDone.forEach { put("dia:$day:passos:${it.key.key}", it.value) }
         log.snoozes.forEach { put("dia:$day:adiado:${it.key.key}", it.value) }
         log.moves.forEach { put("dia:$day:mudou:${it.key.key}", it.value) }
+        log.loads.forEach { put("dia:$day:carga:${it.key}", it.value) }
         log.water.forEach { put("dia:$day:agua:${it.at.toEpochMilli()}", it) }
         log.sessions.forEach { put("dia:$day:sessao:${it.at.toEpochMilli()}", it) }
     }
@@ -52,7 +53,7 @@ private fun build(parts: Map<String, Any>, mine: AppData): AppData {
     val activityOrder = mine.activities.withIndex().associate { it.value.id to it.index }
     val days = mutableMapOf<DayKey, DayLog>()
     for ((key, value) in parts) {
-        val path = key.split(":")
+        val path = key.split(":", limit = 4)
         if (path[0] != "dia") continue
         val log = days[path[1]] ?: DayLog()
         fun id() = UUID.fromString(path[3])
@@ -66,6 +67,7 @@ private fun build(parts: Map<String, Any>, mine: AppData): AppData {
             "passos" -> log.copy(stepsDone = log.stepsDone + (id() to value as Set<Int>))
             "adiado" -> log.copy(snoozes = log.snoozes + (id() to value as Instant))
             "mudou" -> log.copy(moves = log.moves + (id() to value as Int))
+            "carga" -> log.copy(loads = log.loads + (path[3] to value as Int))
             "agua" -> log.copy(water = log.water + value as WaterEntry)
             "sessao" -> log.copy(sessions = log.sessions + value as SessionRecord)
             else -> log

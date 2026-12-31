@@ -20,12 +20,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import android.content.Intent
+import android.net.Uri
 import androidx.test.core.app.ActivityScenario
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.QuietRule
 import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.setLoad
+import app.pessoal.rotina.core.startSession
 import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
@@ -89,6 +93,24 @@ class FlowTest {
                 assertEquals(20 * 60 + 30, data.log(today).moves[data.blocks[2].id])
             }
         } finally { TimeZone.setDefault(old) }
+    }
+
+    @Test fun `carga do treino`() {
+        val block = RoutineBlock(title = "Treino", category = Category.TREINO, startMinute = 0, durationMinutes = 60, steps = listOf("Aquecer 5 min", "Supino 4x10"))
+        app.store.apply { now, clock ->
+            AppData(onboarded = true, blocks = listOf(block)).setLoad("supino", 40_000, clock.adding(-3, clock.key(now))).startSession(block.title, block.category, 60, now, clock, block.id)
+        }
+        ActivityScenario.launch<MainActivity>(Intent(Intent.ACTION_VIEW, Uri.parse("prumo://abrir/foco"), app, MainActivity::class.java)).use {
+            text("40 kg").performScrollTo().tap()
+            text("+2,5").tap()
+            shot("carga")
+            text("Usar").tap()
+            assertEquals(mapOf("supino" to 42_500), data.log(app.store.today).loads)
+            text("42,5 kg").tap()
+            text("Tirar").tap()
+            assertEquals(emptyMap<String, Int>(), data.log(app.store.today).loads)
+            text("40 kg").assertIsDisplayed()
+        }
     }
 
     @Test fun `primeiro dia de uso`() {

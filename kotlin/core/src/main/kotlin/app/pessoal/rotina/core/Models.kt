@@ -121,6 +121,8 @@ data class DayLog(
     @Serializable(MinuteMap::class) val moves: Map<UUID, Int> = emptyMap(),
     /** Folga: sem blocos nem avisos, e não conta nem quebra a sequência. */
     val off: Boolean = false,
+    /** Carga usada em cada exercício, em gramas. */
+    val loads: Map<String, Int> = emptyMap(),
 ) {
     val waterMl: Int get() = water.sumOf { it.ml }
 }

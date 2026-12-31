@@ -26,6 +26,8 @@ import app.pessoal.rotina.core.RHYTHM_DAYS
 import app.pessoal.rotina.core.durationText
 import app.pessoal.rotina.core.focusMinutes
 import app.pessoal.rotina.core.hhmm
+import app.pessoal.rotina.core.kgText
+import app.pessoal.rotina.core.loadProgress
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.rhythm
 import app.pessoal.rotina.core.score
@@ -75,6 +77,17 @@ fun MonthPage() {
                 week > before -> "${durationText(week - before)} a mais que na semana anterior"
                 else -> "${durationText(before - week)} a menos que na semana anterior"
             })
+        }
+    }
+
+    val loads = data.loadProgress(now, clock)
+    if (loads.isNotEmpty()) Section("Cargas") {
+        loads.forEachIndexed { i, l ->
+            Cell(i, loads.size) {
+                Text(l.name, Modifier.weight(1f), style = type.titleMedium)
+                val change = l.last - l.first
+                Text(if (change == 0) kgText(l.last) else "${kgText(l.first)} → ${kgText(l.last)}", style = type.bodyLarge.tabular(), color = if (change > 0) accents.good else colors.onSurfaceVariant)
+            }
         }
     }
 

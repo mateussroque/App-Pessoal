@@ -6,7 +6,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 | Área | Como funciona |
 |---|---|
-| **Estudos e treinos** | Blocos na rotina semanal com timer. Treino tem lista de exercícios e descanso ajustável. |
+| **Estudos e treinos** | Blocos na rotina semanal com timer. Treino tem lista de exercícios, carga de cada um e descanso ajustável. |
 | **Trabalho** | Blocos de foco e lista de tarefas com prazo, prioridade e horário opcional. |
 | **Alimentação** | Refeições com horário e três marcações: feita, fora do plano ou pulada. |
 | **Hidratação** | Meta diária. Um toque soma um copo; segurar abre outras quantidades e desfazer. |
@@ -61,6 +61,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - Pausa esquecida gera um único aviso, 15 min depois.
 - Descansar perto do fim do treino soma 5 min.
 - **Passo com tempo:** "Alongar 5 min" ganha contagem própria. Quando acaba, o passo se marca sozinho, avisa e passa ao próximo. Um passo sem tempo espera o toque. O passo da vez aparece também na Ilha e na notificação fixa. Séries, como "3x30s", não contam tempo.
+- **Carga:** em exercícios com séries, como "Supino 4x10", o botão ao lado mostra a última carga. Toque para ajustar a de hoje. O histórico segue o nome do exercício, mesmo que as séries mudem.
 - O timer do bloco dura pelo menos a soma dos passos com tempo.
 - **Concluir** marca o bloco como feito. **Encerrar (X)** guarda só o tempo.
 
@@ -183,5 +184,4 @@ A comparação com outros apps está em [MERCADO.md](MERCADO.md). Sem ordem defi
 
 - Entrar com Google, para sincronizar também com o Google Drive no Android
 - Apple Saúde
-- Registro de carga no treino
 - TestFlight, se você decidir pagar a conta da Apple: acaba a renovação de 7 dias

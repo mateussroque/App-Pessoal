@@ -12,6 +12,17 @@ struct MonthView: View {
         List {
             month
             focus(now)
+            let loads = store.data.loadProgress(now, clock)
+            if !loads.isEmpty {
+                Section("Cargas") {
+                    ForEach(loads) { l in
+                        LabeledContent(l.name) {
+                            Text(l.first == l.last ? kgText(l.last) : "\(kgText(l.first)) → \(kgText(l.last))").monospacedDigit()
+                                .foregroundStyle(l.last > l.first ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
+                        }
+                    }
+                }
+            }
             if list.isEmpty {
                 Section { Text("Com três dias de uso, aparece aqui o que você mais cumpre e o que pede um ajuste.").foregroundStyle(.secondary) }
             } else {

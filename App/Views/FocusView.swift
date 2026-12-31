@@ -51,6 +51,8 @@ private struct RunningView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmDiscard = false
+    @State private var loading: Exercise?
+    private struct Exercise: Identifiable { var id: String; var day: DayKey }
     var session: ActiveSession
 
     var body: some View {
@@ -110,15 +112,18 @@ private struct RunningView: View {
             VStack(spacing: 0) {
                 ForEach(Array(b.steps.enumerated()), id: \.offset) { i, step in
                     HandRow {
-                        HStack {
-                            Text(step).foregroundStyle(done.contains(i) ? .secondary : .primary).fontWeight(i == current?.index ? .semibold : .regular)
-                            Spacer(minLength: 8)
-                            if i == current?.index, let left = current?.remaining {
-                                Text(clockText(left)).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(b.category.tint)
-                                    .contentTransition(.numericText(countsDown: true))
+                        HStack(spacing: 8) {
+                            HStack {
+                                Text(step).foregroundStyle(done.contains(i) ? .secondary : .primary).fontWeight(i == current?.index ? .semibold : .regular)
+                                Spacer(minLength: 8)
+                                if i == current?.index, let left = current?.remaining {
+                                    Text(clockText(left)).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(b.category.tint)
+                                        .contentTransition(.numericText(countsDown: true))
+                                }
                             }
+                            .accessibilityElement(children: .combine)
+                            if b.category == .treino, let exercise = exerciseName(step) { loadButton(exercise, key) }
                         }
-                        .accessibilityElement(children: .combine)
                     } target: {
                         CheckButton(label: step, done: done.contains(i), color: b.category.tint) {
                             store.apply { d, now, clock in d.tapStep(i, now, clock) }
@@ -132,7 +137,21 @@ private struct RunningView: View {
             // O tempo do passo acabou com a tela aberta: marca e passa ao próximo na hora.
             .onChange(of: current?.remaining == 0) { _, ended in if ended { store.refresh() } }
             .sensoryFeedback(.success, trigger: done)
+            .sheet(item: $loading) { LoadSheet(exercise: $0.id, day: $0.day) }
         }
+    }
+
+    /// Cheio: a carga de hoje. Só o texto: a da última vez, para saber por onde começar.
+    private func loadButton(_ exercise: String, _ day: DayKey) -> some View {
+        let used = store.data.log(day).loads[exercise], last = store.data.lastLoad(exercise, on: day)
+        return Button { loading = Exercise(id: exercise, day: day) } label: {
+            Text(last.map(kgText) ?? "Carga").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                .padding(.horizontal, 12).frame(minHeight: 44)
+                .background(used == nil ? Color.clear : session.category.tint.opacity(0.18), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(used == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(session.category.tint))
+        .accessibilityLabel("Carga de \(exercise): \(last.map(kgText) ?? "sem registro")")
     }
 
     private func controls(over: Bool, ending: Bool) -> some View {
@@ -182,4 +201,45 @@ private struct RunningView: View {
     }
 
     private func act(_ a: SessionAction) { Task { await Actions.session(a); FocusMode.shared.follow() } }
+}
+
+/// Sem teclado: quatro botões grandes a partir da última carga.
+private struct LoadSheet: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var exercise: String
+    var day: DayKey
+    @State private var changed: Int?
+
+    var body: some View {
+        let grams = changed ?? store.data.lastLoad(exercise, on: day) ?? 20_000
+        VStack(spacing: 14) {
+            Text(exercise.prefix(1).uppercased() + exercise.dropFirst()).font(.headline).padding(.top, 24)
+            Text(kgText(grams)).font(.system(size: 52, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+            ForEach([(loadStep, "2,5"), (500, "0,5")], id: \.0) { step, label in
+                HStack(spacing: 12) {
+                    Button { set(grams - step) } label: { WideLabel(text: "−\(label)") }.accessibilityLabel("Menos \(label) quilos")
+                    Button { set(grams + step) } label: { WideLabel(text: "+\(label)") }.accessibilityLabel("Mais \(label) quilos")
+                }
+                .secondaryAction()
+            }
+            Button {
+                store.apply { d, _, _ in d.setLoad(exercise, grams, on: day) }
+                dismiss()
+            } label: { WideLabel(text: "Usar", icon: "checkmark") }.primaryAction()
+            if store.data.log(day).loads[exercise] != nil {
+                Button("Tirar a carga de hoje", role: .destructive) {
+                    store.apply { d, _, _ in d.setLoad(exercise, 0, on: day) }
+                    dismiss()
+                }
+                .frame(minHeight: 44)
+            }
+        }
+        .padding(.horizontal, 20).padding(.bottom, 12)
+        .sensoryFeedback(.selection, trigger: grams)
+        .presentationDetents([.height(400)])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func set(_ grams: Int) { withAnimation(.snappy) { changed = min(maxLoad, max(500, grams)) } }
 }

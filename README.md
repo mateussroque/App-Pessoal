@@ -24,7 +24,7 @@ Achou um problema? [Abra uma issue](https://github.com/mateussroque/App-Pessoal/
 - **Quando atrasa:** empurra o que vem depois e encaixa o que ficou para trás nos horários livres
 - **Seu ritmo:** quatro semanas em uma tela, com o que você cumpre e o horário em que costuma começar
 - **Tarefas:** com data, horário e repetição, tudo no próprio texto: "Pagar aluguel todo dia 5"
-- **Foco:** timer com pausa, descanso entre séries e passos com tempo próprio
+- **Foco:** timer com pausa, descanso entre séries, carga de cada exercício e passos com tempo próprio
 - **Silêncio:** ao iniciar o timer, liga o Foco do iPhone ou o Não Perturbe do Android e do Windows, nas atividades que você escolher
 - **Sempre à vista:** contagem ao vivo e botões na Ilha Dinâmica do iPhone ou na notificação fixa do Android, sem abrir o app
 - **Notificações:** marcar, adiar ou iniciar direto no aviso; o que já foi feito não toca
