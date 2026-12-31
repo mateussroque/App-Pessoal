@@ -75,6 +75,6 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete instalador --cleanup-tag --yes || true
-          gh release create instalador build/Prumo.ipa --target "$GITHUB_SHA" --prerelease \
+          gh release create instalador build/Prumo.ipa --target "$GITHUB_SHA" \
             --title "Prumo (versão ${{ github.run_number }})" \
-            --notes "Instalador para iPhone. Passo a passo em docs/INSTALAR.md."
+            --notes "Instalador para iPhone com iOS 17 ou mais novo. [Passo a passo](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/INSTALAR.md)"

@@ -16,6 +16,7 @@ xcuserdata/
 *.dSYM.zip
 
 # Segredos
+*.jks
 .env
 .env.*
 *.p8
