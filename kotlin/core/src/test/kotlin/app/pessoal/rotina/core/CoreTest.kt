@@ -229,6 +229,15 @@ class CoreTest {
         assertEquals(at(10), n.first().session)
     }
 
+    @Test fun `a noite diz como o amanhã começa`() {
+        fun body(d: AppData) = plan(d, at(9)).firstOrNull { it.kind == Kind.EVENING && it.day == day }?.body
+        val d = AppData(onboarded = true, blocks = listOf(RoutineBlock(title = "Café", category = Category.REFEICAO, startMinute = 420, durationMinutes = 20)))
+        assertEquals("Ainda em aberto: 1 bloco. Amanhã começa às 07:00: Café.", body(d))
+        val off = d.copy(days = mapOf(clock.adding(1, day) to DayLog(off = true)))
+        assertEquals("Ainda em aberto: 1 bloco. Amanhã é folga.", body(off))
+        assertEquals(null, body(off.setStatus(d.blocks[0].id, BlockStatus.DONE, day)))
+    }
+
     @Test fun `a noite nao e barulhenta`() {
         val d = AppData(onboarded = true, blocks = starterBlocks(390, 1350, Category.builtIn.toSet()))
         assertEquals(listOf(Kind.BLOCK, Kind.EVENING), plan(d, at(21, 30)).filter { it.day == day }.map { it.kind })

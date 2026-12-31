@@ -96,11 +96,10 @@ object ReminderPlanner {
         val first = blocks.firstOrNull()?.let { "Primeiro: ${it.title}, ${hhmm(it.startMinute)}." } ?: "Dia livre."
         val out = mutableListOf(PlannedNotification(PlannedNotification.Kind.MORNING,
             clock.date(key, data.settings.wakeMinute), "Bom dia! Seu dia está pronto",
-            "${plural(blocks.size, "bloco", "blocos")} e ${plural(tasks, "tarefa", "tarefas")}. $first", null, key))
+            (if (blocks.isEmpty() && tasks == 0) "" else amount(blocks.size, tasks) + ". ") + first, null, key))
         val pending = blocks.count { data.status(it.id, key) == null }
         if (!isToday || pending > 0 || tasks > 0) {
-            val body = if (isToday) "Ainda em aberto: ${plural(pending, "bloco", "blocos")} e ${plural(tasks, "tarefa", "tarefas")}."
-                else "Marque o que ficou em aberto e veja o amanhã."
+            val body = (if (isToday) "Ainda em aberto: ${amount(pending, tasks)}." else "Marque o que ficou em aberto.") + tomorrow(data, clock, key)
             out += PlannedNotification(PlannedNotification.Kind.EVENING, evening(data, clock, key), "Feche o dia", body, null, key)
         }
         return out
@@ -108,6 +107,17 @@ object ReminderPlanner {
 
     private fun evening(data: AppData, clock: DayClock, key: DayKey): Instant =
         clock.date(key, data.settings.sleepMinute).plusMinutes(-30)
+
+    /** "2 blocos e 1 tarefa", sem dizer zero. */
+    private fun amount(blocks: Int, tasks: Int) =
+        listOfNotNull(if (blocks > 0) plural(blocks, "bloco", "blocos") else null, if (tasks > 0) plural(tasks, "tarefa", "tarefas") else null).joinToString(" e ")
+
+    /** Dormir sabendo como o dia seguinte começa. */
+    private fun tomorrow(data: AppData, clock: DayClock, key: DayKey): String {
+        val next = clock.adding(1, key)
+        if (data.log(next).off) return " Amanhã é folga."
+        return data.blocksOn(next, clock).firstOrNull()?.let { " Amanhã começa às ${hhmm(it.startMinute)}: ${it.title}." }.orEmpty()
+    }
 
     /** O intervalo conta a partir do último copo; bater a meta silencia o resto do dia. */
     private fun water(data: AppData, clock: DayClock, key: DayKey, isToday: Boolean): List<PlannedNotification> {

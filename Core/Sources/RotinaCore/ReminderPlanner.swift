@@ -36,7 +36,7 @@ public enum ReminderPlanner {
             main += blockReminders(data, clock, key)
             main += taskReminders(data, clock, key)
             main += summaries(data, clock, key, isToday: offset == 0)
-            water += waterReminders(data, clock, key, isToday: offset == 0, now: now)
+            water += waterReminders(data, clock, key, isToday: offset == 0)
         }
         main += snoozed(data, today)
         main += session(data, today, clock)
@@ -120,14 +120,13 @@ public enum ReminderPlanner {
         let tasks = data.tasksForToday(key).count
         var out: [PlannedNotification] = [
             .init(kind: .morning, date: clock.date(key, minute: data.settings.wakeMinute), title: "Bom dia! Seu dia está pronto",
-                  body: "\(plural(blocks.count, "bloco", "blocos")) e \(plural(tasks, "tarefa", "tarefas")). "
+                  body: (blocks.isEmpty && tasks == 0 ? "" : amount(blocks.count, tasks) + ". ")
                       + (blocks.first.map { "Primeiro: \($0.title), \(hhmm($0.startMinute))." } ?? "Dia livre."),
                   target: nil, day: key),
         ]
         let pending = blocks.filter { data.status($0.id, on: key) == nil }.count
         if !isToday || pending > 0 || tasks > 0 {
-            let body = isToday ? "Ainda em aberto: \(plural(pending, "bloco", "blocos")) e \(plural(tasks, "tarefa", "tarefas"))."
-                : "Marque o que ficou em aberto e veja o amanhã."
+            let body = (isToday ? "Ainda em aberto: \(amount(pending, tasks))." : "Marque o que ficou em aberto.") + tomorrow(data, clock, key)
             out.append(.init(kind: .evening,
                              date: eveningDate(data, clock, key),
                              title: "Feche o dia", body: body, target: nil, day: key))
@@ -139,9 +138,21 @@ public enum ReminderPlanner {
         clock.date(key, minute: data.settings.sleepMinute).addingTimeInterval(-1800)
     }
 
+    /// "2 blocos e 1 tarefa", sem dizer zero.
+    private static func amount(_ blocks: Int, _ tasks: Int) -> String {
+        [blocks > 0 ? plural(blocks, "bloco", "blocos") : nil, tasks > 0 ? plural(tasks, "tarefa", "tarefas") : nil].compactMap { $0 }.joined(separator: " e ")
+    }
+
+    /// Dormir sabendo como o dia seguinte começa.
+    private static func tomorrow(_ data: AppData, _ clock: DayClock, _ key: DayKey) -> String {
+        let next = clock.adding(1, to: key)
+        if data.log(next).off { return " Amanhã é folga." }
+        return data.blocks(on: next, clock).first.map { " Amanhã começa às \(hhmm($0.startMinute)): \($0.title)." } ?? ""
+    }
+
     /// O intervalo conta a partir do último copo; bater a meta silencia o resto do dia.
     private static func waterReminders(_ data: AppData, _ clock: DayClock, _ key: DayKey,
-                                       isToday: Bool, now: Date) -> [PlannedNotification] {
+                                       isToday: Bool) -> [PlannedNotification] {
         let s = data.settings
         let log = data.log(key)
         guard s.waterReminders, !log.off, s.waterEveryMinutes >= 15, log.waterMl < s.waterGoalMl else { return [] }

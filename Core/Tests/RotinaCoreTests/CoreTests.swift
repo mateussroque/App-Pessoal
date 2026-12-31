@@ -454,6 +454,18 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(d.session!.restEndsAt, at(19, 21))
     }
 
+    func testEveningSaysHowTomorrowStarts() {
+        func body(_ d: AppData) -> String? { ReminderPlanner.plan(d, clock, now: at(9)).first { $0.kind == .evening && $0.day == day }?.body }
+        var d = AppData()
+        d.onboarded = true
+        d.blocks = [RoutineBlock(title: "Café", category: .refeicao, startMinute: 420, durationMinutes: 20)]
+        XCTAssertEqual(body(d), "Ainda em aberto: 1 bloco. Amanhã começa às 07:00: Café.")
+        d.days[clock.adding(1, to: day), default: DayLog()].off = true
+        XCTAssertEqual(body(d), "Ainda em aberto: 1 bloco. Amanhã é folga.")
+        d.setStatus(d.blocks[0].id, .done, on: day)
+        XCTAssertNil(body(d))
+    }
+
     func testEveningIsNotNoisy() {
         var d = AppData()
         d.onboarded = true
