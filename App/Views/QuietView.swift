@@ -58,8 +58,9 @@ struct QuietGuide: View {
                 }
                 step(1, "No alto, toque em **Novo Atalho**, depois em Renomear, e cole **\(name)**.")
                 step(2, "Busque a ação **Fim do foco**, do \(AppInfo.name), e toque nela.")
-                step(3, "Busque **Definir Foco** e toque nela. Escolha **Ativar** e o seu Foco.")
-                step(4, "Em **até**, escolha **Hora** e, no lugar da hora, **Fim do foco**.")
+                step(3, "Busque **Definir Foco** e toque nela. Na frase que aparece, deixe **Ativar** e escolha o seu Foco.")
+                step(4, "Depois de **até**, toque em **Desativado** e escolha **Horário** (ou **Hora**).")
+                step(5, "Toque na hora que apareceu, depois em **Selecionar Variável**, e escolha **Fim do foco**.")
             } header: { Text("2. Crie o atalho") } footer: {
                 if store.data.quiet.keys.contains(where: { $0 != activity.id }) {
                     Text("Mais rápido: no app Atalhos, segure no que você já fez, toque em Duplicar e troque só o nome e o Foco.")

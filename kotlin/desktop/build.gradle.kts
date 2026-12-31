@@ -22,6 +22,8 @@ sourceSets.main {
 }
 
 sourceSets.test { kotlin.srcDir("../ui/demo") }
+// O motivo de uma falha aparece no registro do GitHub.
+tasks.test { testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
 
 compose.desktop.application {
     mainClass = "MainKt"

@@ -57,13 +57,26 @@ class QuietTest {
         assumeTrue(System.getProperty("os.name").startsWith("Windows"))
         assertTrue(DesktopQuiet(WindowsQuietHours, marker()).works)
         WindowsQuietHours.set(QuietHours.OFF)
-        assertEquals(QuietHours.OFF, WindowsQuietHours.get())
-        val quiet = DesktopQuiet(WindowsQuietHours, marker())
-        quiet.sync(true)
+        // Várias vezes seguidas, sem pausa: é o que acontece ao pausar e continuar depressa.
+        repeat(5) { turn ->
+            val file = marker(); val quiet = DesktopQuiet(WindowsQuietHours, file)
+            quiet.sync(true)
+            val took = waitFor(QuietHours.PRIORITY)
+            assertEquals(QuietHours.PRIORITY, WindowsQuietHours.get(), "ligar, vez $turn, ${took} ms, marca ${file.exists()}")
+            quiet.close()
+            assertEquals(QuietHours.OFF, WindowsQuietHours.get(), "desligar, vez $turn")
+            println("vez $turn: ligou em $took ms")
+        }
+        // Liga e desliga sem esperar nada: no fim o som tem de estar de volta.
+        DesktopQuiet(WindowsQuietHours, marker()).apply { sync(true); sync(false) }.close()
         Thread.sleep(1500)
-        val during = WindowsQuietHours.get()
-        quiet.close()
-        assertEquals(QuietHours.PRIORITY, during)
-        assertEquals(QuietHours.OFF, WindowsQuietHours.get())
+        assertEquals(QuietHours.OFF, WindowsQuietHours.get(), "ligar e desligar na hora")
+    }
+
+    private fun waitFor(profile: String): Long {
+        val start = System.nanoTime()
+        fun ms() = (System.nanoTime() - start) / 1_000_000
+        while (WindowsQuietHours.get() != profile && ms() < 10_000) Thread.sleep(50)
+        return ms()
     }
 }

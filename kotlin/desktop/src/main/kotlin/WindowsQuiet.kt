@@ -51,7 +51,12 @@ object WindowsQuietHours : QuietHours {
         if (call(self, 3, text) != 0) null else text.value?.let { p -> p.getWideString(0).also { Ole32.INSTANCE.CoTaskMemFree(p) } }
     }
 
-    override fun set(profile: String): Boolean = use { self -> call(self, 4, WString(profile)) == 0 } ?: false
+    /** O Windows aceita o pedido e troca um pouco depois. Espera a troca, para a próxima leitura não ver o estado antigo. */
+    override fun set(profile: String): Boolean {
+        val accepted = use { self -> call(self, 4, WString(profile)) == 0 } ?: false
+        if (accepted) for (i in 1..60) { if (get() == profile) break; Thread.sleep(50) }
+        return accepted
+    }
 }
 
 /** Liga o Não Perturbe com o timer e devolve como estava. [marker] lembra, mesmo se o computador cair, que fomos nós que ligamos. */
@@ -98,6 +103,6 @@ class DesktopQuiet(private val hours: QuietHours, private val marker: File) : Qu
     fun close() {
         sync(false)
         line.shutdown()
-        line.awaitTermination(4, TimeUnit.SECONDS)
+        line.awaitTermination(8, TimeUnit.SECONDS)
     }
 }
