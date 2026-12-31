@@ -7,11 +7,14 @@ permissions:
 jobs:
   sonda:
     runs-on: macos-26-intel
-    timeout-minutes: 50
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
-        testes: ["testTellTheRoutine", "testPlainFirst testSyncThroughAFolder"]
+        include:
+          - { testes: "testOnboardingCreatesRoutine testTellTheRoutine testFocusByActivity testSyncThroughAFolder", vezes: 2 }
+          - { testes: "testTellTheRoutine", vezes: 9 }
+          - { testes: "testPlainFirst testTellTheRoutine", vezes: 5 }
     steps:
       - uses: actions/checkout@v4
       - name: Gerar projeto
@@ -30,15 +33,17 @@ jobs:
             | tee build/test.log | grep -E "error:|\*\* " || { tail -60 build/test.log; exit 1; }
           xcrun simctl bootstatus "$DEVICE"
           # App travado: tira o retrato da linha principal e o encerra.
-          ( n=0; k=0
+          ( set +e +o pipefail; n=0; k=0
             while sleep 4; do
               p=$(pgrep -f "Rotina.app/Rotina" | head -1); [ -z "$p" ] && { n=0; continue; }
               c=$(ps -o %cpu= -p "$p" | cut -d. -f1 | tr -d " "); [ "${c:-0}" -ge 85 ] && n=$((n+1)) || n=0
+              # Parado sem gastar processador: o próprio teste avisa que o app não responde.
+              m=$(grep -c "idle notification not received" build/test.log); [ "$m" -gt "${v:-0}" ] && { v=$m; n=9; }
               if [ $n -ge 6 ]; then k=$((k+1)); sample "$p" 3 -file "build/retrato$k.txt" >/dev/null 2>&1; echo "TRAVOU $p"; kill -9 "$p"; n=0; fi
             done ) &
           xcodebuild test-without-building -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" "${ONLY[@]}" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
+            -test-iterations ${{ matrix.vezes }} -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
             -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep --line-buffered -E "error:|Test Case|\*\* |failed|TRAVOU" || true
       - name: Retrato
         if: always()
