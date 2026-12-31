@@ -5,7 +5,7 @@ import SwiftUI
 struct OnboardingView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
-    @State private var step = Step.choose
+    @State private var step: Step
     @State private var settings: Settings
     @State private var restoring = false
     /// Tudo o que dá para escolher; as criadas aqui entram no fim.
@@ -15,11 +15,15 @@ struct OnboardingView: View {
     @State private var answers: [String: [RoutineBlock]]
     @State private var editing: RotinaCore.Category?
     @State private var weekday = 2
+    @State private var listener = Listener()
+    @State private var guessed: [String] = []
+    @Environment(\.scenePhase) private var phase
 
     private let review: Bool
 
     init(data: AppData) {
         review = data.onboarded
+        _step = State(initialValue: Router.shared.telling ? .tell : .choose)
         let topics = Starter.topics(data)
         _settings = State(initialValue: data.settings)
         _options = State(initialValue: topics.map { $0.blocks[0] })
@@ -28,7 +32,8 @@ struct OnboardingView: View {
         _answers = State(initialValue: data.onboarded ? Dictionary(uniqueKeysWithValues: topics.filter(\.chosen).map { ($0.title, $0.blocks) }) : [:])
     }
 
-    private enum Step: Hashable { case choose, hours, topic(String), meals, review, permission }
+    /// `tell` fica fora da sequência: quem conta o dia pula direto para a conferência.
+    private enum Step: Hashable { case choose, tell, hours, topic(String), meals, review, permission }
 
     private var steps: [Step] {
         var out = [Step.choose, .hours]
@@ -41,7 +46,13 @@ struct OnboardingView: View {
     private var isQuestion: Bool { if case .topic = step { true } else { step == .meals } }
     private var isLast: Bool { index == steps.count - 1 }
 
+    private var spoken: Spoken {
+        let s = Spoken(hearing: router.story, settings: store.data.settings)
+        return review ? s.over(store.data.blocks) : s
+    }
+
     var body: some View {
+        @Bindable var router = router
         VStack(spacing: 0) {
             // O fio vai se aprumando conforme a rotina toma forma.
             PlumbView(pending: min(2, (steps.count - index) / 2)).scaleEffect(1.1).frame(width: 84, height: 97).padding(.top, 24)
@@ -55,14 +66,21 @@ struct OnboardingView: View {
             HStack(spacing: 12) {
                 if index > 0 {
                     round("chevron.left", "Voltar") { go(steps[index - 1]) }
+                } else if step == .tell, !router.telling {
+                    round("chevron.left", "Voltar") { go(.choose) }
                 } else if review {
-                    round("xmark", "Fechar") { router.reviewing = false }
+                    round("xmark", "Fechar", close)
                 }
-                Button(action: next) { WideLabel(text: !isLast ? "Continuar" : review ? "Salvar rotina" : "Começar") }
-                    .primaryAction().disabled(!canContinue)
+                if step == .tell {
+                    TellActions(text: $router.story, spoken: spoken, listener: listener, done: told)
+                } else {
+                    Button(action: next) { WideLabel(text: !isLast ? "Continuar" : review ? "Salvar rotina" : "Começar") }
+                        .primaryAction().disabled(!canContinue)
+                }
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
+        .onChange(of: phase) { _, now in if now == .background { listener.stop() } }
         .modifier(BackupImporter(isPresented: $restoring))
         .sheet(item: $editing) { a in
             ActivityEditor(activity: a) { new in if a.label.isEmpty { addOwn(new) } else { restyle(a, new) } }
@@ -72,6 +90,7 @@ struct OnboardingView: View {
     @ViewBuilder private var content: some View {
         switch step {
         case .choose: choose
+        case .tell: TellView(text: Bindable(router).story, spoken: spoken, listener: listener)
         case .hours: hours
         case .topic(let name): topic(name)
         case .meals: meals
@@ -88,6 +107,21 @@ struct OnboardingView: View {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.red)
             }
             title("O que entra na sua rotina?", "Marque tudo o que faz parte do seu dia. Depois pergunto os horários.")
+            Button { go(.tell) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "mic.fill").foregroundStyle(.tint).frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Contar falando").font(.headline).foregroundStyle(Color.primary)
+                        Text("Diga como é o seu dia e eu monto a rotina").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                }
+                .multilineTextAlignment(.leading)
+                .padding(14).frame(maxWidth: .infinity)
+                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 18))
+            }
+            .buttonStyle(.plain)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
                 ForEach(options, id: \.title) { o in
                     let on = chosen.contains(o.title)
@@ -131,11 +165,7 @@ struct OnboardingView: View {
                 AmountPicker.cup($settings.cupMl)
             }
         }
-        .onChange(of: settings) { _, s in
-            for fresh in Starter.suggestions(wake: max(DayClock.cutoffMinute, s.wakeMinute), sleep: s.sleepMinute) {
-                if let i = options.firstIndex(where: { $0.title == fresh.title }) { options[i].startMinute = fresh.startMinute }
-            }
-        }
+        .onChange(of: settings) { _, s in refreshGuesses(s) }
     }
 
     private func topic(_ name: String) -> some View {
@@ -189,7 +219,8 @@ struct OnboardingView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 12) {
-            title("Seu dia ficou assim", "Falta alguma coisa? Dá para mudar tudo depois, na aba Rotina.")
+            title("Seu dia ficou assim", guessed.isEmpty ? "Falta alguma coisa? Dá para mudar tudo depois, na aba Rotina."
+                : "Confira o dia ou a hora de \(guessed.prefix(3).joined(separator: ", "))\(guessed.count > 3 ? " e mais \(guessed.count - 3)" : ""): você não disse, então dei um palpite.")
             Picker("Dia da semana", selection: $weekday) { ForEach(RoutineView.order, id: \.self) { Text(RoutineView.short($0)).tag($0) } }
                 .pickerStyle(.segmented)
             card {
@@ -283,7 +314,38 @@ struct OnboardingView: View {
         if case .topic(let name) = step { step = .topic(titles[name] ?? name) }
     }
 
-    private func go(_ to: Step) { withAnimation { step = to } }
+    private func go(_ to: Step) { listener.stop(); withAnimation { step = to } }
+
+    private func close() {
+        listener.stop()
+        router.telling = false
+        router.reviewing = false
+    }
+
+    /// Leva o que foi dito para as respostas. A conferência mostra o resultado, e nada foi salvo ainda.
+    private func told() {
+        let s = spoken
+        settings.wakeMinute = s.wake ?? settings.wakeMinute
+        settings.sleepMinute = s.sleep ?? settings.sleepMinute
+        settings.waterGoalMl = s.waterMl ?? settings.waterGoalMl
+        settings.cupMl = s.cupMl ?? settings.cupMl
+        refreshGuesses(settings)
+        let before = options.map { Starter.Topic(title: $0.title, blocks: blocks($0.title).wrappedValue, chosen: chosen.contains($0.title)) }
+        let after = Starter.hearing(s, before, review: review)
+        for t in after where !before.contains(t) || !options.contains(where: { $0.title == t.title }) {
+            if !options.contains(where: { $0.title == t.title }) { options.append(t.blocks[0]) }
+            if t.chosen { answers[t.title] = t.blocks }
+        }
+        chosen = Set(after.filter(\.chosen).map(\.title))
+        guessed = s.guessed
+        go(.review)
+    }
+
+    private func refreshGuesses(_ s: Settings) {
+        for fresh in Starter.suggestions(wake: max(DayClock.cutoffMinute, s.wakeMinute), sleep: s.sleepMinute) {
+            if let i = options.firstIndex(where: { $0.title == fresh.title }) { options[i].startMinute = fresh.startMinute }
+        }
+    }
 
     private func next() {
         guard isLast else { go(steps[index + 1]); return }
@@ -293,7 +355,8 @@ struct OnboardingView: View {
         Task {
             if !review { _ = await Notifier.shared.requestPermission() }
             store.apply { d, now, _ in Starter.apply(list, s, to: &d, now) }
-            router.reviewing = false
+            router.story = ""
+            close()
         }
     }
 }

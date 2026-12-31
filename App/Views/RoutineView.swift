@@ -44,7 +44,7 @@ struct RoutineView: View {
             .navigationTitle("Rotina")
             .bottomActions {
                 VStack(spacing: 12) {
-                    AddButton(label: "Novo bloco") {
+                    AddButton(label: "Novo bloco", other: ("mic.fill", "Mudar falando", { Router.shared.telling = true; Router.shared.reviewing = true })) {
                         editing = newBlock(at: 480, minutes: 50)
                     }
                     Picker("Dia da semana", selection: $weekday) { ForEach(Self.order, id: \.self) { Text(Self.short($0)).tag($0) } }

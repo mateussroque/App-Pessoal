@@ -67,11 +67,7 @@ fun SummaryScreen(inner: PaddingValues) {
         if (activities) ActivitiesDialog(null, onDismiss = { activities = false })
         Section("Ajustes") {
             val rows = if (host.quiet != null) 8 else 7
-            @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = Cell(i, rows, onClick = open) {
-                Icon(icon, null, tint = colors.primary)
-                Text(text, Modifier.weight(1f), style = type.bodyLarge)
-                Icon(Icons.More, null, tint = colors.onSurfaceVariant)
-            }
+            @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = NavCell(icon, text, null, i, rows, open)
             link(0, Icons.Tasks, "Rever minha rotina") { router.reviewing = true }
             link(1, Icons.Drop, "Horários e água") { router.sheet = Sheet.Settings(SettingsPage.HOURS) }
             link(2, Icons.activity("estrela"), "Minhas atividades") { activities = true }

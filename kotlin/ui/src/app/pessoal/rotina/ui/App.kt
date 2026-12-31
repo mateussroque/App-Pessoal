@@ -87,6 +87,9 @@ interface Host {
     val calendar: CalendarSource?
     /** null = este sistema não deixa um app silenciar o aparelho. */
     val quiet: QuietControl?
+    /** null = o ditado deste sistema fica fora do app; [voiceTip] diz onde. */
+    val voice: Voice?
+    val voiceTip: String? get() = null
     /** Gesto ou botão de voltar do sistema. */
     @Composable fun OnBack(enabled: Boolean, action: () -> Unit)
 }
@@ -94,6 +97,16 @@ interface Host {
 interface CalendarSource {
     suspend fun allow(): Boolean
     suspend fun events(from: Instant, to: Instant): List<CalendarEvent>
+}
+
+/** O ditado do sistema. */
+interface Voice {
+    val listening: Boolean
+    /** O que impediu de ouvir, já em palavras para a pessoa. */
+    val problem: String?
+    /** Ouve até [stop]. [heard] recebe o texto inteiro, com [text] na frente, a cada palavra nova. */
+    suspend fun start(text: String, heard: (String) -> Unit)
+    fun stop()
 }
 
 /** O Não Perturbe do sistema. Quem liga e desliga é o [Effects], a cada mudança do timer. */
@@ -136,6 +149,8 @@ class Router {
     var tab by mutableStateOf(Tab.TODAY)
     /** A pessoa pediu para rever a rotina inteira. */
     var reviewing by mutableStateOf(false)
+    /** A revisão começa pela fala. */
+    var telling = false
     var sheet by mutableStateOf<Sheet?>(null)
     var cover by mutableStateOf<Cover?>(null)
     var message by mutableStateOf<Message?>(null)
@@ -143,6 +158,8 @@ class Router {
     var backup by mutableStateOf<String?>(null)
     /** Tarefa em digitação: fica guardada se a folha fechar sem querer. */
     var draft by mutableStateOf("")
+    /** O dia que a pessoa está contando. Fica guardado até a rotina ser salva. */
+    var story by mutableStateOf("")
     /** Há um editor aberto com algo não salvo. */
     var editing = false
     /** Sobe a cada volta ao app, para reler permissões e agenda. */

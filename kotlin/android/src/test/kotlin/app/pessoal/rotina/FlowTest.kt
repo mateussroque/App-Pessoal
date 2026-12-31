@@ -2,6 +2,8 @@ package app.pessoal.rotina
 
 import android.app.Application
 import android.app.NotificationManager
+import android.os.Bundle
+import android.speech.SpeechRecognizer
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -33,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSpeechRecognizer
 import org.robolectric.annotation.GraphicsMode
 
 /** Usa o app como a pessoa usaria: só toca e digita no que está na tela. */
@@ -180,6 +183,39 @@ class FlowTest {
             text("Salvar rotina").tap()
             assertEquals(before.blocks.filter { it.title != "Pet" }.toSet(), data.blocks.toSet())
             assertEquals(before.tasks, data.tasks)
+
+            // Mudar falando: o que foi dito muda, o resto fica. O Android encerra a cada pausa, e o Prumo segue ouvindo.
+            shadowOf(app as Application).grantPermissions("android.permission.RECORD_AUDIO")
+            ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+            text("Rotina").tap()
+            button("Mudar falando").tap()
+            text("Conte o seu dia").assertIsDisplayed()
+            text("Falar").tap()
+            fun hear(text: String, final: Boolean) {
+                val results = Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(text)) }
+                shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).run { if (final) triggerOnResults(results) else triggerOnPartialResults(results) }
+                ui.waitForIdle()
+            }
+            hear("trabalho das 10", false); hear("trabalho das 10 às 19", true); hear("natação terça às 7", true)
+            shot("contar")
+            text("Parar").tap()
+            assertEquals("trabalho das 10 às 19 natação terça às 7", app.router.story)
+            text("Conferir").tap()
+            text("Seu dia ficou assim").assertIsDisplayed()
+            shot("contar-conferir")
+            text("Salvar rotina").tap()
+            data.blocks.first { it.title == "Trabalho" }.let { assertEquals(listOf(600, 540), listOf(it.startMinute, it.durationMinutes)) }
+            assertEquals(setOf(3), data.blocks.first { it.title == "Natação" }.weekdays)
+            assertEquals(before.blocks.size, data.blocks.size) // saiu o Pet, entrou a natação
+
+            // Tarefa com o dia no próprio texto
+            text("Tarefas").tap()
+            button("Nova tarefa").tap()
+            ui.onNode(hasSetTextAction()).performTextInput("Dentista amanhã às 15h, urgente")
+            text("Importante · Amanhã · 15:00").assertIsDisplayed()
+            text("Adicionar").tap()
+            data.tasks.last().let { assertEquals(listOf("Dentista", app.store.clock.adding(1, app.store.today), 900, true), listOf(it.title, it.dueDay, it.dueMinute, it.important)) }
+            text("Resumo").tap()
 
             // Ajustes
             text("Mão que uso").performScrollTo() // até o fim, para a barra do agora não cobrir

@@ -45,16 +45,39 @@ private struct QuickTask: View {
     @State private var due = Due.hoje
     @State private var added = 0
     @State private var minute: Int?
+    /// A pessoa não quis o dia ou a hora que o texto dizia.
+    @State private var plain = false
     @FocusState private var typing: Bool
     enum Due: String, CaseIterable { case hoje = "Hoje", amanha = "Amanhã", semData = "Sem data" }
 
+    private var heard: SpokenTask? {
+        guard !plain else { return nil }
+        let t = SpokenTask(hearing: text, today: store.today, nowMinute: store.clock.minute(of: Date()), store.clock)
+        return t.day != nil || t.important ? t : nil
+    }
+
     var body: some View {
+        let heard = heard
         VStack(spacing: 16) {
             TextField("O que precisa ser feito?", text: $text)
                 .font(.title3).focused($typing).submitLabel(.next).onSubmit(add)
                 .padding(.top, 28)
-            Picker("Prazo", selection: $due) { ForEach(Due.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
-            if due != .semData {
+            if let heard {
+                Button { plain = true } label: {
+                    HStack(spacing: 8) {
+                        Text([heard.important ? "Importante" : nil, heard.day.map { dayName($0, store) }, heard.minute.map(hhmm)].compactMap { $0 }.joined(separator: " · "))
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
+                    .background(.tint.opacity(0.15), in: .capsule)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHint("Não usar")
+            }
+            if heard?.day == nil {
+                Picker("Prazo", selection: $due) { ForEach(Due.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
+            }
+            if due != .semData, heard?.day == nil {
                 HStack {
                     if let m = minute {
                         MinutePicker(title: "Lembrar às", minute: Binding(get: { m }, set: { minute = $0 }))
@@ -84,16 +107,19 @@ private struct QuickTask: View {
 
     private func add() {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        let title = text
+        let told = heard
         let choice = due
-        let at = due == .semData ? nil : minute
+        let title = told?.title ?? text
+        let at = told?.day != nil ? told?.minute : due == .semData ? nil : minute
         store.apply { d, now, clock in
             let today = clock.key(for: now)
-            d.addTask(title, due: choice == .hoje ? today : choice == .amanha ? clock.adding(1, to: today) : nil, now)
+            d.addTask(title, due: told?.day ?? (choice == .hoje ? today : choice == .amanha ? clock.adding(1, to: today) : nil), now)
             d.tasks[d.tasks.count - 1].dueMinute = at
+            d.tasks[d.tasks.count - 1].important = told?.important ?? false
         }
         text = ""
         minute = nil
+        plain = false
         added += 1
         typing = true
     }
@@ -148,6 +174,12 @@ struct TaskRow: View {
             : store.clock.midnight(day).formatted(.dateTime.day().month(.abbreviated).locale(ptBR))
         return task.dueMinute.map { "\(name), \(hhmm($0))" } ?? name
     }
+}
+
+@MainActor private func dayName(_ day: DayKey, _ store: Store) -> String {
+    if day == store.today { return "Hoje" }
+    if day == store.clock.adding(1, to: store.today) { return "Amanhã" }
+    return store.clock.midnight(day).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(ptBR))
 }
 
 /// Próxima hora cheia se for hoje; 09:00 nos outros dias. nil = o dia está virando, só amanhã.

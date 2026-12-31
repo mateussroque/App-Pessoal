@@ -91,6 +91,11 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
         prumo.router.resumed++
     }
 
+    override fun onPause() {
+        super.onPause()
+        voice.stop()
+    }
+
     /** Toque em aviso, widget ou atalho do ícone. */
     private fun follow(intent: Intent) {
         // Vindo da regra do Prumo, nas telas de Não Perturbe do sistema.
@@ -123,6 +128,7 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
     override val device = "celular"
     override val calendar: CalendarSource get() = this
     override val quiet: QuietControl? get() = if (Build.VERSION.SDK_INT >= 29) prumo.quiet else null
+    override val voice = AndroidVoice(this) { ask(Manifest.permission.RECORD_AUDIO) }
     override val notificationsOn: Boolean get() = prumo.notifier.allowed
 
     private suspend fun ask(name: String): Boolean {

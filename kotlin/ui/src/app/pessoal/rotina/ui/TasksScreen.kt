@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
@@ -16,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +43,7 @@ import app.pessoal.rotina.core.DayClock
 import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.WorkTask
+import app.pessoal.rotina.core.hearTask
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.setTask
 import app.pessoal.rotina.core.taskOrder
@@ -74,9 +78,13 @@ fun Fab() {
     val weekday = LocalWeekday.current
     when (router.tab) {
         Tab.TASKS -> FloatingActionButton({ router.sheet = Sheet.NewTask }, containerColor = colors.primary) { Icon(Icons.Add, "Nova tarefa") }
-        Tab.ROUTINE -> FloatingActionButton({
-            router.cover = Cover.EditBlock(newBlock(weekday.value), weekday.value)
-        }, containerColor = colors.primary) { Icon(Icons.Add, "Novo bloco") }
+        Tab.ROUTINE -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val add = @Composable { FloatingActionButton({ router.cover = Cover.EditBlock(newBlock(weekday.value), weekday.value) }, containerColor = colors.primary) { Icon(Icons.Add, "Novo bloco") } }
+            val left = LocalStore.current.data.settings.leftHanded
+            if (left) add()
+            FloatingActionButton({ router.telling = true; router.reviewing = true }) { Icon(Icons.Mic, "Mudar falando") }
+            if (!left) add()
+        }
         else -> Unit
     }
 }
@@ -117,6 +125,12 @@ private fun suggestedMinute(today: Boolean, store: Store): Int? {
     return if ((hour + 1) * 60 == DayClock.CUTOFF_MINUTE) null else (hour + 1) % 24 * 60
 }
 
+private fun dayName(day: DayKey, store: Store) = when (day) {
+    store.today -> "Hoje"
+    store.clock.adding(1, store.today) -> "Amanhã"
+    else -> LocalDate.parse(day).text("EEE, d 'de' MMM")
+}
+
 @Composable
 private fun PastWarning(day: DayKey, minute: Int) {
     val store = LocalStore.current
@@ -133,25 +147,36 @@ fun ColumnScope.QuickTask() {
     val focus = remember { FocusRequester() }
     var due by remember { mutableStateOf("Hoje") }
     var minute by remember { mutableStateOf<Int?>(null) }
+    /** A pessoa não quis o dia ou a hora que o texto dizia. */
+    var plain by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
     val text = router.draft
+    val heard = remember(text, plain) { if (plain) null else hearTask(text, store.today, store.clock.minute(store.time())).takeIf { it.day != null || it.important } }
     val dueDay = when (due) { "Hoje" -> store.today; "Amanhã" -> store.clock.adding(1, store.today); else -> null }
     fun add() {
         if (text.isBlank()) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-        val task = WorkTask(title = text.trim(), createdAt = store.time(), dueMinute = minute.takeIf { dueDay != null }, dueDay = dueDay)
+        val day = heard?.day ?: dueDay
+        val task = WorkTask(title = heard?.title ?: text.trim(), important = heard?.important ?: false, createdAt = store.time(),
+            dueMinute = if (heard?.day != null) heard.minute else minute.takeIf { day != null }, dueDay = day)
         store.apply { _, _ -> copy(tasks = tasks + task) }
         router.draft = ""
         minute = null
+        plain = false
     }
 
     SheetBody(14.dp, { MainButton("Adicionar", Modifier.fillMaxWidth(), enabled = text.isNotBlank()) { add(); router.sheet = null } }) {
-        OutlinedTextField(text, { router.draft = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text("O que precisa ser feito?") },
+        OutlinedTextField(text, { router.draft = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text("Dentista sexta às 15h") },
+            label = { Text("O que precisa ser feito?") },
             singleLine = true, shape = segment(0, 1), textStyle = type.bodyLarge,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), keyboardActions = KeyboardActions { add() })
-        Choice(listOf("Hoje", "Amanhã", "Sem data"), due, { it }) { due = it }
-        if (dueDay != null) {
+        if (heard != null) InputChip(true, { plain = true }, {
+            Text(listOfNotNull("Importante".takeIf { heard.important }, heard.day?.let { dayName(it, store) }, heard.minute?.let(::hhmm)).joinToString(" · "))
+        }, trailingIcon = { Icon(Icons.Close, "Não usar", Modifier.size(18.dp)) })
+        if (heard?.day != null) heard.minute?.let { PastWarning(heard.day!!, it) }
+        else Choice(listOf("Hoje", "Amanhã", "Sem data"), due, { it }) { due = it }
+        if (dueDay != null && heard?.day == null) {
             val m = minute
             if (m == null) TextButton({ minute = suggestedMinute(due == "Hoje", store) ?: run { due = "Amanhã"; 9 * 60 } }) { Icon(Icons.Bell, null, Modifier.padding(end = 8.dp)); Text("Lembrar em um horário") }
             else Column { TimeCell("Lembrar às", m) { minute = it }; PastWarning(dueDay, m) }

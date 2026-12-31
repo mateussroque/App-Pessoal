@@ -74,6 +74,50 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Hoje"].waitForExistence(timeout: 5))
     }
 
+    /// Contar o dia escrevendo (o simulador não tem voz) e só salvar depois de conferir.
+    func testTellTheRoutine() {
+        app.launchArguments = ["-uiReset"]
+        app.launch()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Contar falando'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Falar"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("07-contar")
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'O seu dia'")).firstMatch
+        field.tap()
+        field.typeText("Acordo às 6 e meia, trabalho das 9 às 18 de segunda a sexta, almoço ao meio-dia, natação terça às 7 da noite, durmo às 11")
+        let done = app.buttons["Conferir"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        sleep(1)
+        shot("07b-contar-entendeu")
+        done.tap()
+        XCTAssertTrue(app.staticTexts["Seu dia ficou assim"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("07c-contar-conferir")
+        app.buttons["Continuar"].tap()
+        app.buttons["Começar"].tap()
+        allowNotifications()
+        XCTAssertTrue(app.navigationBars["Hoje"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Rotina"].tap()
+        XCTAssertTrue(app.staticTexts["Trabalho"].firstMatch.waitForExistence(timeout: 5) || app.staticTexts["Almoço"].firstMatch.exists)
+        let again = app.buttons["Mudar falando"]
+        XCTAssertTrue(again.isHittable)
+        shot("07d-rotina-contada")
+        again.tap()
+        XCTAssertTrue(app.staticTexts["Conte o seu dia"].waitForExistence(timeout: 5))
+        app.buttons["Fechar"].tap()
+
+        app.tabBars.buttons["Tarefas"].tap()
+        app.buttons["Nova tarefa"].tap()
+        let task = app.textFields["O que precisa ser feito?"]
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        task.typeText("Dentista amanhã às 15h")
+        XCTAssertTrue(app.buttons["Amanhã · 15:00"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("07e-tarefa-dita")
+        app.buttons["Adicionar"].tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Dentista,'")).firstMatch.waitForExistence(timeout: 15))
+    }
+
     func testDailyFlow() {
         app.launchArguments = ["-uiReset", "-uiDemo"]
         app.launch()

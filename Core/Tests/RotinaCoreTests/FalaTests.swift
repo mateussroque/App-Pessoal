@@ -54,6 +54,35 @@ final class FalaTests: XCTestCase {
         XCTAssertEqual(again[1].blocks, [old])
     }
 
+    func testWhatWasNotSaidStaysTheSame() {
+        func b(_ title: String, _ days: Set<Int>, _ start: Int, _ minutes: Int) -> RoutineBlock {
+            RoutineBlock(title: title, category: .treino, weekdays: days, startMinute: start, durationMinutes: minutes)
+        }
+        let mine = [b("Trabalho", Set(3...7), 540, 480), b("Treino", [2], 1080, 90), b("Treino", [4], 420, 90), b("Yoga", [1], 600, 40)]
+        func say(_ text: String) -> [String] {
+            let s = Spoken(hearing: text).over(mine)
+            return s.blocks.map { "\($0.title) \($0.weekdays.sorted().map(String.init).joined()) \(hhmm($0.startMinute)) \($0.durationMinutes)" } + s.guessed
+        }
+        XCTAssertEqual(say("trabalho das 10 às 19"), ["Trabalho 34567 10:00 540"])
+        XCTAssertEqual(say("trabalho às 8"), ["Trabalho 34567 08:00 480"])
+        XCTAssertEqual(say("yoga terça e quinta"), ["Yoga 35 10:00 40"])
+        XCTAssertEqual(say("treino às 19h"), ["Treino 24 19:00 90"])
+        XCTAssertEqual(say("corrida às 19h"), ["Corrida 23456 19:00 60", "Corrida"])
+    }
+
+    func testPausesKeepWhatWasSaid() {
+        var d = Dictation("Acordo às 7.")
+        _ = d.hear("trabalho das nove"); _ = d.hear("trabalho das nove às dezoito")
+        XCTAssertEqual(d.hear("almoço"), "Acordo às 7. trabalho das nove às dezoito almoço")
+        d.keep()
+        XCTAssertEqual(d.hear("ao meio-dia"), "Acordo às 7. trabalho das nove às dezoito almoço ao meio-dia")
+    }
+
+    func testWeekdaysInWords() {
+        let sets: [Set<Int>] = [Set(1...7), Set(2...6), [1, 7], [6, 2, 4], [3], []]
+        XCTAssertEqual(sets.map(weekdaysText), ["Todo dia", "Seg a sex", "Sáb e dom", "Seg, qua e sex", "Ter", ""])
+    }
+
     func testNoSpeechCrashesTheApp() {
         let words = "acordo às 7 e meia das 9 a 18 , . segunda sexta de do da por hora horas : h ml copo água treino depois antes quinze para pra até meio dia meia noite todo menos violão 99 2,5 - ª 🙂 vezes semana durmo saio trabalho 99999999999999999999".split(separator: " ")
         let clock = DayClock()

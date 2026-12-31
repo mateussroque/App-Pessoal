@@ -9,6 +9,10 @@ final class Router {
     var tab: Tab = .hoje
     /// A pessoa pediu para rever a rotina inteira.
     var reviewing = false
+    /// A revisão começa pela fala.
+    var telling = false
+    /// O dia que a pessoa está contando. Fica guardado até a rotina ser salva.
+    var story = ""
 
     /// Uma folha por vez para o app inteiro. Trocar o valor troca a folha.
     enum Sheet: Identifiable, Equatable {

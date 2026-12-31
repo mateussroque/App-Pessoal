@@ -36,6 +36,7 @@ import app.pessoal.rotina.ui.PrumoApp
 import app.pessoal.rotina.ui.PrumoTheme
 import app.pessoal.rotina.ui.Router
 import app.pessoal.rotina.ui.Store
+import app.pessoal.rotina.ui.Voice
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -74,6 +75,8 @@ object DesktopHost : Host {
     override val notificationsOn = true
     override val calendar: CalendarSource? = null
     override var quiet: DesktopQuiet? = null
+    override val voice: Voice? = null
+    override val voiceTip = "Para falar em vez de digitar, clique no texto e aperte Win + H: é o ditado do Windows."
     override suspend fun askNotifications() = Unit
 
     override fun saveBackup(store: Store, router: Router) {

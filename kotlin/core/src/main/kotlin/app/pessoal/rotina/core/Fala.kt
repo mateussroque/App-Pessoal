@@ -12,6 +12,8 @@ data class Spoken(
     val guessed: List<String> = emptyList(),
     /** Trechos que não deu para encaixar. */
     val missed: List<String> = emptyList(),
+    /** Títulos em que a pessoa não disse os dias, a hora ou quanto dura. */
+    val openDays: Set<String> = emptySet(), val openStart: Set<String> = emptySet(), val openLength: Set<String> = emptySet(),
 ) {
     val isEmpty get() = wake == null && sleep == null && waterMl == null && cupMl == null && blocks.isEmpty()
 }

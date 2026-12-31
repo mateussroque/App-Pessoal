@@ -14,6 +14,8 @@ public struct Spoken: Equatable, Sendable {
     public var guessed: [String] = []
     /// Trechos que não deu para encaixar.
     public var missed: [String] = []
+    /// Títulos em que a pessoa não disse os dias, a hora ou quanto dura.
+    var openDays: Set<String> = [], openStart: Set<String> = [], openLength: Set<String> = []
 
     public init() {}
     public var isEmpty: Bool { wake == nil && sleep == nil && waterMl == nil && cupMl == nil && blocks.isEmpty }
@@ -611,6 +613,32 @@ public extension Spoken {
         var placer = Placer(items: items, hints: Starter.suggestions(wake: wakeAt, sleep: sleepAt), wake: wakeAt, sleep: sleepAt)
         blocks = placer.blocks()
         for g in placer.guessed where !guessed.contains(g) { guessed.append(g) }
+        func open(_ test: (Item) -> Bool) -> Set<String> { Set(Dictionary(grouping: items, by: \.title).filter { $0.value.allSatisfy(test) }.keys) }
+        openDays = open { $0.days == nil && $0.slots.allSatisfy { $0.days == nil } }
+        openStart = open { $0.slots.isEmpty && $0.near == nil && $0.period == nil && !$0.then }
+        openLength = open { $0.length == nil && $0.end == nil && $0.slots.allSatisfy { $0.end == nil } }
+    }
+}
+
+public extension Spoken {
+    /// Mudando a rotina que já existe: o que a pessoa não disse fica como estava, em vez de virar palpite.
+    func over(_ mine: [RoutineBlock]) -> Spoken {
+        let old = Dictionary(grouping: mine) { $0.title.lowercased() }
+        let new = Dictionary(grouping: blocks) { $0.title.lowercased() }
+        var out = self
+        out.blocks = blocks.map { b in
+            let key = b.title.lowercased()
+            guard let before = old[key], let said = new[key] else { return b }
+            let paired = said.count == before.count
+            let same = paired ? before[said.firstIndex(of: b) ?? 0] : before[0]
+            var b = b
+            if openDays.contains(b.title) { b.weekdays = paired ? same.weekdays : before.reduce(into: []) { $0.formUnion($1.weekdays) } }
+            if openStart.contains(b.title) { b.startMinute = same.startMinute }
+            if openLength.contains(b.title) { b.durationMinutes = same.durationMinutes }
+            return b
+        }
+        out.guessed = guessed.filter { old[$0.lowercased()] == nil }
+        return out
     }
 }
 
@@ -741,8 +769,11 @@ public extension Starter {
     /// Depois, o que ela citou é trocado, com o mesmo bloco de antes, e o resto da rotina continua como estava.
     static func hearing(_ s: Spoken, _ topics: [Topic], review: Bool) -> [Topic] {
         guard !s.blocks.isEmpty else { return topics }
+        // Se a pessoa mudou o nome ou a cor de "Casa", a fala usa a dela.
+        let own = Dictionary(topics.flatMap(\.blocks).map { ($0.category.id, $0.category) }, uniquingKeysWith: { a, _ in a })
         var said: [(key: String, blocks: [RoutineBlock])] = []
-        for b in s.blocks {
+        for var b in s.blocks {
+            b.category = own[b.category.id] ?? b.category
             let key = b.title.lowercased()
             if let i = said.firstIndex(where: { $0.key == key }) { said[i].blocks.append(b) } else { said.append((key, [b])) }
         }
@@ -763,6 +794,32 @@ public extension Starter {
         }
         return out + said.map { Topic(title: $0.blocks[0].title, blocks: $0.blocks, chosen: true) }
     }
+}
+
+/// O texto que vai se formando enquanto a pessoa fala. Alguns aparelhos recomeçam do zero depois de uma pausa: o que já foi dito fica.
+public struct Dictation: Sendable {
+    private var kept: String
+    private var live = ""
+    public init(_ text: String = "") { kept = text }
+    public var text: String { [kept, live].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " ") }
+
+    public mutating func hear(_ now: String) -> String {
+        if now.count * 2 < live.count { keep() }
+        live = now
+        return text
+    }
+
+    public mutating func keep() { kept = text; live = "" }
+}
+
+/// "Todo dia", "Seg a sex", "Seg, qua e sex".
+public func weekdaysText(_ days: Set<Int>) -> String {
+    let names = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"]
+    if days.count == 7 { return "Todo dia" }
+    if days == Set(2...6) { return "Seg a sex" }
+    let list = [2, 3, 4, 5, 6, 7, 1].filter(days.contains).map { names[$0 - 1] }
+    let text = list.dropLast().joined(separator: ", ") + (list.count > 1 ? " e " : "") + (list.last ?? "")
+    return text.prefix(1).uppercased() + text.dropFirst()
 }
 
 // MARK: - Tarefas

@@ -43,6 +43,12 @@ class TelasTest {
     @Test fun hoje() { at(14 * 60 + 10); shot("hoje"); shot("hoje-escuro", dark = true); shot("hoje-fonte", scale = 1.6f); shot("hoje-largo", width = 1000, height = 760) }
     @Test fun noite() { at(20 * 60 + 50); shot("noite") }
     @Test fun inicio() { shot("inicio", data = AppData()) }
+    @Test fun contar() {
+        val empty: (Store, Router) -> Unit = { _, r -> r.telling = true; r.reviewing = true }
+        shot("contar", prepare = empty)
+        shot("contar-texto") { s, r -> empty(s, r); r.story = "Acordo às 6 e meia, trabalho das 9 às 18 de segunda a sexta, almoço ao meio-dia, academia segunda, quarta e sexta às 7 da noite, leitura antes de dormir, durmo às 11. Violão" }
+        shot("contar-fonte", width = 360, height = 780, scale = 2f, prepare = empty)
+    }
     @Test fun abas() {
         at(14 * 60 + 10)
         shot("tarefas") { _, r -> r.tab = Tab.TASKS }
@@ -76,6 +82,7 @@ class TelasTest {
         shot("refeicao") { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Jantar" }.id, s.today) }
         shot("foco") { _, r -> r.focus(false) }
         shot("nova-tarefa") { _, r -> r.sheet = Sheet.NewTask }
+        shot("nova-tarefa-dita") { _, r -> r.draft = "Dentista sexta às 15h"; r.sheet = Sheet.NewTask }
         shot("ajustes") { _, r -> r.sheet = Sheet.Settings(SettingsPage.HOURS) }
         DesktopHost.quiet = DesktopQuiet(object : QuietHours { override fun get() = QuietHours.OFF; override fun set(profile: String) = true }, File.createTempFile("silencio", ""))
         try {

@@ -95,7 +95,11 @@ fun hearRoutine(text: String, settings: Settings = Settings()): Spoken {
     val wakeAt = wake?.let { w -> (if (w.exact || w.period != null) minutes(w) else w.hour * 60 + w.minute).takeIf { it >= DayClock.CUTOFF_MINUTE } }
     val sleepAt = sleep?.let { s -> if (s.exact || s.period != null) minutes(s) else if (s.hour in 7..11) s.hour * 60 + 720 + s.minute else s.hour % 12 * 60 + s.minute }
     val placed = Placer(items, suggestions(wakeAt ?: settings.wakeMinute, sleepAt ?: settings.sleepMinute), wakeAt ?: settings.wakeMinute, sleepAt ?: settings.sleepMinute)
-    return Spoken(wakeAt, sleepAt, goal, cup, placed.blocks(), placed.guessed.distinct(), missed)
+    fun open(test: (Item) -> Boolean) = items.groupBy { it.title }.filterValues { it.all(test) }.keys
+    return Spoken(wakeAt, sleepAt, goal, cup, placed.blocks(), placed.guessed.distinct(), missed,
+        openDays = open { it.days == null && it.slots.all { s -> s.second == null } },
+        openStart = open { it.slots.isEmpty() && it.near == null && it.period == null && !it.then },
+        openLength = open { it.length == null && it.end == null && it.slots.all { s -> s.first.end == null } })
 }
 
 /** Quebra a fala em trechos. Quem fala não dita vírgulas, então um nome novo depois de um horário também separa. */
@@ -267,13 +271,31 @@ private class Placer(val items: List<Item>, val hints: List<RoutineBlock>, val w
     }
 }
 
+/** Mudando a rotina que já existe: o que a pessoa não disse fica como estava, em vez de virar palpite. */
+fun Spoken.over(mine: List<RoutineBlock>): Spoken {
+    val old = mine.groupBy { it.title.lowercase() }
+    val new = blocks.groupBy { it.title.lowercase() }
+    return copy(blocks = blocks.map { b ->
+        val key = b.title.lowercase()
+        val before = old[key] ?: return@map b
+        val same = new.getValue(key).let { if (it.size == before.size) before[it.indexOf(b)] else before.first() }
+        b.copy(
+            weekdays = if (b.title !in openDays) b.weekdays else if (new.getValue(key).size == before.size) same.weekdays else before.flatMap { it.weekdays }.toSet(),
+            startMinute = if (b.title in openStart) same.startMinute else b.startMinute,
+            durationMinutes = if (b.title in openLength) same.durationMinutes else b.durationMinutes,
+        )
+    }, guessed = guessed.filter { it.lowercase() !in old })
+}
+
 /**
  * Leva o que foi dito para a conversa. Na primeira vez, só entra o que a pessoa contou.
  * Depois, o que ela citou é trocado, com o mesmo bloco de antes, e o resto da rotina continua como estava.
  */
 fun List<StarterTopic>.hearing(s: Spoken, review: Boolean): List<StarterTopic> {
     if (s.blocks.isEmpty()) return this
-    val said = s.blocks.groupBy { it.title.lowercase() }
+    // Se a pessoa mudou o nome ou a cor de "Casa", a fala usa a dela.
+    val own = flatMap { it.blocks }.associate { it.category.id to it.category }
+    val said = s.blocks.map { it.copy(category = own[it.category.id] ?: it.category) }.groupBy { it.title.lowercase() }
     val known = map { t ->
         val new = said[t.title.lowercase()] ?: return@map if (review) t else t.copy(chosen = false)
         t.copy(chosen = true, blocks = new.mapIndexed { i, b ->
@@ -283,4 +305,27 @@ fun List<StarterTopic>.hearing(s: Spoken, review: Boolean): List<StarterTopic> {
     }
     val names = map { it.title.lowercase() }.toSet()
     return known + said.filter { it.key !in names }.map { (_, list) -> StarterTopic(list.first().title, list, true) }
+}
+
+/** O texto que vai se formando enquanto a pessoa fala. Alguns aparelhos recomeçam do zero depois de uma pausa: o que já foi dito fica. */
+class Dictation(private var kept: String = "") {
+    private var live = ""
+    val text get() = listOf(kept.trim(), live.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+
+    fun hear(now: String): String {
+        if (now.length * 2 < live.length) keep()
+        live = now
+        return text
+    }
+
+    fun keep() { kept = text; live = "" }
+}
+
+/** "Todo dia", "Seg a sex", "Seg, qua e sex". */
+fun weekdaysText(days: Set<Int>): String {
+    val names = listOf("dom", "seg", "ter", "qua", "qui", "sex", "sáb")
+    if (days.size == 7) return "Todo dia"
+    if (days == (2..6).toSet()) return "Seg a sex"
+    val list = listOf(2, 3, 4, 5, 6, 7, 1).filter { it in days }.map { names[it - 1] }
+    return (list.dropLast(1).joinToString(", ") + (if (list.size > 1) " e " else "") + (list.lastOrNull() ?: "")).replaceFirstChar { it.uppercaseChar() }
 }

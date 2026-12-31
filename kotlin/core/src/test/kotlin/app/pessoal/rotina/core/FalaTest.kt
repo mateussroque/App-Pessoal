@@ -47,6 +47,28 @@ class FalaTest {
         assertEquals(old.copy(startMinute = 600, durationMinutes = 540, weekdays = (2..6).toSet()), again[1].blocks.single())
     }
 
+    @Test fun `mudando a rotina, o que não foi dito fica como estava`() {
+        fun b(title: String, days: Set<Int>, start: Int, minutes: Int) = RoutineBlock(title = title, category = Category.TREINO, weekdays = days, startMinute = start, durationMinutes = minutes)
+        val mine = listOf(b("Trabalho", (3..7).toSet(), 540, 480), b("Treino", setOf(2), 1080, 90), b("Treino", setOf(4), 420, 90), b("Yoga", setOf(1), 600, 40))
+        fun say(text: String) = hearRoutine(text).over(mine).let { s -> s.blocks.map { "${it.title} ${it.weekdays.sorted().joinToString("")} ${hhmm(it.startMinute)} ${it.durationMinutes}" } + s.guessed }
+        assertEquals(listOf("Trabalho 34567 10:00 540"), say("trabalho das 10 às 19"))
+        assertEquals(listOf("Trabalho 34567 08:00 480"), say("trabalho às 8"))
+        assertEquals(listOf("Yoga 35 10:00 40"), say("yoga terça e quinta"))
+        assertEquals(listOf("Treino 24 19:00 90"), say("treino às 19h"))
+        assertEquals(listOf("Corrida 23456 19:00 60", "Corrida"), say("corrida às 19h"))
+    }
+
+    @Test fun `pausa no ditado não apaga o que já foi dito`() {
+        val d = Dictation("Acordo às 7.")
+        d.hear("trabalho das nove"); d.hear("trabalho das nove às dezoito")
+        assertEquals("Acordo às 7. trabalho das nove às dezoito almoço", d.hear("almoço"))
+        d.keep()
+        assertEquals("Acordo às 7. trabalho das nove às dezoito almoço ao meio-dia", d.hear("ao meio-dia"))
+    }
+
+    @Test fun `dias por extenso`() = assertEquals(listOf("Todo dia", "Seg a sex", "Sáb e dom", "Seg, qua e sex", "Ter", ""),
+        listOf((1..7).toSet(), (2..6).toSet(), setOf(1, 7), setOf(6, 2, 4), setOf(3), emptySet()).map(::weekdaysText))
+
     @Test fun `nenhuma fala derruba o app`() {
         val words = "acordo às 7 e meia das 9 a 18 , . segunda sexta de do da por hora horas : h ml copo água treino depois antes quinze para pra até meio dia meia noite todo menos violão 99 2,5 - ª 🙂 vezes semana durmo saio trabalho".split(" ")
         val random = kotlin.random.Random(7)
