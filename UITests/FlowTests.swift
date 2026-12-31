@@ -106,6 +106,9 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Salvar"].waitForExistence(timeout: 5))
         shot("14-editar-bloco")
         app.buttons["Salvar"].tap()
+        sleep(1)
+        app.swipeDown() // depois de rolar, a barra de abas fica recolhida
+        XCTAssertTrue(app.tabBars.buttons["Resumo"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Resumo"].tap()
         sleep(1)
         shot("15-resumo")
@@ -238,6 +241,10 @@ final class FlowTests: XCTestCase {
         let lunch = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Almoço' AND label CONTAINS '12:30' AND label CONTAINS 'min'")).firstMatch
         XCTAssertTrue(lunch.waitForExistence(timeout: 5))
         lunch.tap()
+        let activity = app.staticTexts["Atividade"].firstMatch
+        XCTAssertTrue(activity.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertLessThan(app.steppers.firstMatch.frame.minY - activity.frame.minY, 360, "a linha Atividade não pode esticar")
         app.steppers.buttons.element(boundBy: 1).tap()
         app.buttons["Salvar"].tap()
         let onlyThisDay = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Só '")).firstMatch
@@ -248,6 +255,13 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["50 min"].firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         shot("63-rotina-alterada")
+        app.swipeUp()
+        app.swipeUp()
+        sleep(1)
+        shot("63b-rotina-fim")
+        XCTAssertLessThan(app.staticTexts["Preparar o amanhã"].firstMatch.frame.maxY, app.buttons["Novo bloco"].frame.minY, "o último bloco tem que sair de trás dos botões")
+        app.swipeDown()
+        XCTAssertTrue(app.tabBars.buttons["Hoje"].waitForExistence(timeout: 5))
 
         app.tabBars.buttons["Hoje"].tap()
         let off = app.buttons["Tirar folga"]

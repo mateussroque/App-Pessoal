@@ -89,7 +89,8 @@ struct TodayView: View {
         return HStack(spacing: 14) {
             PlumbView(pending: missed)
             VStack(alignment: .leading, spacing: 5) {
-                Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
+                // O dia da rotina, que só vira de madrugada: à 0h30 ainda é o de ontem, como os blocos abaixo.
+                Text(store.clock.midnight(store.today).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
                     .font(.subheadline).foregroundStyle(.secondary)
                 Text(headline(missed: missed, off: log.off, free: blocks.isEmpty))
                     .font(.system(.title, design: .rounded, weight: .bold)).contentTransition(.numericText())

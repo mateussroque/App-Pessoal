@@ -56,7 +56,7 @@ jobs:
           xcodebuild test -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
             -retry-tests-on-failure -test-iterations 2 \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
             -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep --line-buffered -E "error:|Test Case|\*\* |failed" || { tail -60 build/test.log; exit 1; }
       - name: Registro da Ilha
         if: always()

@@ -155,7 +155,13 @@ struct BlockEditor: View {
                 Section {
                     TextField("Nome", text: $block.title).focused($naming)
                     NavigationLink { ActivitiesView(selection: $block.category) } label: {
-                        LabeledContent("Atividade") { Label(block.category.label, systemImage: block.category.symbol) }
+                        // Um Label dentro de LabeledContent estica a linha no iOS 26.
+                        HStack(spacing: 8) {
+                            Text("Atividade")
+                            Spacer()
+                            Image(systemName: block.category.symbol).foregroundStyle(block.category.tint).accessibilityHidden(true)
+                            Text(block.category.label).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 Section {
