@@ -167,6 +167,46 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(past.exists, "o estudo concluído deveria ir para Resolvidos")
     }
 
+    /// O atalho ainda não existe: o timer precisa começar do mesmo jeito e o app, dizer o que falta.
+    func testFocusByActivity() {
+        app.launchArguments = ["-uiReset", "-uiDemo", "-uiFoco"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Resumo"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Resumo"].tap()
+        let link = app.buttons["Foco por atividade"]
+        for _ in 0..<4 where !link.exists || link.frame.maxY > app.tabBars.firstMatch.frame.minY - 80 { app.swipeUp(velocity: .slow); sleep(1) }
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Foco por atividade"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("80-foco-lista")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Trabalho'")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Foco em Trabalho"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("81-foco-guia")
+        app.swipeUp()
+        sleep(1)
+        shot("82-foco-guia-fim")
+        XCTAssertTrue(app.buttons["Testar"].isHittable, "o teste precisa ficar acima da barra")
+
+        app.terminate()
+        app.launch()
+        let start = app.buttons["Iniciar Estudo"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        XCTAssertTrue(shortcuts.wait(for: .runningForeground, timeout: 30), "o app Atalhos deveria ser chamado")
+        sleep(5)
+        shot("83-atalho-que-falta")
+        app.activate()
+        let ok = app.alerts.buttons["OK"]
+        if ok.waitForExistence(timeout: 8) { shot("84-aviso"); ok.tap() }
+        XCTAssertTrue(app.buttons["Ligar o Foco"].waitForExistence(timeout: 10), "sem o Foco ligado, o timer oferece ligar")
+        XCTAssertTrue(app.buttons["Pausar"].exists, "o timer já corre")
+        sleep(1)
+        shot("85-timer-sem-foco")
+        XCTAssertTrue(app.buttons["Concluir"].firstMatch.isHittable)
+    }
+
     func testDarkAndLargeText() {
         app.launchArguments = ["-uiReset", "-uiDia", "-uiDark", "-uiExpira"]
         app.launchEnvironment["TZ"] = zone(hour: 20)

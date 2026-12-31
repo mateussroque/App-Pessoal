@@ -142,6 +142,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             if let target {
                 await Actions.start(target)
                 Router.shared.sheet = .focus
+                FocusMode.shared.follow()
             }
         case UNNotificationDefaultActionIdentifier:
             switch kind {

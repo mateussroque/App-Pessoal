@@ -1,5 +1,12 @@
 import Foundation
 
+/// Um período silenciado: por qual atividade, com que regra e até quando.
+public struct QuietSpan: Equatable, Sendable {
+    public var activity: Category
+    public var rule: QuietRule
+    public var until: Date
+}
+
 public extension AppData {
     // MARK: Consultas
 
@@ -266,7 +273,18 @@ public extension AppData {
     }
 
     /// Sai da lista de escolha. Os blocos que a usam continuam como estão.
-    mutating func deleteActivity(_ id: String) { activities.removeAll { $0.id == id } }
+    mutating func deleteActivity(_ id: String) {
+        activities.removeAll { $0.id == id }
+        quiet[id] = nil
+    }
+
+    // MARK: Silêncio
+
+    /// O que deveria estar silenciado agora: só com o timer correndo. Pausa e tempo esgotado devolvem o som.
+    func quietNow(_ now: Date) -> QuietSpan? {
+        guard let s = session, !s.isPaused, !s.isOver(now), let rule = quiet[s.category.id] else { return nil }
+        return QuietSpan(activity: s.category, rule: rule, until: s.endDate)
+    }
 
     // MARK: Progresso
 

@@ -311,6 +311,7 @@ struct TodayView: View {
 
     private func begin(_ b: RoutineBlock) {
         store.apply { d, now, clock in d.startSession(block: b, now, clock) }
+        FocusMode.shared.follow()
         router.sheet = .focus
     }
 }

@@ -83,6 +83,23 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - O iOS encerra a atividade após 8 horas. O app renova quando é aberto depois de 4 horas.
 - O app só consegue acender a Ilha quando está aberto, ou por Siri, Atalhos ou botão.
 
+### Foco por atividade
+
+Você escolhe, em **Resumo › Ajustes › Foco por atividade**, quais atividades silenciam o aparelho. Só vale com o timer correndo.
+
+| | iPhone | Android | Windows |
+|---|---|---|---|
+| O que liga | O Foco que você escolher, por um atalho do app Atalhos | Não Perturbe, uma regra por atividade | Não Perturbe |
+| Preparo | Um atalho por atividade, com passo a passo no app | Uma permissão | Nenhum |
+| Quem pode avisar | Ajustes do iPhone › Foco | No Prumo: ligações, mensagens e quem insiste | Configurações do Windows |
+| Pausar | O Foco continua até a hora prevista | O som volta | O som volta |
+| Terminar | Desliga na hora prevista. Ao concluir antes pelo app, ele chama o atalho de novo e o Foco sai em 1 minuto | O som volta | O som volta |
+
+- **Um Não Perturbe que você mesmo ligou continua ligado** no Android e no Windows.
+- **iPhone, iniciar pela Ilha:** se a atividade liga o Foco, o botão abre o app, porque o iOS só deixa chamar o atalho com ele aberto. Pela Siri, o Foco não liga.
+- **iPhone, concluir pela Ilha antes da hora:** ao abrir o app, ele pergunta se desliga o Foco.
+- **Windows:** o sistema não tem um caminho oficial para isso. O Prumo usa a mesma peça da tela de Configurações, e o teste automático confere se ela continua funcionando.
+
 ## 5. Integrações
 
 | Integração | Situação |
@@ -124,9 +141,8 @@ O repositório é **público**. Não coloque aqui dados pessoais nem backups do 
 
 ## 8. Próximas ideias
 
-1. **Foco por atividade:** ao iniciar o timer, silenciar o que atrapalha. No iPhone, por um atalho do app Atalhos; no Android, pelo Não Perturbe
-2. **Montar a rotina falando**, com a IA do próprio aparelho, e você confirma antes de salvar
-3. **Entrar com Google ou Apple e sincronizar os aparelhos**, opcional
+1. **Montar a rotina falando**, com a IA do próprio aparelho, e você confirma antes de salvar
+2. **Entrar com Google ou Apple e sincronizar os aparelhos**, opcional
 
 Sem ordem definida:
 

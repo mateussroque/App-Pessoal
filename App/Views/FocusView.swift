@@ -37,6 +37,7 @@ private struct FocusSetup: View {
             Button {
                 let c = category, m = minutes
                 store.apply { d, now, clock in d.startSession(title: c.label, category: c, minutes: m, now, clock) }
+                FocusMode.shared.follow()
             } label: { WideLabel(text: "Iniciar", icon: "play.fill") }
                 .primaryAction()
         }
@@ -59,11 +60,15 @@ private struct RunningView: View {
             let rest = session.restEndsAt.flatMap { $0 > now ? $0 : nil }
             ScrollView {
                 VStack(spacing: 28) {
-                    HStack(spacing: 8) {
-                        Image(systemName: session.category.symbol).foregroundStyle(session.category.tint)
-                        Text(session.title)
+                    VStack(spacing: 4) {
+                        HStack(spacing: 8) {
+                            Image(systemName: session.category.symbol).foregroundStyle(session.category.tint)
+                            Text(session.title)
+                        }
+                        .font(.title3.weight(.semibold))
+                        if !over { QuietChip(session: session) }
                     }
-                    .font(.title3.weight(.semibold)).padding(.top, 36)
+                    .padding(.top, 36)
                     dial(now, over: over, rest: rest)
                     steps
                 }
@@ -127,6 +132,7 @@ private struct RunningView: View {
                     .confirmationDialog("Encerrar sem marcar como feito?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                         Button("Encerrar", role: .destructive) {
                             store.apply { d, now, clock in d.endSession(completed: false, now, clock) }
+                            FocusMode.shared.follow()
                             dismiss()
                         }
                     } message: { Text("O tempo já feito continua no seu histórico.") }
@@ -163,5 +169,5 @@ private struct RunningView: View {
         }
     }
 
-    private func act(_ a: SessionAction) { Task { await Actions.session(a) } }
+    private func act(_ a: SessionAction) { Task { await Actions.session(a); FocusMode.shared.follow() } }
 }

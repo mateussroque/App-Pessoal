@@ -16,11 +16,14 @@ final class Router {
         case focus
         case block(UUID, DayKey)
         case edit(RoutineBlock, weekday: Int)
+        /// Como ligar o Foco do iPhone nesta atividade.
+        case quiet(RotinaCore.Category)
         var id: String {
             switch self {
             case .focus: "foco"
             case .block(let id, let day): "bloco-\(id)-\(day)"
             case .edit(let b, let wd): "editar-\(b.id)-\(wd)"
+            case .quiet(let a): "silencio-\(a.id)"
             }
         }
     }
@@ -47,17 +50,31 @@ struct RotinaApp: App {
                 .environment(Router.shared)
                 .environment(CalendarService.shared)
                 .environment(\.locale, Locale(identifier: "pt_BR"))
-                .onOpenURL { url in
-                    if url.host() == "foco" { Router.shared.sheet = .focus } else { Router.shared.tab = .hoje }
-                }
+                .onOpenURL(perform: open)
         }
         .onChange(of: phase) { _, new in
-            if new == .active { Store.shared.refresh() }
+            if new == .active { Store.shared.refresh(); FocusMode.shared.opened() }
             if new == .background { scheduleRefresh() }
         }
         .backgroundTask(.appRefresh(Self.refreshID)) {
             await scheduleRefresh()
             await Store.shared.refresh().value
+        }
+    }
+
+    private func open(_ url: URL) {
+        switch url.host() {
+        case "foco": Router.shared.sheet = .focus
+        case "atalho": FocusMode.shared.answered(url.lastPathComponent)
+        case "iniciar":
+            // Da Ilha, quando a atividade liga o Foco: só com o app aberto o iOS deixa chamar o atalho.
+            guard let id = UUID(uuidString: url.lastPathComponent) else { return }
+            Task {
+                await Actions.start(id)
+                Router.shared.sheet = .focus
+                FocusMode.shared.follow()
+            }
+        default: Router.shared.tab = .hoje
         }
     }
 
@@ -76,6 +93,7 @@ struct RootView: View {
     var body: some View {
         Group { if store.data.onboarded, !router.reviewing { tabs } else { OnboardingView(data: store.data) } }
             .tint(.prumo)
+            .modifier(FocusAlerts(isTop: router.sheet == nil))
             #if DEBUG
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-uiDark") ? .dark : nil)
             #endif
@@ -91,11 +109,15 @@ struct RootView: View {
             }
             .modifier(NowAccessory())
             .sheet(item: $router.sheet) { sheet in
-                switch sheet {
-                case .focus: FocusSheet()
-                case .block(let id, let day): BlockSheet(id: id, day: day)
-                case .edit(let b, let wd): BlockEditor(block: b, weekday: wd)
+                Group {
+                    switch sheet {
+                    case .focus: FocusSheet()
+                    case .block(let id, let day): BlockSheet(id: id, day: day)
+                    case .edit(let b, let wd): BlockEditor(block: b, weekday: wd)
+                    case .quiet(let a): NavigationStack { QuietGuide(activity: a) }
+                    }
                 }
+                .modifier(FocusAlerts(isTop: true))
             }
     }
 }

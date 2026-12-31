@@ -7,6 +7,7 @@ App para organizar a rotina de ponta a ponta com uma mão: estudos, treinos, tra
 - **Hoje:** linha do tempo com blocos da rotina, compromissos do Calendário e tarefas do dia
 - **Sua rotina, do seu jeito:** uma conversa inicial monta o dia, e você cria as atividades que quiser
 - **Foco:** timer com pausa, descanso entre séries e lista de exercícios ou passos
+- **Silêncio:** ao iniciar o timer, liga o Foco do iPhone ou o Não Perturbe do Android e do Windows, nas atividades que você escolher
 - **Sempre à vista:** contagem ao vivo e botões na Ilha Dinâmica do iPhone ou na notificação fixa do Android, sem abrir o app
 - **Notificações:** marcar, adiar ou iniciar direto no aviso; o que já foi feito não toca
 - **Água:** um toque por copo, com lembrete contado a partir do último

@@ -19,6 +19,8 @@ struct RotinaActivity: ActivityAttributes {
         var cupMl: Int
         /// O que acontece junto: "com Café da manhã".
         var also: String?
+        /// A atividade liga o Foco: iniciar precisa abrir o app.
+        var quiet: Bool?
     }
 
     var startedAt: Date

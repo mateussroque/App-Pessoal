@@ -80,6 +80,7 @@ struct BlockSheet: View {
         } else if b.category.hasTimer {
             Button {
                 store.apply { d, now, clock in d.startSession(block: b, now, clock) }
+                FocusMode.shared.follow()
                 router.sheet = .focus
             } label: { WideLabel(text: "Iniciar timer", icon: "play.fill") }.primaryAction()
         } else {

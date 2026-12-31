@@ -234,6 +234,20 @@ public struct ActiveSession: Codable, Equatable, Sendable {
     public func isOver(_ now: Date) -> Bool { remaining(now) <= 0 }
 }
 
+/// Quem ainda pode interromper enquanto uma atividade silencia o aparelho.
+/// No Android vale o que está aqui; no iPhone e no Windows, quem escolhe são os ajustes do sistema.
+public struct QuietRule: Codable, Hashable, Sendable {
+    public enum People: String, Codable, Sendable { case none, starred, contacts, anyone }
+    public var calls: People
+    public var messages: People
+    /// Quem liga duas vezes seguidas passa: costuma ser urgente.
+    public var repeatCallers: Bool
+
+    public init(calls: People = .starred, messages: People = .none, repeatCallers: Bool = true) {
+        self.calls = calls; self.messages = messages; self.repeatCallers = repeatCallers
+    }
+}
+
 public struct AppData: Codable, Equatable, Sendable {
     public var onboarded = false
     public var settings = Settings()
@@ -243,6 +257,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var session: ActiveSession?
     /// Atividades criadas pela pessoa.
     public var activities: [Category] = []
+    /// Atividades que silenciam o aparelho enquanto o timer corre (id da atividade → regra).
+    public var quiet: [String: QuietRule] = [:]
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -255,5 +271,6 @@ public struct AppData: Codable, Equatable, Sendable {
         days = try c.decodeIfPresent([DayKey: DayLog].self, forKey: .days) ?? [:]
         session = try c.decodeIfPresent(ActiveSession.self, forKey: .session)
         activities = try c.decodeIfPresent([Category].self, forKey: .activities) ?? []
+        quiet = try c.decodeIfPresent([String: QuietRule].self, forKey: .quiet) ?? [:]
     }
 }
