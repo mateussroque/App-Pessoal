@@ -92,7 +92,7 @@ jobs:
       - name: Montar o instalador
         run: |
           # Este passo não monta o app Android.
-          ./gradlew :desktop:test --tests QuietTest :desktop:packageMsi --console=plain
+          ./gradlew :desktop:test --tests QuietTest --tests WindowsTest :desktop:packageMsi --console=plain
           cp desktop/build/compose/binaries/main/msi/*.msi Prumo.msi
       - name: O programa montado liga o Não Perturbe com o timer
         shell: pwsh
@@ -107,6 +107,17 @@ jobs:
           Stop-Process -Name Prumo -Force -ErrorAction SilentlyContinue
           if (-not $on) { throw "O Prumo não ligou o Não Perturbe" }
           "Não Perturbe ligado pelo programa montado"
+      - name: Recolhido, o programa montado mostra a janelinha do timer sem tomar o teclado
+        shell: pwsh
+        run: |
+          Add-Type -Namespace U -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder t, int n);'
+          Start-Process "desktop\build\compose\binaries\main\app\Prumo\Prumo.exe" -ArgumentList "--recolhido"
+          foreach ($i in 1..40) { $t = (Get-Process Prumo -ErrorAction SilentlyContinue).MainWindowTitle | Where-Object { $_ }; if ($t) { break }; Start-Sleep 1 }
+          $f = New-Object System.Text.StringBuilder 200; [void][U.W]::GetWindowText([U.W]::GetForegroundWindow(), $f, 200)
+          Stop-Process -Name Prumo -Force -ErrorAction SilentlyContinue
+          "Janela: $t. Com o teclado: $f"
+          if ("$t" -ne "Prumo: timer") { throw "A janelinha não apareceu, ou a janela inteira abriu" }
+          if ("$f" -eq "Prumo: timer") { throw "A janelinha tomou o teclado" }
       - uses: actions/upload-artifact@v4
         with: { name: msi, path: kotlin/Prumo.msi }
   # O Windows de servidor, usado na montagem, atrasa e derruba a peça do Não Perturbe. Aqui é o Windows 11, o mesmo de quem usa.

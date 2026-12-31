@@ -75,6 +75,11 @@ jobs:
             | tee build/test.log | grep -E "error:|\*\* " || { tail -60 build/test.log; exit 1; }
           xcrun simctl bootstatus "$DEVICE"
           echo "Simulador pronto: $(date -u +%T)"
+          # Se o app parar de responder, guarda o que ele fazia: separa defeito do app de simulador travado.
+          : > build/test.log
+          ( set +e +o pipefail
+            until grep -q "idle notification not received" build/test.log; do sleep 4; done
+            sample "$(pgrep -f Rotina.app/Rotina | head -1)" 3 -file build/parado.txt; uptime >> build/parado.txt ) > /dev/null 2>&1 &
           xcodebuild test-without-building -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" "${ONLY[@]}" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
             -retry-tests-on-failure -test-iterations 2 \
@@ -88,6 +93,7 @@ jobs:
       - name: Capturas
         if: always()
         run: |
+          [ -f build/parado.txt ] && { tail -1 build/parado.txt; sed -n "/Call graph/,/^$/p" build/parado.txt | cut -c1-220 | head -150; }
           xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/telas
           python3 .github/telas.py
       - uses: actions/upload-artifact@v4
