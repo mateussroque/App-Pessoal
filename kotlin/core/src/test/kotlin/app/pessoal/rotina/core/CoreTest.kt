@@ -245,6 +245,9 @@ class CoreTest {
             WorkTask(title = "Amanhã", dueDay = tomorrow, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Sem data", createdAt = at(8)))).bringForward(day)
         assertEquals(listOf(day, yesterday, tomorrow, null), d.tasks.map { it.dueDay })
         assertEquals(listOf(null, null, 600, null), d.tasks.map { it.dueMinute })
+
+        val rent = WorkTask(title = "Aluguel", dueDay = yesterday, dueMinute = 480, createdAt = at(8), repeats = TaskRepeat(months = 1))
+        assertEquals(listOf(rent), AppData(tasks = listOf(rent)).bringForward(day).tasks, "a repetida guarda o dia do mês e a hora")
     }
 
     @Test fun `a noite nao e barulhenta`() {

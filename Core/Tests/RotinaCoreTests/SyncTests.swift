@@ -84,6 +84,19 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(shared(empty.data), shared(pc.data))
     }
 
+    func testOldVersionGetsTheMissingPartAfterUpdating() {
+        var phone = SyncFile(device: "FONE", name: "", data: AppData())
+        change(&phone, at(9)) { $0.onboarded = true; $0.setLoad("supino", 20_000, on: self.day) }
+        // A versão antiga leu a marca da carga, mas não sabia o que era a carga.
+        var pc = SyncFile(device: "PC", name: "", data: phone.data, marks: phone.marks)
+        pc.data.days[day]!.loads = [:]
+        pc.merge(phone)
+        XCTAssertEqual(pc.data.log(day).loads, ["supino": 20_000])
+        change(&pc, at(10)) { $0.setLoad("supino", 0, on: self.day) }
+        phone.merge(pc); pc.merge(phone)
+        XCTAssertEqual(phone.data.log(day).loads, [:]); XCTAssertEqual(pc.data.log(day).loads, [:])
+    }
+
     func testReviewingTheRoutineKeepsWhatArrivedMeanwhile() {
         let work = block("Trabalho"), yoga = block("Yoga", 400), violin = block("Violão", 1200)
         var opened = AppData()

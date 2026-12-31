@@ -550,6 +550,12 @@ final class CoreTests: XCTestCase {
         d.bringForward(day)
         XCTAssertEqual(d.tasks.map(\.dueDay), [day, yesterday, tomorrow, nil])
         XCTAssertEqual(d.tasks.map(\.dueMinute), [nil, nil, 600, nil])
+
+        var rent = WorkTask(title: "Aluguel", dueDay: yesterday, dueMinute: 480, createdAt: at(8))
+        rent.repeats = .monthly
+        d.tasks = [rent]
+        d.bringForward(day)
+        XCTAssertEqual(d.tasks, [rent], "a repetida guarda o dia do mês e a hora")
     }
 
     func testSnapshotTasks() throws {

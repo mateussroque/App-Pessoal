@@ -148,6 +148,7 @@ private struct RunningView: View {
             Text(last.map(kgText) ?? "Carga").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
                 .padding(.horizontal, 12).frame(minHeight: 44)
                 .background(used == nil ? Color.clear : session.category.tint.opacity(0.18), in: .capsule)
+                .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .foregroundStyle(used == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(session.category.tint))
@@ -213,6 +214,15 @@ private struct LoadSheet: View {
 
     var body: some View {
         let grams = changed ?? store.data.lastLoad(exercise, on: day) ?? 20_000
+        // Com letra grande o conteúdo passa da altura da folha: rola, e a folha pode subir.
+        ScrollView { content(grams) }
+            .scrollBounceBehavior(.basedOnSize)
+            .sensoryFeedback(.selection, trigger: grams)
+            .presentationDetents([.height(400), .large])
+            .presentationDragIndicator(.visible)
+    }
+
+    private func content(_ grams: Int) -> some View {
         VStack(spacing: 14) {
             Text(exercise.prefix(1).uppercased() + exercise.dropFirst()).font(.headline).padding(.top, 24)
             Text(kgText(grams)).font(.system(size: 52, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
@@ -231,9 +241,6 @@ private struct LoadSheet: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 12)
-        .sensoryFeedback(.selection, trigger: grams)
-        .presentationDetents([.height(400)])
-        .presentationDragIndicator(.visible)
     }
 
     private func pair(_ grams: Int, _ step: Int, _ label: String) -> some View {

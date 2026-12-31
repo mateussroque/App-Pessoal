@@ -48,7 +48,7 @@ struct MonthView: View {
                 ForEach(days, id: \.self) { day in
                     let score = store.data.score(day)
                     Button { past = day } label: { DayCell(day: day, score: score, off: store.data.log(day).off) }
-                        .buttonStyle(.plain).disabled(score == nil)
+                        .buttonStyle(.plain).disabled(score == nil || day == store.today)
                 }
             }
             .padding(.vertical, 6)
@@ -106,7 +106,7 @@ private struct DayCell: View {
     var off: Bool
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 10).fill(color).frame(height: 36)
+        RoundedRectangle(cornerRadius: 10).fill(color).frame(height: 44)
             .overlay { if off { Image(systemName: "moon.zzz.fill").font(.caption2).foregroundStyle(.secondary) } }
             .accessibilityElement()
             .accessibilityLabel(Text(verbatim: "\(day.suffix(2)): \(state)"))

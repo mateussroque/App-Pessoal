@@ -115,7 +115,8 @@ fun merge(mine: SyncFile, theirs: SyncFile): SyncFile {
         if (other > ours) {
             marks[key] = other
             b[key]?.let { parts[key] = it } ?: parts.remove(key)
-        } else if (ours.isEmpty() && other.isEmpty() && key !in a) b[key]?.let { parts[key] = it }
+        // Mesma marca e só o outro tem a parte: uma versão antiga do app leu a marca sem conhecer a parte.
+        } else if (ours == other && key !in a) b[key]?.let { parts[key] = it }
     }
     return if (parts == a && marks == mine.marks) mine else mine.copy(data = if (parts == a) mine.data else build(parts, mine.data), marks = marks)
 }

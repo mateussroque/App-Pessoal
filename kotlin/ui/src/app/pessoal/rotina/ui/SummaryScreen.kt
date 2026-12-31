@@ -112,7 +112,7 @@ private fun Week() {
                     val off = data.log(day).off
                     val name = shortWeekday(store.clock.weekday(day))
                     val text = "$name: ${score?.let { "${(it * 100).toInt()} por cento" } ?: if (off) "folga" else "sem registro"}"
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).pastDay(day, score != null, text), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).pastDay(day, score != null && day != store.today, text), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                         Box(Modifier.size(36.dp), Alignment.Center) {
                             Ring(score?.toFloat() ?: 0f, if (isGood) accents.good else colors.primary, Modifier.size(36.dp), 5.dp)
                             if (off) Icon(Icons.NightFill, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)

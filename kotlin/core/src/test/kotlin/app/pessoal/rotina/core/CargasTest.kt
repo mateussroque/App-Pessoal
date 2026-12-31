@@ -10,7 +10,8 @@ class CargasTest {
     private val day = "2026-12-28"
 
     @Test fun `nome do exercício`() {
-        val cases = mapOf("Supino reto 4x10" to "supino reto", "Remada - 3 x 12" to "remada", "Agachamento: 5×5" to "agachamento", "Aquecer 5 min" to null, "4x10" to null, "Leg press 45 4x12" to "leg press 45")
+        val cases = mapOf("Supino reto 4x10" to "supino reto", "Remada - 3 x 12" to "remada", "Agachamento: 5×5" to "agachamento", "Aquecer 5 min" to null, "4x10" to null, "Leg press 45 4x12" to "leg press 45",
+            "Supino (barra) 4x10" to "supino (barra)", "4x10 Supino" to "supino")
         for ((step, name) in cases) assertEquals(name, exerciseName(step), step)
         assertEquals("40 kg, 42,5 kg", "${kgText(40_000)}, ${kgText(42_500)}")
     }

@@ -115,9 +115,13 @@ public extension AppData {
         _ = days[clock.key(for: now)]?.water.popLast()
     }
 
+    /// Atrasadas que podem mudar de dia. As que se repetem ficam: o dia e a hora delas são os das próximas vezes.
+    func movable(_ today: DayKey) -> [WorkTask] { tasks.filter { $0.doneAt == nil && $0.repeats == nil && ($0.dueDay ?? today) < today } }
+
     /// As atrasadas passam para hoje, sem a hora que já passou.
     mutating func bringForward(_ today: DayKey) {
-        for i in tasks.indices where tasks[i].doneAt == nil && (tasks[i].dueDay ?? today) < today {
+        let late = Set(movable(today).map(\.id))
+        for i in tasks.indices where late.contains(tasks[i].id) {
             tasks[i].dueDay = today
             tasks[i].dueMinute = nil
         }

@@ -45,7 +45,7 @@ fun PastSheet(day: DayKey) {
                 Cell(i, count, onClick = ::toggle, clickLabel = if (status == BlockStatus.DONE) "Desmarcar" else "Marcar") {
                     Handed(target = { Check(b.title, status != null, if (status == BlockStatus.SKIPPED) colors.outline else accents.of(b.category), if (status == BlockStatus.SKIPPED) Icons.Skip else Icons.Check, ::toggle) }) {
                         CategoryIcon(b.category)
-                        Texts(b.title, listOfNotNull(hhmm(b.startMinute), status?.label?.takeIf { status != BlockStatus.DONE }).joinToString(" · "))
+                        Texts(b.title, listOfNotNull(if (b.durationMinutes == 0) "Saiu da rotina depois" else hhmm(b.startMinute), status?.label?.takeIf { status != BlockStatus.DONE }).joinToString(" · "))
                     }
                 }
             }

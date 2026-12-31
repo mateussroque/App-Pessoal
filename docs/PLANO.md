@@ -48,7 +48,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 **Dia**
 - O dia vira às 04:00. O que você fizer à 01:00 conta para o dia anterior.
-- Mudar a rotina vale de hoje em diante; o histórico não é reescrito. Para corrigir um dia que passou, toque nele no Resumo.
+- Mudar a rotina vale de hoje em diante; o histórico não é reescrito. Para corrigir um dia que passou, toque nele no Resumo. Um bloco apagado depois aparece como "Bloco apagado" e ainda pode ser marcado.
 
 **Progresso**
 - Cada bloco vale 1 ponto e a água vale 1, proporcional à meta.
@@ -60,7 +60,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - Tempo pausado não conta. Esquecer o timer ligado não infla o histórico: 1 h depois do fim ele se conclui sozinho.
 - Pausa esquecida gera um único aviso, 15 min depois.
 - Descansar perto do fim do treino soma 5 min.
-- **Passo com tempo:** "Alongar 5 min" ganha contagem própria. Quando acaba, o passo se marca sozinho, avisa e passa ao próximo. Um passo sem tempo espera o toque. O passo da vez aparece também na Ilha e na notificação fixa. Séries, como "3x30s", não contam tempo.
+- **Passo com tempo:** "Alongar 5 min" ganha contagem própria. Quando acaba, o passo se marca sozinho, avisa e passa ao próximo. Um passo sem tempo espera o toque. O passo da vez aparece também na notificação fixa do Android. Na Ilha aparece só o passo que espera o toque: o que tem tempo próprio acabaria sem ela saber. Séries, como "3x30s", não contam tempo.
 - **Carga:** em exercícios com séries, como "Supino 4x10", o botão ao lado mostra a última carga. Toque para ajustar a de hoje. O histórico segue o nome do exercício, mesmo que as séries mudem.
 - O timer do bloco dura pelo menos a soma dos passos com tempo.
 - **Concluir** marca o bloco como feito. **Encerrar (X)** guarda só o tempo.
@@ -76,7 +76,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - A próxima só aparece quando você conclui a atual, sempre em um dia depois de hoje. Quem se atrasou não recebe várias iguais. Desfazer tira a próxima.
 - Todo mês no dia 31 vira o último dia nos meses mais curtos e volta ao 31 depois.
 - Apagar a tarefa aberta encerra a repetição.
-- **Passar para hoje**, em Atrasadas, traz todas de uma vez. Sem a hora, que já passou.
+- **Passar para hoje**, em Atrasadas, traz todas de uma vez. Sem a hora, que já passou. As que se repetem ficam onde estão, para não mudar o dia das próximas; concluir a atrasada já cria a próxima certa.
 
 **Quando o dia muda**
 - Cada bloco empurrado anda só o necessário: um intervalo livre absorve o atraso. O que já acontecia ao mesmo tempo continua junto.

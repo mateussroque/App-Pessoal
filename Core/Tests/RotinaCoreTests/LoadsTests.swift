@@ -8,7 +8,8 @@ final class LoadsTests: XCTestCase {
 
     func testExerciseName() {
         let cases: [(String, String?)] = [("Supino reto 4x10", "supino reto"), ("Remada - 3 x 12", "remada"), ("Agachamento: 5×5", "agachamento"),
-                                          ("Aquecer 5 min", nil), ("4x10", nil), ("Leg press 45 4x12", "leg press 45")]
+                                          ("Aquecer 5 min", nil), ("4x10", nil), ("Leg press 45 4x12", "leg press 45"),
+                                          ("Supino (barra) 4x10", "supino (barra)"), ("4x10 Supino", "supino")]
         for (step, name) in cases { XCTAssertEqual(exerciseName(step), name, step) }
         XCTAssertEqual("\(kgText(40_000)), \(kgText(42_500))", "40 kg, 42,5 kg")
     }

@@ -21,7 +21,7 @@ struct PastView: View {
                 }
             } header: { Text(result) } footer: { Text("Esqueceu de marcar? Toque no círculo. O dia e a sequência são refeitos.") }
         }
-        .navigationTitle(store.clock.midnight(day).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)))
+        .navigationTitle(store.clock.midnight(day).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: log.status)
         .nowBarInset()
@@ -49,12 +49,14 @@ struct PastView: View {
                         icon: status == .skipped ? "forward.circle.fill" : "checkmark.circle.fill") {
                 store.apply { d, _, _ in d.setStatus(b.id, status == .done ? nil : .done, on: day) }
             }
+            .accessibilityLabel(status == .done ? "Desmarcar \(b.title)" : "Marcar \(b.title) como feito")
         }
     }
 
     private func detail(_ b: RoutineBlock, _ status: BlockStatus?) -> String {
-        guard let status, status != .done else { return hhmm(b.startMinute) }
-        return "\(hhmm(b.startMinute)) · \(status.label)"
+        let time = b.durationMinutes == 0 ? "Saiu da rotina depois" : hhmm(b.startMinute)
+        guard let status, status != .done else { return time }
+        return "\(time) · \(status.label)"
     }
 
     private func water(_ log: DayLog) -> some View {

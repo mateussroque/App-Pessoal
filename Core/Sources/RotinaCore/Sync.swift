@@ -37,7 +37,8 @@ public struct SyncFile: Codable, Equatable, Sendable {
         for key in Set(b.keys).union(theirs.marks.keys) {
             let ours = marks[key] ?? "", other = theirs.marks[key] ?? ""
             if other > ours { marks[key] = other; parts[key] = b[key] }
-            else if ours.isEmpty, other.isEmpty, a[key] == nil { parts[key] = b[key] }
+            // Mesma marca e só o outro tem a parte: uma versão antiga do app leu a marca sem conhecer a parte.
+            else if ours == other, a[key] == nil { parts[key] = b[key] }
         }
         if parts != a { data = AppData(parts, mine: data) }
     }

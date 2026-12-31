@@ -8,8 +8,9 @@ public let maxLoad = 500_000
 /// "Supino reto 4x10" = "supino reto": mudar as séries não perde o histórico. nil = não é exercício de séries.
 public func exerciseName(_ step: String) -> String? {
     guard let series = step.firstMatch(of: #/\d+\s*[xX×]\s*\d+/#) else { return nil }
-    let name = step[..<series.range.lowerBound].trimmingCharacters(in: .alphanumerics.inverted).lowercased()
-    return name.isEmpty ? nil : name
+    // "Supino 4x10" ou "4x10 supino".
+    return [step[..<series.range.lowerBound], step[series.range.upperBound...]]
+        .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t\u{a0}-–—:•·,.")).lowercased() }.first { !$0.isEmpty }
 }
 
 public func kgText(_ grams: Int) -> String {

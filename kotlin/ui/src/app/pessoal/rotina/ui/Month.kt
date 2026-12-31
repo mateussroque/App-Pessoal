@@ -69,9 +69,9 @@ fun MonthPage() {
                         val off = data.log(day).off
                         val color = if ((score ?: 0.0) >= GOOD_DAY) accents.good else colors.primary
                         val spoken = "${day.takeLast(2)}: ${score?.let { "${(it * 100).toInt()} por cento" } ?: if (off) "folga" else "sem registro"}"
-                        Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(12.dp))
+                        Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
                             .background(if (score == null) colors.surfaceContainerHighest.copy(alpha = .5f) else color.copy(alpha = .15f + .85f * score.toFloat().coerceIn(0f, 1f)))
-                            .pastDay(day, score != null, spoken), Alignment.Center) {
+                            .pastDay(day, score != null && day != store.today, spoken), Alignment.Center) {
                             if (off) Icon(Icons.NightFill, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                         }
                     }

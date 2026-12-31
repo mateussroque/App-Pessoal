@@ -62,7 +62,7 @@ struct SummaryView: View {
                 }
                 HStack {
                     ForEach(days, id: \.self) { key in
-                        Button { past = key } label: { DayRing(day: key) }.buttonStyle(.plain).disabled(store.data.score(key) == nil)
+                        Button { past = key } label: { DayRing(day: key) }.buttonStyle(.plain).disabled(store.data.score(key) == nil || key == store.today)
                     }
                 }
             }

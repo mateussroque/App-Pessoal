@@ -87,6 +87,18 @@ class SyncTest {
         assertEquals("Trabalho, Violão, Yoga", folderRoutine(listOf(phone.file, SyncFile("X", "X", AppData())))!!.data.blocks.map { it.title }.sorted().joinToString())
     }
 
+    @Test fun `versão antiga recebe a parte que faltava depois de atualizar`() {
+        val phone = Device("FONE", AppData()); val pc = Device("PC", AppData())
+        phone.change(at(9)) { copy(onboarded = true).setLoad("supino", 20_000, day) }
+        // A versão antiga leu a marca da carga, mas não sabia o que era a carga.
+        pc.file = phone.file.copy(device = "PC", data = phone.data.copy(days = phone.data.days.mapValues { it.value.copy(loads = emptyMap()) }))
+        pc.read(phone.file, at(9, 1))
+        assertEquals(mapOf("supino" to 20_000), pc.data.log(day).loads)
+        pc.change(at(10)) { setLoad("supino", 0, day) }
+        phone.read(pc.file, at(10, 1)); pc.read(phone.file, at(10, 2))
+        assertTrue(phone.data.log(day).loads.isEmpty() && pc.data.log(day).loads.isEmpty())
+    }
+
     @Test fun `rever a rotina não apaga o que chegou de outro aparelho`() {
         val work = block("Trabalho"); val yoga = block("Yoga", 400); val violin = block("Violão", 1200)
         val opened = AppData(onboarded = true, blocks = listOf(work, yoga))

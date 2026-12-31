@@ -3,10 +3,15 @@ import Foundation
 // Ver e corrigir um dia que já passou. Mesmas regras de kotlin/core (Historico.kt).
 
 public extension AppData {
-    /// O plano daquele dia, como ficou guardado: mudar a rotina depois não altera.
+    /// Os blocos que valiam naquele dia. O que foi apagado depois continua contando, sem nome nem duração.
     func pastBlocks(_ key: DayKey) -> [RoutineBlock] {
         let log = log(key)
-        return blocks.filter { log.plannedIDs.contains($0.id) }.map { b in
+        let gone = log.plannedIDs.filter { id in !blocks.contains { $0.id == id } }.map { id in
+            var b = RoutineBlock(title: "Bloco apagado", category: .pessoal, startMinute: DayClock.cutoffMinute - 1, durationMinutes: 0)
+            b.id = id
+            return b
+        }
+        return (blocks.filter { log.plannedIDs.contains($0.id) } + gone).map { b in
             var b = b
             b.startMinute = log.moves[b.id] ?? b.startMinute
             return b

@@ -9,8 +9,10 @@ const val MAX_LOAD = 500_000
 private val SERIES = Regex("""\d+\s*[xX×]\s*\d+""")
 
 /** "Supino reto 4x10" = "supino reto": mudar as séries não perde o histórico. null = não é exercício de séries. */
-fun exerciseName(step: String): String? = SERIES.find(step)?.let { step.substring(0, it.range.first) }
-    ?.trim { !it.isLetterOrDigit() }?.lowercase()?.ifEmpty { null }
+fun exerciseName(step: String): String? = SERIES.find(step)?.let {
+    // "Supino 4x10" ou "4x10 supino".
+    listOf(step.substring(0, it.range.first), step.substring(it.range.last + 1))
+}?.map { part -> part.trim { it in " \t\u00a0-–—:•·,." }.lowercase() }?.firstOrNull { it.isNotEmpty() }
 
 fun kgText(grams: Int): String {
     val decimal = grams % 1000 / 100

@@ -36,8 +36,10 @@ struct TasksView: View {
         if !list.isEmpty {
             Section("Atrasadas") {
                 ForEach(list) { TaskRow(task: $0) }
-                Button("Passar para hoje", systemImage: "arrow.uturn.forward") { store.apply { d, now, clock in d.bringForward(clock.key(for: now)) } }
-                    .frame(minHeight: 44)
+                if !store.data.movable(store.today).isEmpty {
+                    Button("Passar para hoje", systemImage: "arrow.uturn.forward") { store.apply { d, now, clock in d.bringForward(clock.key(for: now)) } }
+                        .frame(minHeight: 44)
+                }
             }
         }
     }
