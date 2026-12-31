@@ -147,6 +147,11 @@ struct CheckButton: View {
     }
 }
 
+extension View {
+    /// Fundo liso: no translúcido, a tela de trás vira manchas sob o texto da folha.
+    func solidSheet() -> some View { presentationBackground(Color(.systemGroupedBackground)) }
+}
+
 /// Quantidades prontas num menu, em vez de vários toques no "+".
 struct AmountPicker: View {
     var title: String

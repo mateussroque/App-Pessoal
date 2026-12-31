@@ -32,6 +32,7 @@ struct BlockSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .bottomActions { main(b, status) }
             .presentationDetents(typeSize.isAccessibilitySize || picking ? [.large] : [.medium, .large])
+            .solidSheet()
             .presentationDragIndicator(.visible)
             .confirmationDialog(crowding.map { $0.others.count == 1 ? "\($0.others[0].block.title) vem logo depois" : "\($0.others.count) blocos vêm logo depois" } ?? "",
                                 isPresented: Binding(get: { crowding != nil }, set: { if !$0 { crowding = nil } }), titleVisibility: .visible, presenting: crowding) { c in

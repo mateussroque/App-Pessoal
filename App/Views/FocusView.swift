@@ -219,7 +219,7 @@ private struct LoadSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .sensoryFeedback(.selection, trigger: grams)
             .presentationDetents([.height(400), .large])
-            .presentationBackground(Color(.systemGroupedBackground))
+            .solidSheet()
             .presentationDragIndicator(.visible)
     }
 

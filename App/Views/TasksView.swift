@@ -114,6 +114,7 @@ private struct QuickTask: View {
         .onAppear { typing = true }
         .sensoryFeedback(.success, trigger: added)
         .presentationDetents([.height(280)])
+        .solidSheet()
         .presentationDragIndicator(.visible)
     }
 
@@ -257,6 +258,7 @@ struct TaskEditor: View {
         }
         .interactiveDismissDisabled(task != original)
         .presentationDetents([.medium, .large])
+        .solidSheet()
         .presentationDragIndicator(.visible)
     }
 }
