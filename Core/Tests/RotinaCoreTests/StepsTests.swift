@@ -21,6 +21,13 @@ final class StepsTests: XCTestCase {
         d.stepClock(at(minute, second), clock).map { "\($0.text) \($0.remaining.map { String(Int($0)) } ?? "null")" }
     }
 
+    func testStepOnTheIsland() {
+        var d = started
+        XCTAssertEqual(d.stepLine(at(4), clock), "Alongar 5 min, até 07:05")
+        d.advanceSteps(at(15, 20), clock)
+        XCTAssertEqual(d.stepLine(at(15, 20), clock), "Arrumar a mochila, até 07:16")
+    }
+
     func testTimeInTheStepText() {
         let cases: [(String, Int?)] = [
             ("Alongar 5 min", 300), ("Prancha 30s", 30), ("10 minutos de leitura", 600), ("Yoga 1h", 3600), ("Pausa 45 seg", 45),

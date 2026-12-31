@@ -35,7 +35,7 @@ enum Island {
         func state(_ mode: RotinaActivity.ContentState.Mode, _ title: String, _ category: RotinaCore.Category,
                    _ start: Date, _ end: Date, _ id: UUID?) -> RotinaActivity.ContentState {
             .init(mode: mode, title: title, category: category, start: start, end: end, blockID: id?.uuidString,
-                  waterMl: water, waterGoalMl: d.settings.waterGoalMl, cupMl: d.settings.cupMl, also: d.alongside(now, clock),
+                  waterMl: water, waterGoalMl: d.settings.waterGoalMl, cupMl: d.settings.cupMl, also: d.alongside(now, clock), step: d.stepLine(now, clock),
                   quiet: d.quiet[category.id] != nil)
         }
 

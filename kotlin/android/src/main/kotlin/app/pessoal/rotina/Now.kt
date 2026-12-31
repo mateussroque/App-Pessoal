@@ -8,6 +8,7 @@ import app.pessoal.rotina.core.currentBlock
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.nextBlock
+import app.pessoal.rotina.core.stepLine
 import app.pessoal.rotina.ui.clockText
 import java.time.Instant
 import java.util.UUID
@@ -30,7 +31,7 @@ data class Now(
                     s.isPaused -> Now(Mode.PAUSED, s.title, "Pausado, faltam ${clockText(s.remaining(now))}", s.category, s.blockID, null, s.startedAt)
                     s.isOver(now) -> Now(Mode.OVER, s.title, "Tempo concluído", s.category, s.blockID, null, s.startedAt)
                     rest != null -> Now(Mode.RUNNING, "${s.title}: descanso", "Timer até $end", s.category, s.blockID, rest, s.startedAt)
-                    else -> Now(Mode.RUNNING, s.title, "Até $end$also", s.category, s.blockID, s.endDate, s.startedAt)
+                    else -> Now(Mode.RUNNING, s.title, data.stepLine(now, clock) ?: "Até $end$also", s.category, s.blockID, s.endDate, s.startedAt)
                 }
             }
             data.currentBlock(now, clock)?.let {

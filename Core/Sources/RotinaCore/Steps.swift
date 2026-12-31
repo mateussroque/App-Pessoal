@@ -41,6 +41,15 @@ extension AppData {
         return StepClock(index: i, text: steps[i], remaining: total.map { max(0, Double($0) + (s.stepFrom ?? 0) - s.elapsed(now)) }, total: total)
     }
 
+    /// Para a Ilha: "Aquecer 5 min, até 18:05". O passo sem tempo vai até o fim do timer. nil = bloco sem passos em aberto.
+    public func stepLine(_ now: Date, _ clock: DayClock) -> String? {
+        guard let s = session, let id = s.blockID, let steps = blocks.first(where: { $0.id == id })?.steps else { return nil }
+        let done = log(clock.key(for: s.startedAt)).stepsDone[id] ?? []
+        guard let i = steps.indices.first(where: { !done.contains($0) }) else { return nil }
+        let until = stepClock(now, clock)?.remaining.map { min(now.addingTimeInterval($0), s.endDate) } ?? s.endDate
+        return "\(steps[i]), até \(hhmm(clock.minute(of: until)))"
+    }
+
     /// Marca ou desmarca um passo durante o timer. O tempo do próximo começa agora.
     public mutating func tapStep(_ index: Int, _ now: Date, _ clock: DayClock) {
         guard let s = session, let id = s.blockID else { return }

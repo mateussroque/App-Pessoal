@@ -61,7 +61,7 @@ extension RotinaActivity.ContentState {
         case .session:
             if pausedRemaining != nil { return "Pausado" }
             if restEnd != nil { return stale ? "Próxima série" : "Descanso" }
-            return stale || end <= .now ? "Tempo concluído" : joined("Até \(end.hhmm)")
+            return stale || end <= .now ? "Tempo concluído" : step ?? joined("Até \(end.hhmm)")
         // Textos que continuam verdadeiros mesmo horas depois, sem o app rodar.
         case .current: return stale ? "Terminou às \(end.hhmm). Conseguiu?" : also == nil ? "Agora, até \(end.hhmm)" : joined("Até \(end.hhmm)")
         case .upcoming: return stale ? "Começou às \(start.hhmm)" : also == nil ? "Próximo, às \(start.hhmm)" : joined("Às \(start.hhmm)")

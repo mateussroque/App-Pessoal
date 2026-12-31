@@ -38,6 +38,15 @@ fun AppData.stepClock(now: Instant, clock: DayClock): StepClock? {
     return StepClock(i, steps[i], total?.let { maxOf(0.0, it + (s.stepFrom ?: 0.0) - s.elapsed(now)) }, total)
 }
 
+/** Para a notificação fixa: "Aquecer 5 min, até 18:05". O passo sem tempo vai até o fim do timer. null = bloco sem passos em aberto. */
+fun AppData.stepLine(now: Instant, clock: DayClock): String? {
+    val s = session?.takeIf { it.blockID != null } ?: return null
+    val done = log(clock.key(s.startedAt)).stepsDone[s.blockID].orEmpty()
+    val step = blocks.firstOrNull { it.id == s.blockID }?.steps?.withIndex()?.firstOrNull { it.index !in done }?.value ?: return null
+    val until = stepClock(now, clock)?.remaining?.let { minOf(now.plusSec(it), s.endDate) } ?: s.endDate
+    return "$step, até ${hhmm(clock.minute(until))}"
+}
+
 /** Marca ou desmarca um passo durante o timer. O tempo do próximo começa agora. */
 fun AppData.tapStep(index: Int, now: Instant, clock: DayClock): AppData {
     val s = session?.takeIf { it.blockID != null } ?: return this

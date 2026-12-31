@@ -27,6 +27,8 @@ class PassosTest {
         assertEquals(990.0, started.session!!.plannedSeconds, "a soma dos passos passa do bloco")
         assertEquals("Alongar 5 min 300", started.step(0))
         assertEquals("Alongar 5 min 60", started.step(4))
+        assertEquals("Alongar 5 min, até 07:05", started.stepLine(at(4), clock))
+        assertEquals("Arrumar a mochila, até 07:16", started.advanceSteps(at(15, 20), clock).stepLine(at(15, 20), clock))
         // Terminou antes: o banho começa na hora do toque.
         val early = started.tapStep(0, at(4), clock)
         assertEquals("Banho 10 min 600", early.step(4))

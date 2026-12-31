@@ -60,7 +60,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - Tempo pausado não conta. Esquecer o timer ligado não infla o histórico: 1 h depois do fim ele se conclui sozinho.
 - Pausa esquecida gera um único aviso, 15 min depois.
 - Descansar perto do fim do treino soma 5 min.
-- **Passo com tempo:** "Alongar 5 min" ganha contagem própria. Quando acaba, o passo se marca sozinho, avisa e passa ao próximo. Um passo sem tempo espera o toque. Séries, como "3x30s", não contam tempo.
+- **Passo com tempo:** "Alongar 5 min" ganha contagem própria. Quando acaba, o passo se marca sozinho, avisa e passa ao próximo. Um passo sem tempo espera o toque. O passo da vez aparece também na Ilha e na notificação fixa. Séries, como "3x30s", não contam tempo.
 - O timer do bloco dura pelo menos a soma dos passos com tempo.
 - **Concluir** marca o bloco como feito. **Encerrar (X)** guarda só o tempo.
 
