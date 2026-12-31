@@ -19,9 +19,7 @@ jobs:
   app:
     needs: core
     runs-on: macos-26-intel # os Macs arm64 do GitHub vivem com fila esgotada
-    timeout-minutes: 100
-    permissions:
-      contents: write # publica o instalador em Releases
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Gerar projeto
@@ -45,21 +43,45 @@ jobs:
           codesign -d --entitlements - "$APP"
           mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
           (cd build/ipa && zip -qry ../Prumo.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with: { name: Prumo, path: build/Prumo.ipa }
+  telas:
+    needs: core
+    runs-on: macos-26-intel
+    # Uma parte normal leva uns 15 min. O simulador às vezes trava: melhor falhar com registro do que esperar o limite.
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { parte: dia, testes: "testDailyFlow testReminderActionMarksDone" }
+          - { parte: rotina, testes: "testOnboardingCreatesRoutine testTellTheRoutine testFocusByActivity testSyncThroughAFolder" }
+          - { parte: horas, testes: "testDayThroughTheHours testWhenPlansChange testDarkAndLargeText" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar projeto
+        run: |
+          mkdir -p build
+          curl -fsSL --proto '=https' --tlsv1.2 -o build/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q build/xcodegen.zip -d build && build/xcodegen/bin/xcodegen generate
       - name: Testes de interface
-        # Uma rodada normal leva uns 30 min. O simulador às vezes trava: melhor falhar com registro do que esperar o limite do job.
-        timeout-minutes: 55
+        env: { TESTES: "${{ matrix.testes }}" }
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$DEVICE" && xcrun simctl bootstatus "$DEVICE"
+          xcrun simctl boot "$DEVICE"
+          ONLY=(); for t in $TESTES; do ONLY+=("-only-testing:RotinaUITests/FlowTests/$t"); done
+          xcodebuild build-for-testing -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" -derivedDataPath build/dd 2>&1 \
+            | tee build/test.log | grep -E "error:|\*\* " || { tail -60 build/test.log; exit 1; }
+          xcrun simctl bootstatus "$DEVICE"
           echo "Simulador pronto: $(date -u +%T)"
-          xcodebuild test -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" \
+          xcodebuild test-without-building -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" "${ONLY[@]}" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
             -retry-tests-on-failure -test-iterations 2 \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
             -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep --line-buffered -E "error:|Test Case|\*\* |failed" || { tail -60 build/test.log; exit 1; }
       - name: Registro da Ilha
-        if: always()
+        if: always() && matrix.parte == 'dia'
         run: |
           # Quando o iOS entrega tarde um toque da Ilha, o registro do sistema mostra onde parou.
           xcrun simctl spawn booted log show --last 40m --style compact --predicate 'eventMessage CONTAINS "SessionIntent"' | cut -c1-260 | head -40 || true
@@ -70,11 +92,24 @@ jobs:
           python3 .github/telas.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: telas, path: build/telas, if-no-files-found: ignore }
-      - name: Publicar instalador
-        env: { GH_TOKEN: "${{ github.token }}" }
+        with: { name: "telas-${{ matrix.parte }}", path: build/telas, if-no-files-found: ignore }
+  todos-testados: # uma parte nova da lista acima não pode ficar esquecida
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for t in $(grep -oE "func test[A-Za-z]+" UITests/*.swift | cut -d" " -f2); do grep -q "$t" .github/workflows/ios.yml || { echo "Falta $t em ios.yml"; exit 1; }; done
+  publicar:
+    needs: [app, telas, todos-testados]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # publica o instalador em Releases
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Prumo }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
           gh release delete instalador --cleanup-tag --yes || true
-          gh release create instalador build/Prumo.ipa --target "$GITHUB_SHA" \
+          gh release create instalador Prumo.ipa --target "$GITHUB_SHA" \
             --title "Prumo (versão ${{ github.run_number }})" \
             --notes "Instalador para iPhone com iOS 17 ou mais novo. [Passo a passo](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/INSTALAR.md)"

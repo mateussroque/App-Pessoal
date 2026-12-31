@@ -15,7 +15,7 @@ class TreeFolder(context: Context, path: String) : SyncFolder {
 
     private fun children(parent: String): Map<String, String> = buildMap {
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent)
-        checkNotNull(resolver.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID), null, null, null)) { "a pasta não abriu" }
+        checkNotNull(resolver.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID), null, null)) { "a pasta não abriu" }
             .use { while (it.moveToNext()) put(it.getString(0), it.getString(1)) }
     }
 
@@ -24,7 +24,7 @@ class TreeFolder(context: Context, path: String) : SyncFolder {
     /** A pasta Prumo: a própria escolhida ou uma dentro dela, como nos outros aparelhos. */
     private val dir: String by lazy {
         val root = DocumentsContract.getTreeDocumentId(tree)
-        val name = resolver.query(document(root), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        val name = resolver.query(document(root), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
         if (name == APP_NAME) root else children(root)[APP_NAME]
             ?: DocumentsContract.getDocumentId(checkNotNull(DocumentsContract.createDocument(resolver, document(root), Document.MIME_TYPE_DIR, APP_NAME)) { "não deu para criar a pasta" })
     }

@@ -251,6 +251,33 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Concluir"].firstMatch.isHittable)
     }
 
+    /// Outra pasta no lugar da nuvem, com a rotina de um computador.
+    func testSyncThroughAFolder() {
+        app.launchArguments = ["-uiReset", "-uiDemo", "-uiNuvem"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Resumo"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Resumo"].tap()
+        let link = app.buttons["Sincronizar aparelhos"]
+        for _ in 0..<5 where !link.exists || link.frame.maxY > app.tabBars.firstMatch.frame.minY - 80 { app.swipeUp(velocity: .slow); sleep(1) }
+        link.tap()
+        XCTAssertTrue(app.buttons["Escolher a pasta"].waitForExistence(timeout: 5))
+        shot("90-sincronizar")
+        app.buttons["Pasta de teste"].tap()
+        let join = app.buttons["Juntar as duas"]
+        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        shot("91-sincronizar-pergunta")
+        join.tap()
+        XCTAssertTrue(app.staticTexts["Com PC"].waitForExistence(timeout: 15))
+        shot("92-sincronizando")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Rotina"].tap()
+        let violin = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Violão'")).firstMatch
+        for _ in 0..<5 where !violin.exists { app.swipeUp(); sleep(1) }
+        XCTAssertTrue(violin.exists, "o bloco do computador precisa chegar ao iPhone")
+        XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Treino A'")).count > 0, true)
+        shot("93-rotina-junta")
+    }
+
     func testDarkAndLargeText() {
         app.launchArguments = ["-uiReset", "-uiDia", "-uiDark", "-uiExpira"]
         app.launchEnvironment["TZ"] = zone(hour: 20)

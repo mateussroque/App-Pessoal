@@ -11,6 +11,8 @@ final class Store {
 
     private(set) var data = AppData()
     private(set) var problem: String?
+    /// Cada mudança, para a sincronização saber o que mudou e quando.
+    @ObservationIgnored var onChange: ((_ old: AppData, _ new: AppData, _ now: Date) -> Void)?
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var effects: Task<Void, Never>?
 
@@ -55,8 +57,10 @@ final class Store {
         change(&next, now, clock)
         next.refreshPlan(now, clock)
         if next != data {
+            let old = data
             data = next
             save()
+            onChange?(old, next, now)
         }
         return sync()
     }

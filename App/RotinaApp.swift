@@ -45,6 +45,7 @@ struct RotinaApp: App {
         #if DEBUG
         DemoData.seedIfAsked()
         #endif
+        _ = FolderSync.shared // já de olho: uma mudança pela Ilha, pela Siri ou por um aviso também conta
     }
 
     var body: some Scene {
@@ -62,6 +63,7 @@ struct RotinaApp: App {
         }
         .backgroundTask(.appRefresh(Self.refreshID)) {
             await scheduleRefresh()
+            await FolderSync.shared.sync()
             await Store.shared.refresh().value
         }
     }
@@ -91,6 +93,7 @@ struct RotinaApp: App {
 }
 
 struct RootView: View {
+    @Environment(\.scenePhase) private var phase
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
 
@@ -98,6 +101,7 @@ struct RootView: View {
         Group { if store.data.onboarded, !router.reviewing { tabs } else { OnboardingView(data: store.data) } }
             .tint(.prumo)
             .modifier(FocusAlerts(isTop: router.sheet == nil))
+            .task(id: phase) { if phase == .active { await FolderSync.shared.watch() } }
             #if DEBUG
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-uiDark") ? .dark : nil)
             #endif

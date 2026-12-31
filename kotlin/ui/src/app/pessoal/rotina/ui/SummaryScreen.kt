@@ -212,7 +212,7 @@ private fun SyncSettings(sync: Sync) {
         }
     }
     if (!sync.isOn) {
-        Section("Onde", "Escolha a mesma pasta em todos os aparelhos, no iCloud Drive, OneDrive ou outra nuvem sua. O Prumo cria nela uma pasta \u201cPrumo\u201d. Não há servidor nem conta do Prumo: os arquivos ficam na sua nuvem.") {
+        Section("Onde", "Escolha a mesma pasta em todos os aparelhos, no iCloud Drive, OneDrive ou outra nuvem sua. O Prumo cria nela uma pasta \u201cPrumo\u201d. Não há servidor nem conta do Prumo: os arquivos ficam na sua nuvem.${host.folderTip?.let { "\n\n$it" }.orEmpty()}") {
             val places = host.cloudFolders
             places.forEachIndexed { i, (name, path) -> NavCell(Icons.Cloud, "Usar o $name", null, i, places.size + 1) { chosen(path) } }
             NavCell(Icons.Folder, if (places.isEmpty()) "Escolher a pasta" else "Outra pasta", null, places.size, places.size + 1) { host.pickFolder(::chosen) }

@@ -22,6 +22,7 @@ struct SummaryView: View {
                     NavigationLink { alerts } label: { Label("Avisos", systemImage: "bell") }
                     NavigationLink { QuietView() } label: { Label("Foco por atividade", systemImage: "moon") }
                     NavigationLink { integrations } label: { Label("Ilha, Calendário e Siri", systemImage: "app.connected.to.app.below.fill") }
+                    NavigationLink { SyncView() } label: { Label("Sincronizar aparelhos", systemImage: "arrow.triangle.2.circlepath") }
                     NavigationLink { Form { backup }.navigationTitle("Backup") } label: { Label("Backup", systemImage: "externaldrive") }
                     Picker(selection: bind(\.leftHanded)) {
                         Text("Direita").tag(false)
@@ -151,7 +152,7 @@ struct SummaryView: View {
         Section {
             ShareLink(item: BackupFile(), preview: SharePreview("Backup do \(AppInfo.name)")) { Label("Salvar backup", systemImage: "square.and.arrow.up") }
             Button { importing = true } label: { Label("Restaurar backup", systemImage: "square.and.arrow.down") }
-        } footer: { Text("Seus dados ficam só neste iPhone. Apagar o app apaga tudo; guarde um backup no Arquivos de vez em quando.") }
+        } footer: { Text("\(FolderSync.shared.isOn ? "" : "Seus dados ficam só neste iPhone. ")Apagar o app apaga tudo; guarde um backup no Arquivos de vez em quando.") }
     }
 
     private func set(_ change: @escaping (inout Settings) -> Void) { store.apply { d, _, _ in change(&d.settings) } }

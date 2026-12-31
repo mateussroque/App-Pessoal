@@ -13,6 +13,21 @@ enum DemoData {
         if args.contains("-uiFoco") { Store.shared.apply { d, _, _ in d.quiet["estudo"] = QuietRule() } }
     }
 
+    /// Uma pasta com a rotina de outro aparelho, no lugar da nuvem.
+    static let cloud: URL? = {
+        guard ProcessInfo.processInfo.arguments.contains("-uiNuvem") else { return nil }
+        let root = URL.documentsDirectory.appendingPathComponent("nuvem"), dir = root.appendingPathComponent(AppInfo.name)
+        try? FileManager.default.removeItem(at: root)
+        var pc = SyncFile(device: "PC000001", name: "PC", data: Store.shared.data)
+        pc.data.blocks.append(RoutineBlock(title: "Violão", category: .estudo, startMinute: 1200, durationMinutes: 45))
+        pc.markAll(Date())
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try JSONEncoder().encode(pc).write(to: dir.appendingPathComponent("prumo-PC000001.json"))
+        } catch { assertionFailure("\(error)") }
+        return root
+    }()
+
     /// Blocos em volta do horário atual.
     private static func relative() {
         Store.shared.apply { d, now, clock in

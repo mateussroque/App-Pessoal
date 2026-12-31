@@ -91,6 +91,8 @@ interface Host {
     val sync: Sync? get() = null
     /** Pastas de nuvem já presentes neste aparelho: nome → caminho. */
     val cloudFolders: List<Pair<String, String>> get() = emptyList()
+    /** O que a pessoa precisa saber antes de escolher a pasta neste aparelho. */
+    val folderTip: String? get() = null
     fun pickFolder(picked: (String) -> Unit) = Unit
     /** null = o ditado deste sistema fica fora do app; [voiceTip] diz onde. */
     val voice: Voice?

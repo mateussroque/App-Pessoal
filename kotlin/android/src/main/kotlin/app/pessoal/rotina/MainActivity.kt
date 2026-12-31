@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
     override val calendar: CalendarSource get() = this
     override val quiet: QuietControl? get() = if (Build.VERSION.SDK_INT >= 29) prumo.quiet else null
     override val sync get() = prumo.sync
+    override val folderTip = "No Android, o Google Drive e outras nuvens podem não aparecer na escolha. Nesse caso, use uma pasta do celular que um app como o Syncthing mantenha igual à do computador."
     override fun pickFolder(picked: (String) -> Unit) { this.picked = picked; pick.launch(null) }
     override val voice = AndroidVoice(this) { ask(Manifest.permission.RECORD_AUDIO) }
     override val notificationsOn: Boolean get() = prumo.notifier.allowed
