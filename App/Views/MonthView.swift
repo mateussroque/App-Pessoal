@@ -15,12 +15,7 @@ struct MonthView: View {
             let loads = store.data.loadProgress(now, clock)
             if !loads.isEmpty {
                 Section("Cargas") {
-                    ForEach(loads) { l in
-                        LabeledContent(l.name) {
-                            Text(l.first == l.last ? kgText(l.last) : "\(kgText(l.first)) → \(kgText(l.last))").monospacedDigit()
-                                .foregroundStyle(l.last > l.first ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
-                        }
-                    }
+                    ForEach(loads) { load($0) }
                 }
             }
             if list.isEmpty {
@@ -48,16 +43,7 @@ struct MonthView: View {
         return Section {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
                 ForEach(days.prefix(7), id: \.self) { Text(RoutineView.short(clock.weekday($0))).font(.caption2).foregroundStyle(.secondary) }
-                ForEach(days, id: \.self) { day in
-                    let score = store.data.score(day)
-                    let off = store.data.log(day).off
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(score.map { ($0 >= AppData.goodDay ? Color.green : .prumo).opacity(0.15 + 0.85 * min(1, $0)) } ?? Color(.tertiarySystemFill))
-                        .frame(height: 36)
-                        .overlay { if off { Image(systemName: "moon.zzz.fill").font(.caption2).foregroundStyle(.secondary) } }
-                        .accessibilityElement()
-                        .accessibilityLabel("\(day.suffix(2)): \(score.map { "\(Int($0 * 100)) por cento" } ?? (off ? "folga" : "sem registro"))")
-                }
+                ForEach(days, id: \.self) { DayCell(day: $0, score: store.data.score($0), off: store.data.log($0).off) }
             }
             .padding(.vertical, 6)
         } header: { Text(good == 1 ? "1 dia bom" : "\(good) dias bons") }
@@ -70,12 +56,23 @@ struct MonthView: View {
             Section("Foco") {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(durationText(week)) nos últimos 7 dias")
-                    Text(before == 0 ? "Sem foco na semana anterior" : week == before ? "Igual à semana anterior"
-                        : "\(durationText(abs(week - before))) a \(week > before ? "mais" : "menos") que na semana anterior")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text(comparison(week, before)).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
         }
+    }
+
+    private func comparison(_ week: Int, _ before: Int) -> String {
+        if before == 0 { return "Sem foco na semana anterior" }
+        if week == before { return "Igual à semana anterior" }
+        let change = durationText(abs(week - before))
+        return week > before ? "\(change) a mais que na semana anterior" : "\(change) a menos que na semana anterior"
+    }
+
+    private func load(_ l: LoadProgress) -> some View {
+        let text = l.first == l.last ? kgText(l.last) : "\(kgText(l.first)) → \(kgText(l.last))"
+        let color: Color = l.last > l.first ? .green : .secondary
+        return LabeledContent(l.name) { Text(text).monospacedDigit().foregroundStyle(color) }
     }
 
     private func row(_ r: Rhythm) -> some View {
@@ -94,5 +91,29 @@ struct MonthView: View {
             }
         }
         .contentShape(.rect)
+    }
+}
+
+private struct DayCell: View {
+    var day: DayKey
+    var score: Double?
+    var off: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10).fill(color).frame(height: 36)
+            .overlay { if off { Image(systemName: "moon.zzz.fill").font(.caption2).foregroundStyle(.secondary) } }
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: "\(day.suffix(2)): \(state)"))
+    }
+
+    private var color: Color {
+        guard let score else { return Color(.tertiarySystemFill) }
+        let base: Color = score >= AppData.goodDay ? .green : .prumo
+        return base.opacity(0.15 + 0.85 * min(1, score))
+    }
+
+    private var state: String {
+        if let score { return "\(Int(score * 100)) por cento" }
+        return off ? "folga" : "sem registro"
     }
 }

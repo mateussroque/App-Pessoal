@@ -216,13 +216,8 @@ private struct LoadSheet: View {
         VStack(spacing: 14) {
             Text(exercise.prefix(1).uppercased() + exercise.dropFirst()).font(.headline).padding(.top, 24)
             Text(kgText(grams)).font(.system(size: 52, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
-            ForEach([(loadStep, "2,5"), (500, "0,5")], id: \.0) { step, label in
-                HStack(spacing: 12) {
-                    Button { set(grams - step) } label: { WideLabel(text: "−\(label)") }.accessibilityLabel("Menos \(label) quilos")
-                    Button { set(grams + step) } label: { WideLabel(text: "+\(label)") }.accessibilityLabel("Mais \(label) quilos")
-                }
-                .secondaryAction()
-            }
+            pair(grams, loadStep, "2,5")
+            pair(grams, 500, "0,5")
             Button {
                 store.apply { d, _, _ in d.setLoad(exercise, grams, on: day) }
                 dismiss()
@@ -239,6 +234,13 @@ private struct LoadSheet: View {
         .sensoryFeedback(.selection, trigger: grams)
         .presentationDetents([.height(400)])
         .presentationDragIndicator(.visible)
+    }
+
+    private func pair(_ grams: Int, _ step: Int, _ label: String) -> some View {
+        HStack(spacing: 12) {
+            Button { set(grams - step) } label: { WideLabel(text: "−\(label)") }.secondaryAction().accessibilityLabel("Menos \(label) quilos")
+            Button { set(grams + step) } label: { WideLabel(text: "+\(label)") }.secondaryAction().accessibilityLabel("Mais \(label) quilos")
+        }
     }
 
     private func set(_ grams: Int) { withAnimation(.snappy) { changed = min(maxLoad, max(500, grams)) } }
