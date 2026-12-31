@@ -283,6 +283,8 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Com PC"].waitForExistence(timeout: 15))
         shot("92-sincronizando")
         app.navigationBars.buttons.firstMatch.tap()
+        // Ao rolar, a barra de abas encolhe; voltar para cima a abre de novo.
+        for _ in 0..<4 where !app.tabBars.buttons["Rotina"].exists { app.swipeDown(); sleep(1) }
         app.tabBars.buttons["Rotina"].tap()
         let violin = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Violão'")).firstMatch
         for _ in 0..<5 where !violin.exists { app.swipeUp(); sleep(1) }
