@@ -73,7 +73,7 @@ class FlowTest {
                 text("Encaixar no resto do dia").performScrollTo().tap()
                 shot("encaixar")
                 text("Encaixar").tap()
-                val study = data.log(today).moves[data.blocks[0].id]!!
+                val study = data.log(today).moves.getValue(data.blocks[0].id)
                 assertTrue("$study", study in 14 * 60..15 * 60 + 5)
                 ui.onNodeWithText("Encaixar no resto do dia").assertDoesNotExist()
 
@@ -251,6 +251,17 @@ class FlowTest {
             text("Importante · Amanhã · 15:00").assertIsDisplayed()
             text("Adicionar").tap()
             data.tasks.last().let { assertEquals(listOf("Dentista", app.store.clock.adding(1, app.store.today), 900, true), listOf(it.title, it.dueDay, it.dueMinute, it.important)) }
+
+            // Uma que se repete: concluir cria a próxima, desfazer a tira
+            button("Nova tarefa").tap()
+            ui.onNode(hasSetTextAction()).performTextInput("Regar as plantas todo dia")
+            text("Hoje · Todo dia").assertIsDisplayed()
+            text("Adicionar").tap()
+            button("Marcar Regar as plantas").tap()
+            assertEquals(listOf<String?>(app.store.today, app.store.clock.adding(1, app.store.today)), data.tasks.filter { it.title == "Regar as plantas" }.map { it.dueDay })
+            text("Concluída. Volta amanhã.").assertIsDisplayed()
+            text("Desfazer").tap()
+            assertEquals(1, data.tasks.count { it.title == "Regar as plantas" })
             text("Resumo").tap()
 
             // Ajustes

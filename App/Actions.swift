@@ -42,7 +42,7 @@ enum Actions {
         await store.apply { d, now, clock in
             let key = day ?? clock.key(for: now)
             if d.tasks.contains(where: { $0.id == id }) {
-                d.setTask(id, done: true, now)
+                d.setTask(id, done: true, now, clock)
             } else if status == .done, let s = d.session, s.blockID == id, clock.key(for: s.startedAt) == key {
                 d.endSession(completed: true, now, clock)
                 d.setStatus(id, .done, on: key) // marcar vale também no meio de um período longo

@@ -116,6 +116,19 @@ final class FlowTests: XCTestCase {
         shot("07e-tarefa-dita")
         app.buttons["Adicionar"].tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Dentista,'")).firstMatch.waitForExistence(timeout: 15))
+
+        // Uma que se repete, e o editor dela
+        app.buttons["Nova tarefa"].tap()
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        task.typeText("Pagar aluguel todo dia 5")
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Todo mês'")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Adicionar"].tap()
+        let rent = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Pagar aluguel,'")).firstMatch
+        XCTAssertTrue(rent.waitForExistence(timeout: 15))
+        rent.tap()
+        XCTAssertTrue(app.staticTexts["Repetir"].waitForExistence(timeout: 5) || app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Repetir'")).firstMatch.exists)
+        sleep(1)
+        shot("07f-tarefa-repete")
     }
 
     func testDailyFlow() {
@@ -287,6 +300,10 @@ final class FlowTests: XCTestCase {
         app.tabBars.buttons["Resumo"].tap()
         sleep(1)
         shot("31-resumo-escuro")
+        app.buttons["Ver as últimas 4 semanas"].tap()
+        XCTAssertTrue(app.staticTexts["Seu ritmo"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("31b-quatro-semanas")
         app.terminate()
         app.launchArguments = ["-uiReset", "-uiDemo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launch()

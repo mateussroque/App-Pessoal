@@ -90,6 +90,7 @@ data class WorkTask(
     val important: Boolean = false,
     val dueDay: DayKey? = null,
     val dueMinute: Int? = null,
+    val repeats: TaskRepeat? = null,
     val doneAt: Instant? = null,
     val createdAt: Instant,
 )

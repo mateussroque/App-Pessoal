@@ -119,13 +119,14 @@ public struct WorkTask: Codable, Identifiable, Equatable, Sendable {
     public var important: Bool
     public var dueDay: DayKey?
     public var dueMinute: Int?
+    public var repeats: TaskRepeat?
     public var doneAt: Date?
     public var createdAt: Date
 
     public init(id: UUID = UUID(), title: String, important: Bool = false, dueDay: DayKey? = nil,
-                dueMinute: Int? = nil, doneAt: Date? = nil, createdAt: Date) {
+                dueMinute: Int? = nil, repeats: TaskRepeat? = nil, doneAt: Date? = nil, createdAt: Date) {
         self.id = id; self.title = title; self.important = important; self.dueDay = dueDay
-        self.dueMinute = dueMinute; self.doneAt = doneAt; self.createdAt = createdAt
+        self.dueMinute = dueMinute; self.repeats = repeats; self.doneAt = doneAt; self.createdAt = createdAt
     }
 }
 

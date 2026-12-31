@@ -97,6 +97,7 @@ enum DemoData {
         let key = clock.key(for: now)
         d.addTask("Enviar relatório semanal", due: key, now)
         d.tasks[0].important = true
+        d.tasks[0].repeats = TaskRepeat(days: [clock.weekday(key)])
         d.addTask("Responder e-mails pendentes", due: key, now)
         d.addTask("Organizar apresentação", due: clock.adding(1, to: key), now)
     }

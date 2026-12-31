@@ -65,7 +65,7 @@ private struct QuickTask: View {
             if let heard {
                 Button { plain = true } label: {
                     HStack(spacing: 8) {
-                        Text([heard.important ? "Importante" : nil, heard.day.map { dayName($0, store) }, heard.minute.map(hhmm)].compactMap { $0 }.joined(separator: " · "))
+                        Text([heard.important ? "Importante" : nil, heard.day.map { dayName($0, store) }, heard.minute.map(hhmm), heard.repeats?.text].compactMap { $0 }.joined(separator: " · "))
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                     .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
@@ -116,6 +116,7 @@ private struct QuickTask: View {
             d.addTask(title, due: told?.day ?? (choice == .hoje ? today : choice == .amanha ? clock.adding(1, to: today) : nil), now)
             d.tasks[d.tasks.count - 1].dueMinute = at
             d.tasks[d.tasks.count - 1].important = told?.important ?? false
+            d.tasks[d.tasks.count - 1].repeats = told?.repeats
         }
         text = ""
         minute = nil
@@ -141,7 +142,7 @@ struct TaskRow: View {
                         Text(task.title)
                             .foregroundStyle(task.doneAt == nil ? .primary : .secondary)
                     }
-                    if let when { Text(when).font(.subheadline).foregroundStyle(overdue ? .red : .secondary) }
+                    if let detail { Text(detail).font(.subheadline).foregroundStyle(overdue ? .red : .secondary) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(.rect)
@@ -149,7 +150,7 @@ struct TaskRow: View {
             .buttonStyle(.plain)
         } target: {
             CheckButton(label: task.title, done: task.doneAt != nil, color: .prumo) {
-                store.apply { d, now, _ in d.setTask(task.id, done: task.doneAt == nil, now) }
+                store.apply { d, now, clock in d.setTask(task.id, done: task.doneAt == nil, now, clock) }
             }
         }
         .swipeActions(edge: .trailing) {
@@ -166,6 +167,10 @@ struct TaskRow: View {
     }
 
     private var overdue: Bool { task.doneAt == nil && (task.dueDay ?? "9999") < store.today }
+    private var detail: String? {
+        let parts = [when, task.repeats?.text].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
     private var when: String? {
         guard let day = task.dueDay else { return nil }
         // A seção já diz "Hoje".
@@ -208,23 +213,33 @@ struct TaskEditor: View {
             Toggle("Importante", isOn: $task.important)
             Toggle("Com data", isOn: Binding(
                 get: { task.dueDay != nil },
-                set: { task.dueDay = $0 ? store.today : nil; if !$0 { task.dueMinute = nil } }))
+                set: { task.setDay($0 ? store.today : nil, clock) }))
             if let day = task.dueDay {
                 DatePicker("Data", selection: Binding(
                     get: { clock.midnight(day) },
-                    set: { task.dueDay = clock.key(for: clock.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: $0) ?? $0) }),
+                    set: { task.setDay(clock.key(for: clock.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: $0) ?? $0), clock) }),
                     displayedComponents: .date)
+                Picker("Repetir", selection: $task.repeats) {
+                    Text("Nunca").tag(TaskRepeat?.none)
+                    ForEach(task.repeatOptions(clock), id: \.self) { Text($0.text).tag(TaskRepeat?.some($0)) }
+                }
                 Toggle("Lembrar em um horário", isOn: Binding(
                     get: { task.dueMinute != nil }, set: { on in
                         task.dueMinute = on ? suggestedMinute(day == store.today, store) : nil
-                        if on, task.dueMinute == nil { task.dueDay = clock.adding(1, to: store.today); task.dueMinute = 9 * 60 }
+                        if on, task.dueMinute == nil { task.setDay(clock.adding(1, to: store.today), clock); task.dueMinute = 9 * 60 }
                     }))
                 if let m = task.dueMinute { MinutePicker(title: "Horário", minute: Binding(get: { m }, set: { task.dueMinute = $0 })) }
             }
         }
         .bottomActions {
             SaveBar(dirty: task != original, canSave: !task.title.trimmingCharacters(in: .whitespaces).isEmpty) {
-                store.apply { d, _, _ in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i] = task } }
+                store.apply { d, _, _ in
+                    guard let i = d.tasks.firstIndex(where: { $0.id == task.id }) else { return }
+                    // Concluir em outro aparelho, nesse meio-tempo, continua valendo.
+                    let done = d.tasks[i].doneAt
+                    d.tasks[i] = task
+                    d.tasks[i].doneAt = done
+                }
                 dismiss()
             }
         }

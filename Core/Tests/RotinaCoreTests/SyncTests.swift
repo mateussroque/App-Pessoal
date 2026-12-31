@@ -81,7 +81,7 @@ final class SyncTests: XCTestCase {
                 case 0: change(&all[i], now) { $0.addWater(250, now, clock) }
                 case 1: change(&all[i], now) { $0.undoWater(now, clock) }
                 case 2: change(&all[i], now) { $0.addTask("T\(minute)", due: day, now) }
-                case 3: change(&all[i], now) { d in if let t = d.tasks.last { d.setTask(t.id, done: t.doneAt == nil, now) } }
+                case 3: change(&all[i], now) { d in if let t = d.tasks.last { d.setTask(t.id, done: t.doneAt == nil, now, clock) } }
                 case 4: if let id { let v: BlockStatus? = random(2) == 0 ? nil : .done; change(&all[i], now) { $0.setStatus(id, v, on: day) } }
                 case 5: let start = random(1440); let add = random(4) > 0; change(&all[i], now) { d in if add { d.blocks.append(block("N", start)) } else if !d.blocks.isEmpty { d.blocks.removeFirst() } }
                 default: try read(&all[i], all[random(3)], now)

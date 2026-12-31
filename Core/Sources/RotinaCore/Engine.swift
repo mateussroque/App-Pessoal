@@ -121,11 +121,6 @@ public extension AppData {
         tasks.append(WorkTask(title: t, dueDay: due, createdAt: now))
     }
 
-    mutating func setTask(_ id: UUID, done: Bool, _ now: Date) {
-        guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
-        tasks[i].doneAt = done ? now : nil
-    }
-
     mutating func snooze(_ id: UUID, minutes: Int, on key: DayKey, _ now: Date) {
         days[key, default: DayLog()].snoozes[id] = now.addingTimeInterval(Double(minutes) * 60)
     }
@@ -398,6 +393,10 @@ public enum Starter {
         public var title: String
         public var blocks: [RoutineBlock]
         public var chosen: Bool
+
+        public init(title: String, blocks: [RoutineBlock], chosen: Bool) {
+            self.title = title; self.blocks = blocks; self.chosen = chosen
+        }
     }
 
     /// Na primeira vez, os palpites. Depois, a rotina que já existe vem marcada, e o resto fica como sugestão.

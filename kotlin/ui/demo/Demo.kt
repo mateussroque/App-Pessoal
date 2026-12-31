@@ -29,5 +29,5 @@ fun demoDay(now: Instant, clock: DayClock): AppData {
     }
     d = d.addTask("Enviar relatório semanal", today, now).addTask("Responder e-mails pendentes", today, now)
         .addTask("Organizar apresentação", clock.adding(1, today), now)
-    return d.copy(tasks = d.tasks.mapIndexed { i, t -> if (i == 0) t.copy(important = true) else t })
+    return d.copy(tasks = d.tasks.mapIndexed { i, t -> if (i == 0) t.copy(important = true, repeats = TaskRepeat(setOf(clock.weekday(today)))) else t })
 }

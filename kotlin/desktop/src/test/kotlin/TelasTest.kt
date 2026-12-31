@@ -92,6 +92,7 @@ class TelasTest {
         shot("refeicao") { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Jantar" }.id, s.today) }
         shot("foco") { _, r -> r.focus(false) }
         shot("nova-tarefa") { _, r -> r.sheet = Sheet.NewTask }
+        shot("nova-tarefa-repete") { _, r -> r.draft = "Pagar aluguel todo dia 5"; r.sheet = Sheet.NewTask }
         shot("nova-tarefa-dita") { _, r -> r.draft = "Dentista sexta às 15h"; r.sheet = Sheet.NewTask }
         shot("ajustes") { _, r -> r.sheet = Sheet.Settings(SettingsPage.HOURS) }
         DesktopHost.quiet = DesktopQuiet(object : QuietHours { override fun get() = QuietHours.OFF; override fun set(profile: String) = true }, File.createTempFile("silencio", ""))

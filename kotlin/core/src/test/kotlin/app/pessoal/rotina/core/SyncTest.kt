@@ -88,7 +88,7 @@ class SyncTest {
                     0 -> d.change(now) { addWater(250, now, clock) }
                     1 -> d.change(now) { undoWater(now, clock) }
                     2 -> d.change(now) { addTask("T$minute", day, now) }
-                    3 -> d.change(now) { tasks.randomOrNull(random)?.let { setTask(it.id, it.doneAt == null, now) } ?: this }
+                    3 -> d.change(now) { tasks.randomOrNull(random)?.let { setTask(it.id, it.doneAt == null, now, clock) } ?: this }
                     4 -> if (id != null) d.change(now) { setStatus(id, BlockStatus.entries.random(random).takeIf { random.nextBoolean() }, day) }
                     5 -> d.change(now) { copy(blocks = if (random.nextInt(4) > 0) blocks + block("N$minute", random.nextInt(1440)) else blocks.drop(1)) }
                     6 -> if (id != null) d.change(now) { copy(blocks = blocks.map { if (it.id == id) it.copy(startMinute = random.nextInt(1440)) else it }) }

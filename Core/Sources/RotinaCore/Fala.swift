@@ -830,13 +830,14 @@ public struct SpokenTask: Equatable, Sendable {
     public var day: DayKey?
     public var minute: Int?
     public var important = false
+    public var repeats: TaskRepeat?
 
-    init(title: String, day: DayKey? = nil, minute: Int? = nil, important: Bool = false) {
-        self.title = title; self.day = day; self.minute = minute; self.important = important
+    init(title: String, day: DayKey? = nil, minute: Int? = nil, important: Bool = false, repeats: TaskRepeat? = nil) {
+        self.title = title; self.day = day; self.minute = minute; self.important = important; self.repeats = repeats
     }
 
     /// Um pedaço do texto que diz quando, e o que ele quer dizer.
-    private struct When { var to: Int; var day: DayKey?; var minute: Int?; var time: SaidTime? }
+    private struct When { var to: Int; var day: DayKey?; var minute: Int?; var time: SaidTime?; var repeats: TaskRepeat? }
 
     public init(hearing text: String, today: DayKey, nowMinute: Int, _ clock: DayClock) {
         let r = Reader(text)
@@ -845,11 +846,16 @@ public struct SpokenTask: Equatable, Sendable {
         var i = 0
         self.init(title: "")
         while i < r.tokens.count {
-            guard let found = (day == nil ? Self.date(r, i, today, clock) : nil) ?? (minute == nil && time == nil ? Self.hour(r, i, day != nil) : nil) else { i += 1; continue }
+            let again = repeats == nil ? Self.again(r, i, today, clock, undated: day == nil) : nil
+            guard let found = again ?? (day == nil ? Self.date(r, i, today, clock) : nil) ?? (minute == nil && time == nil ? Self.hour(r, i, day != nil || repeats != nil) : nil) else {
+                // "Sexta e sábado" são dois dias: uma tarefa só tem um, então fica no nome.
+                if let many = r.days(i), many.days.count > 1 { i = many.to } else { i += 1 }
+                continue
+            }
             // "até sexta", "para amanhã": a ligação vai junto.
             let from = i > 0 && !used[i - 1] && ["ate", "para", "pra", "pro", "em", "na", "no", "de"].contains(r.t(i - 1)) ? i - 1 : i
             for k in from..<found.to { used[k] = true }
-            day = found.day ?? day; minute = found.minute ?? minute; time = found.time ?? time
+            day = found.day ?? day; minute = found.minute ?? minute; time = found.time ?? time; repeats = found.repeats ?? repeats
             i = found.to
         }
         var left = r.tokens.indices.filter { !used[$0] }
@@ -874,7 +880,41 @@ public struct SpokenTask: Equatable, Sendable {
             // Quem anota "às 4" quer dizer 16h; e "às 9", se já passou das 9 hoje, é outro dia.
             minute = t.exact || t.period != nil ? t.clock : t.hour == 12 ? 720 + t.minute : (t.hour < 7 ? t.hour + 12 : t.hour) * 60 + t.minute
         }
+        if repeats == Self.everyWeek { repeats = TaskRepeat(days: [clock.weekday(day ?? today)]) }
+        if day == nil, let repeats {
+            // "Toda semana" vale para o dia dito ou, sem ele, para o de hoje.
+            let first = minute.map { DayClock.order($0) > DayClock.order(nowMinute) } ?? true ? 0 : 1
+            day = repeats.days.isEmpty ? today : (first..<first + 7).map { clock.adding($0, to: today) }.first { repeats.days.contains(clock.weekday($0)) }
+        }
         if day == nil, let minute { day = DayClock.order(minute) > DayClock.order(nowMinute) ? today : clock.adding(1, to: today) }
+    }
+
+    private static let everyWeek = TaskRepeat()
+    private static let plural: Set<String> = ["segundas", "tercas", "quartas", "quintas", "sextas", "sabados", "domingos", "uteis", "diariamente"]
+
+    /// "Todo dia 5", "toda segunda", "todo mês": só com uma palavra que diga que repete.
+    private static func again(_ r: Reader, _ i: Int, _ today: DayKey, _ clock: DayClock, undated: Bool) -> When? {
+        switch r.t(i) {
+        case "mensalmente": return When(to: i + 1, repeats: .monthly)
+        case "anualmente": return When(to: i + 1, repeats: .yearly)
+        case "semanalmente": return When(to: i + 1, repeats: everyWeek)
+        default: break
+        }
+        let every = r.t(i).hasPrefix("tod") || r.t(i) == "cada"
+        if every {
+            let k = ["os", "as"].contains(r.t(i + 1)) ? i + 2 : i + 1
+            switch r.t(k) {
+            case "mes", "meses": return When(to: k + 1, repeats: .monthly)
+            case "ano", "anos": return When(to: k + 1, repeats: .yearly)
+            case "semana", "semanas": return When(to: k + 1, repeats: everyWeek)
+            default: break
+            }
+            if undated, r.t(k) == "dia", Int(r.t(k + 1)) != nil, let d = date(r, k, today, clock) {
+                return When(to: d.to, day: d.day, repeats: d.to > k + 2 ? .yearly : .monthly)
+            }
+        }
+        guard let said = r.days(i), !said.days.isEmpty, every || (i..<said.to).contains(where: { plural.contains(r.t($0)) }) else { return nil }
+        return When(to: said.to, repeats: TaskRepeat(days: said.days))
     }
 
     private static let months = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]

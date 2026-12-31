@@ -101,9 +101,6 @@ fun AppData.addTask(title: String, due: DayKey?, now: Instant): AppData {
     return if (t.isEmpty()) this else copy(tasks = tasks + WorkTask(title = t, dueDay = due, createdAt = now))
 }
 
-fun AppData.setTask(id: UUID, done: Boolean, now: Instant): AppData =
-    copy(tasks = tasks.map { if (it.id == id) it.copy(doneAt = if (done) now else null) else it })
-
 fun AppData.snooze(id: UUID, minutes: Int, key: DayKey, now: Instant): AppData =
     onDay(key) { copy(snoozes = snoozes + (id to now.plusMinutes(minutes))) }
 

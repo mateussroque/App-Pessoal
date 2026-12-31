@@ -30,7 +30,7 @@ class FalaTest {
         val wrong = list.mapNotNull { c ->
             val got = hearTask(c["fala"]!!.jsonPrimitive.content, "2026-12-28", 600)
             val want = SpokenTask(c["tarefa"]!!.jsonPrimitive.content, c["dia"]?.jsonPrimitive?.content, c["hora"]?.jsonPrimitive?.content?.let { it.take(2).toInt() * 60 + it.takeLast(2).toInt() }, c["importante"] != null)
-            if (got == want) null else "\n${c["fala"]}\n  quis $want\n  veio $got"
+            if (got.copy(repeats = null) == want && got.repeats?.let(::repeatText) == c["repete"]?.jsonPrimitive?.content) null else "\n${c["fala"]}\n  quis $want\n  veio $got"
         }
         assertEquals(emptyList(), wrong)
     }

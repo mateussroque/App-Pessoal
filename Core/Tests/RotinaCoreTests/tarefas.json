@@ -24,5 +24,17 @@
   {"fala": "Comprar presente pro dia das mães", "tarefa": "Comprar presente pro dia das mães"},
   {"fala": "Festa 31/12 às 22h", "tarefa": "Festa", "dia": "2026-12-31", "hora": "22:00"},
   {"fala": "Trocar lâmpada 110 ou 220", "tarefa": "Trocar lâmpada 110 ou 220"},
-  {"fala": "Vacina 30/02", "tarefa": "Vacina 30/02"}
+  {"fala": "Vacina 30/02", "tarefa": "Vacina 30/02"},
+  {"fala": "Pagar aluguel todo dia 5", "tarefa": "Pagar aluguel", "dia": "2027-01-05", "repete": "Todo mês"},
+  {"fala": "Tomar vitamina todo dia às 8", "tarefa": "Tomar vitamina", "dia": "2026-12-29", "hora": "08:00", "repete": "Todo dia"},
+  {"fala": "Tirar o lixo toda terça e quinta à noite", "tarefa": "Tirar o lixo", "dia": "2026-12-29", "hora": "20:00", "repete": "Ter e qui"},
+  {"fala": "Relatório toda segunda às 17h", "tarefa": "Relatório", "dia": "2026-12-28", "hora": "17:00", "repete": "Toda segunda"},
+  {"fala": "Relatório toda segunda-feira às 9", "tarefa": "Relatório", "dia": "2027-01-04", "hora": "09:00", "repete": "Toda segunda"},
+  {"fala": "Pagar a internet dia 10 de todo mês", "tarefa": "Pagar a internet", "dia": "2027-01-10", "repete": "Todo mês"},
+  {"fala": "Aniversário da Ana 15 de janeiro todo ano", "tarefa": "Aniversário da Ana", "dia": "2027-01-15", "repete": "Todo ano"},
+  {"fala": "Ligar para a vó toda semana", "tarefa": "Ligar para a vó", "dia": "2026-12-28", "repete": "Toda segunda"},
+  {"fala": "Regar as plantas aos domingos", "tarefa": "Regar as plantas", "dia": "2027-01-03", "repete": "Todo domingo"},
+  {"fala": "Bater ponto nos dias úteis às 18h", "tarefa": "Bater ponto", "dia": "2026-12-28", "hora": "18:00", "repete": "Dias úteis"},
+  {"fala": "Avisar todo mundo da festa", "tarefa": "Avisar todo mundo da festa"},
+  {"fala": "Comprar pão sexta e sábado", "tarefa": "Comprar pão sexta e sábado"}
 ]

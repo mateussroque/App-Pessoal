@@ -46,6 +46,10 @@ import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.hearTask
 import app.pessoal.rotina.core.freeMinute
 import app.pessoal.rotina.core.hhmm
+import app.pessoal.rotina.core.dated
+import app.pessoal.rotina.core.next
+import app.pessoal.rotina.core.repeatOptions
+import app.pessoal.rotina.core.repeatText
 import app.pessoal.rotina.core.setTask
 import app.pessoal.rotina.core.taskOrder
 import java.time.Instant
@@ -98,7 +102,7 @@ fun TaskRow(task: WorkTask, index: Int, count: Int, showsDay: Boolean = true) {
     val today = store.today
     val overdue = !done && (task.dueDay ?: "9999") < today
     val time = task.dueMinute?.let(::hhmm)
-    val detail = when (task.dueDay) {
+    val date = when (task.dueDay) {
         null -> null
         today -> time // a seção já diz "Hoje"
         else -> if (!showsDay) time else {
@@ -106,11 +110,13 @@ fun TaskRow(task: WorkTask, index: Int, count: Int, showsDay: Boolean = true) {
             listOfNotNull(name, time).joinToString(", ")
         }
     }
+    val detail = listOfNotNull(date, task.repeats?.let(::repeatText)).joinToString(" · ").ifEmpty { null }
     Cell(index, count, onClick = { router.cover = Cover.EditTask(task) }, clickLabel = "Editar") {
         Handed(target = {
             Check(task.title, done, colors.primary) {
-                store.apply { now, _ -> setTask(task.id, !done, now) }
-                if (!done) router.say("Tarefa concluída.") { store.apply { now, _ -> setTask(task.id, false, now) } }
+                val next = if (done) null else task.next(today, store.clock, store.time())?.dueDay
+                store.apply { now, clock -> setTask(task.id, !done, now, clock) }
+                if (!done) router.say(if (next == null) "Tarefa concluída." else "Concluída. Volta ${whenText(next, store)}.") { store.apply { now, clock -> setTask(task.id, false, now, clock) } }
             }
         }) {
             if (task.important) Icon(Icons.Important, "Importante", tint = colors.error)
@@ -136,6 +142,9 @@ private fun dayName(day: DayKey, store: Store) = when (day) {
     store.clock.adding(1, store.today) -> "Amanhã"
     else -> LocalDate.parse(day).text("EEE, d 'de' MMM")
 }
+
+private fun whenText(day: DayKey, store: Store) =
+    if (day == store.clock.adding(1, store.today)) "amanhã" else "em ${LocalDate.parse(day).text("d 'de' MMM")}"
 
 @Composable
 private fun PastWarning(day: DayKey, minute: Int) {
@@ -164,7 +173,7 @@ fun ColumnScope.QuickTask() {
         if (text.isBlank()) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         val day = heard?.day ?: dueDay
-        val task = WorkTask(title = heard?.title ?: text.trim(), important = heard?.important ?: false, createdAt = store.time(),
+        val task = WorkTask(title = heard?.title ?: text.trim(), important = heard?.important ?: false, repeats = heard?.repeats, createdAt = store.time(),
             dueMinute = if (heard?.day != null) heard.minute else minute.takeIf { day != null }, dueDay = day)
         store.apply { _, _ -> copy(tasks = tasks + task) }
         router.draft = ""
@@ -178,7 +187,7 @@ fun ColumnScope.QuickTask() {
             singleLine = true, shape = segment(0, 1), textStyle = type.bodyLarge,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), keyboardActions = KeyboardActions { add() })
         if (heard != null) InputChip(true, { plain = true }, {
-            Text(listOfNotNull("Importante".takeIf { heard.important }, heard.day?.let { dayName(it, store) }, heard.minute?.let(::hhmm)).joinToString(" · "))
+            Text(listOfNotNull("Importante".takeIf { heard.important }, heard.day?.let { dayName(it, store) }, heard.minute?.let(::hhmm), heard.repeats?.let(::repeatText)).joinToString(" · "))
         }, trailingIcon = { Icon(Icons.Close, "Não usar", Modifier.size(18.dp)) })
         if (heard?.day != null) heard.minute?.let { PastWarning(heard.day!!, it) }
         else Choice(listOf("Hoje", "Amanhã", "Sem data"), due, { it }) { due = it }
@@ -196,9 +205,10 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
     val router = LocalRouter.current
     var task by remember { mutableStateOf(original) }
     var dating by remember { mutableStateOf(false) }
+    var repeating by remember { mutableStateOf(false) }
     val day = task.dueDay
     val tomorrow = store.clock.adding(1, store.today)
-    fun save(t: WorkTask) = store.apply { _, _ -> copy(tasks = tasks.map { if (it.id == t.id) t else it }) }
+    fun save(t: WorkTask) = store.apply { _, _ -> copy(tasks = tasks.map { if (it.id == t.id) t.copy(doneAt = it.doneAt) else it }) } // concluir em outro aparelho, nesse meio-tempo, continua valendo
     EditorFrame("Editar tarefa", task != original, task.title.isNotBlank(), onClose, { save(task.copy(title = task.title.trim())); onClose() }) {
         Section {
             OutlinedTextField(task.title, { task = task.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Tarefa") }, shape = segment(0, 1),
@@ -206,19 +216,20 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
         }
         Section { SwitchCell("Importante", task.important) { task = task.copy(important = it) } }
         Section {
-            val rows = if (day == null) 1 else if (task.dueMinute == null) 3 else 4
-            SwitchCell("Com data", day != null, 0, rows) { task = if (it) task.copy(dueDay = store.today) else task.copy(dueDay = null, dueMinute = null) }
+            val rows = if (day == null) 1 else if (task.dueMinute == null) 4 else 5
+            SwitchCell("Com data", day != null, 0, rows) { task = task.dated(if (it) store.today else null, store.clock) }
             if (day != null) {
                 ValueCell("Data", LocalDate.parse(day).text("EEE, d 'de' MMM"), 1, rows) { dating = true }
-                SwitchCell("Lembrar em um horário", task.dueMinute != null, 2, rows) {
+                ValueCell("Repetir", task.repeats?.let(::repeatText) ?: "Nunca", 2, rows) { repeating = true }
+                SwitchCell("Lembrar em um horário", task.dueMinute != null, 3, rows) {
                     val minute = suggestedMinute(day == store.today, store)
                     task = when {
                         !it -> task.copy(dueMinute = null)
-                        minute == null -> task.copy(dueDay = tomorrow, dueMinute = 9 * 60)
+                        minute == null -> task.dated(tomorrow, store.clock).copy(dueMinute = 9 * 60)
                         else -> task.copy(dueMinute = minute)
                     }
                 }
-                task.dueMinute?.let { m -> TimeCell("Horário", m, 3, rows) { task = task.copy(dueMinute = it) }; PastWarning(day, m) }
+                task.dueMinute?.let { m -> TimeCell("Horário", m, 4, rows) { task = task.copy(dueMinute = it) }; PastWarning(day, m) }
             }
         }
         Section {
@@ -241,11 +252,13 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
             }
         }
     }
+    if (repeating) OptionsDialog("Repetir", "Ao concluir, a próxima aparece no dia certo.",
+        listOf("Nunca" to { task = task.copy(repeats = null) }) + task.repeatOptions(store.clock).map { r -> repeatText(r) to { task = task.copy(repeats = r) } }) { repeating = false }
     if (dating && day != null) {
         val state = rememberDatePickerState(LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
         DatePickerDialog({ dating = false }, {
             TextButton({
-                state.selectedDateMillis?.let { task = task.copy(dueDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) }
+                state.selectedDateMillis?.let { task = task.dated(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString(), store.clock) }
                 dating = false
             }) { Text("Usar") }
         }, dismissButton = { TextButton({ dating = false }) { Text("Cancelar") } }) { DatePicker(state) }

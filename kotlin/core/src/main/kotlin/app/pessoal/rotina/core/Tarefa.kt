@@ -5,26 +5,27 @@ import java.time.LocalDate
 // Mesmas regras de Core/Sources/RotinaCore/Fala.swift. Casos em Core/Tests/RotinaCoreTests/tarefas.json.
 
 /** "Ligar pro dentista amanhã às 15h": o que fazer, separado de quando. */
-data class SpokenTask(val title: String, val day: DayKey? = null, val minute: Int? = null, val important: Boolean = false)
+data class SpokenTask(val title: String, val day: DayKey? = null, val minute: Int? = null, val important: Boolean = false, val repeats: TaskRepeat? = null)
 
 private val MONTHS = listOf("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 
 /** Um pedaço do texto que diz quando, e o que ele quer dizer. */
-private class When(val to: Int, val day: LocalDate? = null, val minute: Int? = null, val time: SaidTime? = null)
+private class When(val to: Int, val day: LocalDate? = null, val minute: Int? = null, val time: SaidTime? = null, val repeats: TaskRepeat? = null)
 
 fun hearTask(text: String, today: DayKey, nowMinute: Int): SpokenTask {
     val r = Reader(text)
     val base = LocalDate.parse(today)
     val used = BooleanArray(r.tokens.size)
-    var day: LocalDate? = null; var minute: Int? = null; var time: SaidTime? = null; var important = false
+    var day: LocalDate? = null; var minute: Int? = null; var time: SaidTime? = null; var important = false; var repeats: TaskRepeat? = null
     var i = 0
     while (i < r.tokens.size) {
-        val found = date(r, i, base).takeIf { day == null } ?: hour(r, i, day != null).takeIf { minute == null && time == null }
-        if (found == null) { i++; continue }
+        val found = again(r, i, base, day == null).takeIf { repeats == null } ?: date(r, i, base).takeIf { day == null } ?: hour(r, i, day != null || repeats != null).takeIf { minute == null && time == null }
+        // "Sexta e sábado" são dois dias: uma tarefa só tem um, então fica no nome.
+        if (found == null) { i = r.days(i)?.takeIf { it.days.size > 1 }?.to ?: (i + 1); continue }
         // "até sexta", "para amanhã": a ligação vai junto.
         val from = if (i > 0 && !used[i - 1] && r.t(i - 1) in setOf("ate", "para", "pra", "pro", "em", "na", "no", "de")) i - 1 else i
         for (k in from until found.to) used[k] = true
-        day = found.day ?: day; minute = found.minute ?: minute; time = found.time ?: time
+        day = found.day ?: day; minute = found.minute ?: minute; time = found.time ?: time; repeats = found.repeats ?: repeats
         i = found.to
     }
     val left = r.tokens.indices.filter { !used[it] }.toMutableList()
@@ -48,8 +49,38 @@ fun hearTask(text: String, today: DayKey, nowMinute: Int): SpokenTask {
             else -> (if (t.hour < 7) t.hour + 12 else t.hour) * 60 + t.minute
         }
     }
+    repeats?.let { again ->
+        // "Toda semana" vale para o dia dito ou, sem ele, para o de hoje.
+        val first = if (minute == null || DayClock.order(minute!!) > DayClock.order(nowMinute)) base else base.plusDays(1)
+        if (again == EVERY_WEEK) repeats = TaskRepeat(setOf((day ?: base).sunday))
+        if (day == null) day = if (repeats!!.days.isEmpty()) base else (0L..6L).map { first.plusDays(it) }.first { it.sunday in repeats!!.days }
+    }
     if (day == null && minute != null) day = if (DayClock.order(minute!!) > DayClock.order(nowMinute)) base else base.plusDays(1)
-    return SpokenTask(title.toString().trim().replaceFirstChar { it.uppercaseChar() }, day?.toString(), minute, important)
+    return SpokenTask(title.toString().trim().replaceFirstChar { it.uppercaseChar() }, day?.toString(), minute, important, repeats)
+}
+
+private val EVERY_WEEK = TaskRepeat()
+private val LocalDate.sunday: Int get() = dayOfWeek.value % 7 + 1
+private val PLURAL = setOf("segundas", "tercas", "quartas", "quintas", "sextas", "sabados", "domingos", "uteis", "diariamente")
+
+/** "Todo dia 5", "toda segunda", "todo mês": só com uma palavra que diga que repete. */
+private fun again(r: Reader, i: Int, today: LocalDate, undated: Boolean): When? {
+    when (r.t(i)) { "mensalmente" -> return When(i + 1, repeats = TaskRepeat.MONTHLY); "anualmente" -> return When(i + 1, repeats = TaskRepeat.YEARLY); "semanalmente" -> return When(i + 1, repeats = EVERY_WEEK) }
+    val every = r.t(i).let { it.startsWith("tod") || it == "cada" }
+    if (every) {
+        val k = if (r.t(i + 1) in setOf("os", "as")) i + 2 else i + 1
+        when (r.t(k)) {
+            "mes", "meses" -> return When(k + 1, repeats = TaskRepeat.MONTHLY)
+            "ano", "anos" -> return When(k + 1, repeats = TaskRepeat.YEARLY)
+            "semana", "semanas" -> return When(k + 1, repeats = EVERY_WEEK)
+        }
+        if (undated && r.t(k) == "dia" && r.t(k + 1).toIntOrNull() != null) date(r, k, today)?.let {
+            return When(it.to, it.day, repeats = if (it.to > k + 2) TaskRepeat.YEARLY else TaskRepeat.MONTHLY)
+        }
+    }
+    val said = r.days(i) ?: return null
+    if (!every && (i until said.to).none { r.t(it) in PLURAL } || said.days.isEmpty()) return null
+    return When(said.to, repeats = TaskRepeat(said.days))
 }
 
 private fun date(r: Reader, i: Int, today: LocalDate): When? {
