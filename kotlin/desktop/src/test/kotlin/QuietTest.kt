@@ -69,7 +69,7 @@ class QuietTest {
     }
 
     @Test fun `o Windows de verdade obedece`() {
-        assumeTrue(System.getProperty("os.name").startsWith("Windows"))
+        assumeTrue(System.getProperty("os.name") in setOf("Windows 10", "Windows 11"))
         assertTrue(DesktopQuiet(WindowsQuietHours, marker()).works)
         WindowsQuietHours.set(QuietHours.OFF)
         // Várias vezes seguidas, sem pausa: é o que acontece ao pausar e continuar depressa.

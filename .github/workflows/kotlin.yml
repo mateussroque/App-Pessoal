@@ -109,8 +109,17 @@ jobs:
           "Não Perturbe ligado pelo programa montado"
       - uses: actions/upload-artifact@v4
         with: { name: msi, path: kotlin/Prumo.msi }
+  # O Windows de servidor, usado na montagem, atrasa e derruba a peça do Não Perturbe. Aqui é o Windows 11, o mesmo de quem usa.
+  silencio:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: ./gradlew :desktop:test --tests QuietTest --console=plain
   publicar:
-    needs: [testes, android, windows]
+    needs: [testes, android, windows, silencio]
     runs-on: ubuntu-latest
     permissions:
       contents: write
