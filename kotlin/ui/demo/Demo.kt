@@ -18,7 +18,7 @@ fun demoDay(now: Instant, clock: DayClock): AppData {
             if (start.plusSeconds(b.durationMinutes * 60L) <= now && b.title != "Lanche" && ((i + back) % 4 != 0 || back == 0)) {
                 d = d.setStatus(b.id, BlockStatus.DONE, key)
                 if (b.category.hasTimer) d = d.copy(days = d.days + (key to d.log(key).let {
-                    it.copy(sessions = it.sessions + SessionRecord(b.title, b.category, b.durationMinutes, start))
+                    it.copy(sessions = it.sessions + SessionRecord(b.title, b.category, b.durationMinutes, if (b.category == Category.TREINO) start.plusSeconds(70 * 60) else start))
                 }))
             }
         }

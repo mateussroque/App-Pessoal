@@ -127,6 +127,18 @@ public extension AppData {
         }
     }
 
+    /// Desfaz a mudança de dia ou a exclusão destas tarefas. Quem foi concluída nesse meio-tempo continua concluída.
+    mutating func restore(_ before: [WorkTask]) {
+        for task in before {
+            if let i = tasks.firstIndex(where: { $0.id == task.id }) {
+                tasks[i].dueDay = task.dueDay
+                tasks[i].dueMinute = task.dueMinute
+            } else {
+                tasks.append(task)
+            }
+        }
+    }
+
     mutating func addTask(_ title: String, due: DayKey?, _ now: Date) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
@@ -205,6 +217,19 @@ public extension AppData {
         startSession(title: block.title, category: block.category, minutes: block.focusMinutes,
                      blockID: block.id, now, clock)
         session?.plannedSeconds = block.timerSeconds
+    }
+
+    /// Um botão só, fora do app: pausa ou continua o que está valendo, conclui o que já acabou
+    /// ou começa o bloco de agora. Sem nada na hora, começa 25 min de estudo.
+    mutating func quickTimer(_ now: Date, _ clock: DayClock) {
+        guard onboarded else { return }
+        if let s = session {
+            if s.isOver(now), !s.isPaused { endSession(completed: true, now, clock) } else { togglePause(now) }
+        } else if let b = currentBlock(now, clock), b.category.hasTimer {
+            startSession(block: b, now, clock)
+        } else {
+            startSession(title: Category.estudo.label, category: .estudo, minutes: 25, now, clock)
+        }
     }
 
     mutating func togglePause(_ now: Date) {

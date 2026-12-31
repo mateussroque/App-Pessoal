@@ -17,7 +17,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 **Na primeira vez**, o app pergunta o que entra na sua rotina e quando é cada coisa, com um palpite pronto para cada resposta. No fim, mostra o dia montado. Em **Resumo › Rever minha rotina**, a mesma conversa abre com o que você já tem. Quem preferir pode contar o dia falando ou escrevendo.
 
-1. **Manhã:** no horário de acordar, chega um resumo do dia.
+1. **Manhã:** no horário de acordar, chega um resumo do dia. Na segunda, ele conta também como foi a semana: dias bons e tempo de foco.
 2. **Durante o dia:** a Ilha mostra o bloco atual ou o próximo. O lembrete permite iniciar, marcar ou adiar sem abrir o app.
 3. **Em foco:** a Ilha mostra a contagem, com pausar, descanso, +5 min e concluir.
 4. **Ao fim do bloco:** se ficou em aberto, o app pergunta uma vez se você conseguiu. Refeição avisa só na hora.
@@ -36,7 +36,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 | **Hoje** | O que está acontecendo, o que vem depois e o que ficou em aberto. O fio de prumo no topo pende quando algo ficou para trás. |
 | **Tarefas** | Lista por prazo. O **+** abre com o teclado pronto. |
 | **Rotina** | O dia em ordem, com os espaços livres e o que acontece junto. Toque num espaço livre para preencher. |
-| **Resumo** | Últimos 7 dias, tempo de foco, as últimas 4 semanas e ajustes. As 4 semanas mostram quanto de cada bloco você cumpre, e a hora em que costuma começar quando ela foge da marcada. Toque em um dia para ver o que aconteceu e marcar o que esqueceu. |
+| **Resumo** | Últimos 7 dias, tempo de foco, as últimas 4 semanas e ajustes. As 4 semanas mostram quanto de cada bloco você cumpre, e a hora em que costuma começar quando ela foge da marcada; um toque passa o bloco para ela. Toque em um dia para ver o que aconteceu e marcar o que esqueceu. |
 
 - **Barra "agora":** fica em todas as abas, acima delas. Mostra o bloco atual ou o timer, com iniciar, pausar e somar água.
 - **Timer:** abre como uma folha. Arraste para baixo e ele continua na barra e na Ilha.
@@ -76,6 +76,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - A próxima só aparece quando você conclui a atual, sempre em um dia depois de hoje. Quem se atrasou não recebe várias iguais. Desfazer tira a próxima.
 - Todo mês no dia 31 vira o último dia nos meses mais curtos e volta ao 31 depois.
 - Apagar a tarefa aberta encerra a repetição.
+- Apagar, concluir ou mudar de dia mostra **Desfazer** por alguns segundos.
 - **Passar para hoje**, em Atrasadas, traz todas de uma vez. Sem a hora, que já passou. As que se repetem ficam onde estão, para não mudar o dia das próximas; concluir a atrasada já cria a próxima certa.
 
 **Quando o dia muda**

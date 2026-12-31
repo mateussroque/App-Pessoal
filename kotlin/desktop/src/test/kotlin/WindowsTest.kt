@@ -59,7 +59,7 @@ class WindowsTest {
         val startup = WindowsStartup("C:\\Pasta com espaço\\Prumo.exe", "PrumoTeste")
         try {
             startup.turn(true)
-            assertTrue(startup.on)
+            assertTrue(startup.on, "${startup.failure}")
             val saved = com.sun.jna.platform.win32.Advapi32Util.registryGetStringValue(com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER,
                 "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "PrumoTeste")
             assertEquals("\"C:\\Pasta com espaço\\Prumo.exe\" --recolhido", saved)

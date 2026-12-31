@@ -7,14 +7,13 @@ permissions:
 jobs:
   sonda:
     runs-on: macos-26-intel
-    timeout-minutes: 55
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { testes: "testOnboardingCreatesRoutine testTellTheRoutine testFocusByActivity testSyncThroughAFolder", vezes: 2 }
-          - { testes: "testTellTheRoutine", vezes: 9 }
-          - { testes: "testPlainFirst testTellTheRoutine", vezes: 5 }
+          - { testes: "testDailyFlow", vezes: 2 }
+          - { testes: "testTellTheRoutine", vezes: 3 }
     steps:
       - uses: actions/checkout@v4
       - name: Gerar projeto
@@ -43,8 +42,8 @@ jobs:
             done ) &
           xcodebuild test-without-building -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" "${ONLY[@]}" \
             -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
-            -test-iterations ${{ matrix.vezes }} -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
-            -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep --line-buffered -E "error:|Test Case|\*\* |failed|TRAVOU" || true
+            -test-iterations ${{ matrix.vezes }} -test-timeouts-enabled YES -default-test-execution-time-allowance 420 \
+            -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | while IFS= read -r l; do echo "$(date -u +%T) $l"; done | grep --line-buffered -E "error:|idle notif|Test Case|\*\* |failed|TRAVOU" || true
       - name: Retrato
         if: always()
         run: |

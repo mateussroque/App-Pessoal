@@ -103,6 +103,13 @@ fun WorkTask.movable(today: DayKey): Boolean = doneAt == null && repeats == null
 fun AppData.bringForward(today: DayKey): AppData =
     copy(tasks = tasks.map { if (it.movable(today)) it.copy(dueDay = today, dueMinute = null) else it })
 
+/** Desfaz a mudança de dia ou a exclusão destas tarefas. Quem foi concluída nesse meio-tempo continua concluída. */
+fun AppData.restore(before: List<WorkTask>): AppData {
+    val old = before.associateBy { it.id }
+    val here = tasks.map { it.id }.toSet()
+    return copy(tasks = tasks.map { t -> old[t.id]?.let { t.copy(dueDay = it.dueDay, dueMinute = it.dueMinute) } ?: t } + before.filter { it.id !in here })
+}
+
 fun AppData.addTask(title: String, due: DayKey?, now: Instant): AppData {
     val t = title.trim()
     return if (t.isEmpty()) this else copy(tasks = tasks + WorkTask(title = t, dueDay = due, createdAt = now))
@@ -175,6 +182,17 @@ fun AppData.startSession(
 
 fun AppData.startSession(block: RoutineBlock, now: Instant, clock: DayClock): AppData =
     startSession(block.title, block.category, block.focusMinutes, now, clock, block.id).let { d -> d.copy(session = d.session!!.copy(plannedSeconds = block.timerSeconds)) }
+
+/**
+ * Um botão só, fora do app: pausa ou continua o que está valendo, conclui o que já acabou
+ * ou começa o bloco de agora. Sem nada na hora, começa 25 min de estudo.
+ */
+fun AppData.quickTimer(now: Instant, clock: DayClock): AppData {
+    if (!onboarded) return this
+    session?.let { return if (it.isOver(now) && !it.isPaused) endSession(true, now, clock) else togglePause(now) }
+    val block = currentBlock(now, clock)?.takeIf { it.category.hasTimer }
+    return if (block != null) startSession(block, now, clock) else startSession(Category.ESTUDO.label, Category.ESTUDO, 25, now, clock)
+}
 
 fun AppData.togglePause(now: Instant): AppData {
     val s = session ?: return this

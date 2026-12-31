@@ -108,6 +108,7 @@ class TelasTest {
             s.apply { _, _ -> copy(blocks = blocks.map { if (it.title == "Treino") it.copy(startMinute = 1020) else it }) }
             r.sheet = Sheet.Settings(SettingsPage.MONTH)
         }
+        shot("mes-ritmo", height = 2000) { _, r -> r.sheet = Sheet.Settings(SettingsPage.MONTH) }
         val home = File.createTempFile("nuvem", "").apply { delete(); mkdirs() }
         shot("sincronizar", prepare = syncing(home, on = false))
         shot("sincronizando", prepare = syncing(home, on = true))

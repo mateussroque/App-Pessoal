@@ -10,6 +10,34 @@ struct RotinaWidgets: WidgetBundle {
         WaterWidget()
         TasksWidget()
         RotinaLiveActivity()
+        if #available(iOS 18, *) {
+            WaterControl()
+            TimerControl()
+        }
+    }
+}
+
+// Central de Controle, os dois botões da tela bloqueada e o botão de Ação.
+
+@available(iOS 18, *)
+struct WaterControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "controle-agua") {
+            ControlWidgetButton(action: LogWaterIntent()) { Label("Beber água", systemImage: "drop.fill") }.tint(.agua)
+        }
+        .displayName("Beber água")
+        .description("Soma um copo à meta de hoje.")
+    }
+}
+
+@available(iOS 18, *)
+struct TimerControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "controle-timer") {
+            ControlWidgetButton(action: QuickTimerIntent()) { Label("Timer", systemImage: "timer") }.tint(.prumo)
+        }
+        .displayName("Timer")
+        .description("Começa o bloco de agora, pausa e continua.")
     }
 }
 

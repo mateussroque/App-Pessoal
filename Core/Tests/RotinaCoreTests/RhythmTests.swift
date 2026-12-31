@@ -27,6 +27,16 @@ final class RhythmTests: XCTestCase {
         let now = clock.date(today, minute: 600)
         XCTAssertEqual(d.rhythm(now, clock).map { "\($0.block.title) \($0.done)/\($0.planned) \($0.usual.map(String.init) ?? "null")" }, ["Treino 3/8 1150", "Estudo 7/8 null"])
         XCTAssertEqual([d.focusMinutes(weeksAgo: 0, now, clock), d.focusMinutes(weeksAgo: 1, now, clock)], [160, 0])
+
+        // Na segunda, o bom dia conta a semana que passou; antes de existir o domingo, não promete nada.
+        for back in 1...7 { d.addWater(2000, clock.date(clock.adding(-back, to: today), minute: 720), clock) }
+        func morning(_ at: Date, _ day: DayKey) -> String? { ReminderPlanner.plan(d, clock, now: at).first { $0.kind == .morning && $0.day == day }?.body }
+        let monday = "3 blocos. Primeiro: Yoga, 07:00. Na semana passada: 3 dias bons e 2 h 40 min de foco."
+        XCTAssertEqual(morning(clock.date(today, minute: 300), today), monday)
+        XCTAssertEqual(morning(clock.date(clock.adding(-1, to: today), minute: 1300), today), monday)
+        let next = clock.adding(7, to: today)
+        XCTAssertFalse(morning(clock.date(clock.adding(-1, to: next), minute: 300), next)?.contains("semana") ?? false)
+
         d.blocks[0].startMinute = 1155
         XCTAssertNil(d.rhythm(now, clock).first?.usual)
     }

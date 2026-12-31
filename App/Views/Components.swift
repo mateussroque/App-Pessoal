@@ -83,6 +83,45 @@ struct AddButton: View {
     }
 }
 
+/// "Tarefa apagada · Desfazer", na altura do polegar. Fica alguns segundos.
+struct UndoPill: View {
+    @Environment(Router.self) private var router
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    var body: some View {
+        if let undo = router.undo {
+            Button { undo.action(); router.undo = nil } label: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { Text(undo.text).foregroundStyle(.primary); Text("Desfazer").fontWeight(.semibold) }
+                    Text("Desfazer").fontWeight(.semibold)
+                }
+                .font(.subheadline).lineLimit(1).frame(minHeight: 28)
+            }
+            .secondaryAction()
+            .accessibilityLabel("Desfazer: \(undo.text)")
+            .transition(.opacity)
+            .task(id: undo.id) {
+                try? await Task.sleep(for: .seconds(voiceOver ? 30 : 8))
+                if !Task.isCancelled, router.undo?.id == undo.id { withAnimation { router.undo = nil } }
+            }
+        }
+    }
+}
+
+private struct UndoInset: ViewModifier {
+    @Environment(Store.self) private var store
+    @Environment(Router.self) private var router
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, alignment: store.data.settings.leftHanded ? .leading : .trailing, spacing: 0) {
+            UndoPill().padding(.horizontal, 20).padding(.bottom, router.undo == nil ? 0 : 12)
+        }
+    }
+}
+
+extension View {
+    /// Lugar do "Desfazer" nas telas sem botão "+".
+    func undoInset() -> some View { modifier(UndoInset()) }
+}
+
 // MARK: Peças
 
 struct Ring: View {
@@ -145,6 +184,11 @@ struct CheckButton: View {
         .sensoryFeedback(.success, trigger: done) { _, new in new }
         .accessibilityLabel(done ? "Desmarcar \(label)" : "Marcar \(label)")
     }
+}
+
+extension View {
+    /// Fundo liso: no translúcido, a tela de trás vira manchas sob o texto da folha.
+    func solidSheet() -> some View { presentationBackground(Color(.systemGroupedBackground)) }
 }
 
 /// Quantidades prontas num menu, em vez de vários toques no "+".

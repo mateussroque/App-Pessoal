@@ -26,5 +26,14 @@ class RitmoTest {
         assertEquals(listOf("Treino 3/8 1150", "Estudo 7/8 null"), d.rhythm(now, clock).map { "${it.block.title} ${it.done}/${it.planned} ${it.usual}" })
         assertEquals(null, d.copy(blocks = d.blocks.map { if (it.id == gym.id) it.copy(startMinute = 1155) else it }).rhythm(now, clock).first().usual)
         assertEquals(listOf(160, 0), listOf(d.focusMinutes(0, now, clock), d.focusMinutes(1, now, clock)))
+
+        // Na segunda, o bom dia conta a semana que passou; antes de existir o domingo, não promete nada.
+        for (back in 1..7) d = d.addWater(2000, clock.date(clock.adding(-back, today), 720), clock)
+        fun morning(at: java.time.Instant, day: DayKey) = ReminderPlanner.plan(d, clock, at).firstOrNull { it.kind == PlannedNotification.Kind.MORNING && it.day == day }?.body
+        val monday = "3 blocos. Primeiro: Yoga, 07:00. Na semana passada: 3 dias bons e 2 h 40 min de foco."
+        assertEquals(monday, morning(clock.date(today, 300), today))
+        assertEquals(monday, morning(clock.date(clock.adding(-1, today), 1300), today))
+        val next = clock.adding(7, today)
+        assertEquals(false, morning(clock.date(clock.adding(-1, next), 300), next).orEmpty().contains("semana"))
     }
 }

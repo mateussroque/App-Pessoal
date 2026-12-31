@@ -44,6 +44,7 @@ import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.bringForward
 import app.pessoal.rotina.core.movable
+import app.pessoal.rotina.core.restore
 import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.hearTask
 import app.pessoal.rotina.core.freeMinute
@@ -79,11 +80,9 @@ fun TasksScreen(inner: PaddingValues) {
             if (list.isNotEmpty()) Section(title) {
                 list.forEachIndexed { i, t -> key(t.id) { TaskRow(t, i, count) } }
                 if (late.isNotEmpty()) Cell(count - 1, count, onClick = {
-                    val before = store.data.tasks
                     store.apply { now, clock -> bringForward(clock.key(now)) }
-                    // Desfaz só o que mudou aqui: outra tarefa pode ter sido marcada nesse meio-tempo.
                     router.say(if (late.size == 1) "Passou para hoje." else "${late.size} tarefas passaram para hoje.") {
-                        store.apply { _, _ -> copy(tasks = tasks.map { t -> before.firstOrNull { it.id == t.id && t.id in late.map(WorkTask::id) }?.let { t.copy(dueDay = it.dueDay, dueMinute = it.dueMinute) } ?: t }) }
+                        store.apply { _, _ -> restore(late) }
                     }
                 }) { Text("Passar para hoje", style = type.titleMedium, color = colors.primary) }
             }
@@ -260,7 +259,7 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
             Cell(if (movable) 1 else 0, if (movable) 2 else 1, onClick = {
                 store.apply { _, _ -> copy(tasks = tasks.filter { it.id != original.id }) }
                 onClose()
-                router.say("Tarefa apagada.") { store.apply { _, _ -> copy(tasks = tasks + original) } }
+                router.say("Tarefa apagada.") { store.apply { _, _ -> restore(listOf(original)) } }
             }) {
                 Icon(Icons.Delete, null, tint = colors.error)
                 Text("Apagar tarefa", style = type.bodyLarge, color = colors.error)

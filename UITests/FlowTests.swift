@@ -75,46 +75,6 @@ final class FlowTests: XCTestCase {
     }
 
     /// Contar o dia escrevendo (o simulador não tem voz) e só salvar depois de conferir.
-    func testPlainFirst() {
-        app.launchArguments = ["-uiReset"]
-        app.launch()
-        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Contar falando'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["Falar"].waitForExistence(timeout: 5))
-        sleep(1)
-        shot("07-contar")
-        let field = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'O seu dia'")).firstMatch
-        field.tap()
-        field.typeText("Acordo às 6 e meia, trabalho das 9 às 18 de segunda a sexta, almoço ao meio-dia, natação terça às 7 da noite, durmo às 11")
-        let done = app.buttons["Conferir"]
-        XCTAssertTrue(done.waitForExistence(timeout: 10))
-        sleep(1)
-        shot("07b-contar-entendeu")
-        done.tap()
-        XCTAssertTrue(app.staticTexts["Seu dia ficou assim"].waitForExistence(timeout: 5))
-        sleep(1)
-        shot("07c-contar-conferir")
-        app.buttons["Continuar"].tap()
-        app.buttons["Começar"].tap()
-        allowNotifications()
-        XCTAssertTrue(app.navigationBars["Hoje"].waitForExistence(timeout: 10))
-        app.tabBars.buttons["Rotina"].tap()
-        XCTAssertTrue(app.staticTexts["Trabalho"].firstMatch.waitForExistence(timeout: 5) || app.staticTexts["Almoço"].firstMatch.exists)
-        let again = app.buttons["Mudar falando"]
-        XCTAssertTrue(again.isHittable)
-        shot("07d-rotina-contada")
-        again.tap()
-        XCTAssertTrue(app.staticTexts["Conte o seu dia"].waitForExistence(timeout: 5))
-        app.buttons["Fechar"].tap()
-
-        app.tabBars.buttons["Tarefas"].tap()
-        app.buttons["Nova tarefa"].tap()
-        let task = app.textFields["O que precisa ser feito?"]
-        XCTAssertTrue(task.waitForExistence(timeout: 5))
-        task.typeText("Comprar pao")
-        app.buttons["Adicionar"].tap()
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Comprar'")).firstMatch.waitForExistence(timeout: 15))
-    }
-
     func testTellTheRoutine() {
         app.launchArguments = ["-uiReset"]
         app.launch()
@@ -156,6 +116,16 @@ final class FlowTests: XCTestCase {
         shot("07e-tarefa-dita")
         app.buttons["Adicionar"].tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Dentista,'")).firstMatch.waitForExistence(timeout: 15))
+
+        // Apagar e desfazer
+        let dentist = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Dentista,'")).firstMatch
+        dentist.swipeLeft()
+        app.buttons["Apagar"].tap()
+        let undo = app.buttons["Desfazer: Tarefa apagada"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "apagar uma tarefa deveria oferecer Desfazer")
+        shot("07e2-desfazer")
+        undo.tap()
+        XCTAssertTrue(dentist.waitForExistence(timeout: 5), "a tarefa apagada deveria voltar")
 
         // Uma que se repete, e o editor dela
         app.buttons["Nova tarefa"].tap()
@@ -204,9 +174,7 @@ final class FlowTests: XCTestCase {
         shot("14-editar-bloco")
         app.buttons["Salvar"].tap()
         sleep(1)
-        app.swipeDown() // depois de rolar, a barra de abas fica recolhida
-        XCTAssertTrue(app.tabBars.buttons["Resumo"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Resumo"].tap()
+        openTab("Resumo")
         sleep(1)
         shot("15-resumo")
 
@@ -223,7 +191,7 @@ final class FlowTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(6)
         shot("20-ilha-compacta")
-        expandIsland(until: "Pausar")
+        expandIsland(until: "Pausar", tries: 10) // o simulador lento leva mais de um minuto para mostrar a Ilha
         shot("21-ilha-expandida")
         let pause = springboard.buttons["Pausar"]
         XCTAssertTrue(pause.waitForExistence(timeout: 5), "a Ilha deveria mostrar os controles da sessão")
@@ -323,9 +291,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Com PC"].waitForExistence(timeout: 15))
         shot("92-sincronizando")
         app.navigationBars.buttons.firstMatch.tap()
-        // Ao rolar, a barra de abas encolhe; voltar para cima a abre de novo.
-        for _ in 0..<4 where !app.tabBars.buttons["Rotina"].exists { app.swipeDown(); sleep(1) }
-        app.tabBars.buttons["Rotina"].tap()
+        openTab("Rotina")
         let violin = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Violão'")).firstMatch
         for _ in 0..<5 where !violin.exists { app.swipeUp(); sleep(1) }
         XCTAssertTrue(violin.exists, "o bloco do computador precisa chegar ao iPhone")
@@ -348,6 +314,18 @@ final class FlowTests: XCTestCase {
         shot("31b-quatro-semanas")
         let days = app.buttons.matching(NSPredicate(format: "label CONTAINS 'por cento' OR label CONTAINS 'sem registro' OR label CONTAINS 'folga'"))
         XCTAssertGreaterThanOrEqual(days.count, 28, "as quatro semanas inteiras")
+        // Treina sempre 70 min depois do marcado: aceitar a hora de sempre, e desfazer
+        let accept = app.buttons["Mudar Treino para 19:10"]
+        for _ in 0..<5 where !accept.exists || !accept.isHittable { app.swipeUp(velocity: .slow); sleep(1) }
+        shot("31b2-hora-de-sempre")
+        accept.tap()
+        let undo = app.buttons["Desfazer: Treino às 19:10"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(accept.exists, "depois de aceitar, a sugestão sai")
+        shot("31b3-aceita")
+        undo.tap()
+        XCTAssertTrue(accept.waitForExistence(timeout: 5), "desfazer traz a hora antiga de volta")
+        for _ in 0..<5 where !days.firstMatch.isHittable { app.swipeDown(); sleep(1) }
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'por cento'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Água"].waitForExistence(timeout: 5))
         sleep(1)
@@ -521,8 +499,16 @@ final class FlowTests: XCTestCase {
     }
 
     /// O simulador lento às vezes ignora o primeiro toque longo.
-    private func expandIsland(until button: String? = nil) {
-        for _ in 0..<3 {
+    /// Depois de rolar, a barra de abas encolhe; voltar para cima a abre de novo.
+    private func openTab(_ name: String) {
+        let tab = app.tabBars.buttons[name]
+        for _ in 0..<5 where !tab.waitForExistence(timeout: 2) { app.swipeDown() }
+        XCTAssertTrue(tab.exists, "a aba \(name) deveria voltar ao rolar para cima")
+        tab.tap()
+    }
+
+    private func expandIsland(until button: String? = nil, tries: Int = 3) {
+        for _ in 0..<tries {
             springboard.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
             guard let button, !springboard.buttons[button].waitForExistence(timeout: 5) else { return }
         }

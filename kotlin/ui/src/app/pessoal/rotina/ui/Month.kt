@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ import app.pessoal.rotina.core.kgText
 import app.pessoal.rotina.core.loadProgress
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.rhythm
+import app.pessoal.rotina.core.saveBlock
 import app.pessoal.rotina.core.score
 
 /** Um quadrinho do histórico: com registro, abre o dia. */
@@ -118,7 +121,14 @@ fun MonthPage() {
                     Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(accents.of(r.block.category).copy(alpha = .2f))) {
                         Box(Modifier.fillMaxWidth(r.done.toFloat() / r.planned).height(6.dp).clip(CircleShape).background(accents.of(r.block.category)))
                     }
-                    r.usual?.let { Text("Marcado às ${hhmm(r.block.startMinute)}, você costuma começar às ${hhmm(it)}", style = type.bodyMedium, color = colors.tertiary) }
+                    r.usual?.let { usual ->
+                        Text("Marcado às ${hhmm(r.block.startMinute)}, você costuma começar às ${hhmm(usual)}", style = type.bodyMedium, color = colors.tertiary)
+                        // Aceita a hora de sempre, em todos os dias do bloco.
+                        FilledTonalButton({
+                            store.apply { now, clock -> saveBlock(r.block.copy(startMinute = usual), null, now, clock) }
+                            router.say("${r.block.title} às ${hhmm(usual)}.") { store.apply { now, clock -> saveBlock(r.block, null, now, clock) } }
+                        }, Modifier.heightIn(min = 48.dp)) { Text("Mudar para ${hhmm(usual)}") }
+                    }
                 }
             }
         }

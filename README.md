@@ -32,6 +32,7 @@ Achou um problema? [Abra uma issue](https://github.com/mateussroque/App-Pessoal/
 - **Notificações:** marcar, adiar ou iniciar direto no aviso; o que já foi feito não toca
 - **Água:** um toque por copo, com lembrete contado a partir do último
 - **Widgets** do que vem agora, da água e das tarefas no iPhone e no Android; **Siri e Atalhos** no iPhone
+- **Água e timer a um toque** na Central de Controle do iPhone (iOS 18 ou superior), que também servem na tela bloqueada e no botão de Ação, e nas Configurações rápidas do Android
 - **Vários aparelhos:** opcional, por uma pasta da sua própria nuvem
 - **Privacidade:** sem login e sem servidor; os dados ficam no aparelho e, se você quiser, na sua nuvem
 

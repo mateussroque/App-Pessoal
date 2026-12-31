@@ -241,10 +241,17 @@ class CoreTest {
     @Test fun `atrasadas passam para hoje`() {
         val yesterday = clock.adding(-1, day)
         val tomorrow = clock.adding(1, day)
-        val d = AppData(tasks = listOf(WorkTask(title = "Atrasada", dueDay = yesterday, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Feita", dueDay = yesterday, doneAt = at(8), createdAt = at(8)),
-            WorkTask(title = "Amanhã", dueDay = tomorrow, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Sem data", createdAt = at(8)))).bringForward(day)
+        val before = AppData(tasks = listOf(WorkTask(title = "Atrasada", dueDay = yesterday, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Feita", dueDay = yesterday, doneAt = at(8), createdAt = at(8)),
+            WorkTask(title = "Amanhã", dueDay = tomorrow, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Sem data", createdAt = at(8))))
+        val d = before.bringForward(day)
         assertEquals(listOf(day, yesterday, tomorrow, null), d.tasks.map { it.dueDay })
         assertEquals(listOf(null, null, 600, null), d.tasks.map { it.dueMinute })
+
+        val finished = d.tasks[0].copy(doneAt = at(9))
+        val back = d.copy(tasks = listOf(finished) + d.tasks.drop(1)).restore(listOf(before.tasks[0]))
+        assertEquals(before.tasks[0].copy(doneAt = at(9)), back.tasks[0], "concluir nesse meio-tempo continua valendo")
+        val gone = back.tasks.last()
+        assertEquals(back.tasks, back.copy(tasks = back.tasks.dropLast(1)).restore(listOf(gone)).restore(listOf(gone)).tasks, "a apagada volta uma vez só")
 
         val rent = WorkTask(title = "Aluguel", dueDay = yesterday, dueMinute = 480, createdAt = at(8), repeats = TaskRepeat(months = 1))
         assertEquals(listOf(rent), AppData(tasks = listOf(rent)).bringForward(day).tasks, "a repetida guarda o dia do mês e a hora")
@@ -505,6 +512,24 @@ class CoreTest {
         assertEquals(d, appDataFromJson(d.toJson()))
         assertTrue("\"calls\":\"starred\"" in d.toJson(), "mesmo formato do iPhone")
         assertEquals(mapOf("estudo" to QuietRule()), d.deleteActivity("p").quiet)
+    }
+
+    @Test fun `timer de um botao so`() {
+        assertEquals(null, AppData().quickTimer(at(10), clock).session, "antes de montar a rotina, nada")
+        val b = RoutineBlock(title = "Treino", category = Category.TREINO, startMinute = 600, durationMinutes = 60)
+        val meal = RoutineBlock(title = "Almoço", category = Category.REFEICAO, startMinute = 720, durationMinutes = 30)
+        var d = AppData(onboarded = true, blocks = listOf(b, meal)).quickTimer(at(10, 5), clock)
+        assertEquals(b.id, d.session?.blockID, "o bloco de agora")
+        d = d.quickTimer(at(10, 15), clock)
+        assertEquals(true, d.session?.isPaused)
+        d = d.quickTimer(at(10, 20), clock)
+        assertEquals(false, d.session?.isPaused)
+        d = d.quickTimer(at(11, 30), clock)
+        assertEquals(null, d.session, "o que já acabou se conclui")
+        assertEquals(BlockStatus.DONE, d.status(b.id, day))
+        d = d.quickTimer(at(12, 10), clock)
+        assertEquals("Estudo", d.session?.title, "refeição não tem timer: foco livre")
+        assertEquals(null, d.session?.blockID)
     }
     // endregion
 }

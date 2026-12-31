@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TasksView: View {
     @Environment(Store.self) private var store
+    @Environment(Router.self) private var router
     @State private var adding = false
 
     var body: some View {
@@ -25,7 +26,12 @@ struct TasksView: View {
             }
             .navigationTitle("Tarefas")
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                AddButton(label: "Nova tarefa") { adding = true }.padding(.horizontal, 20).padding(.bottom, 12)
+                HStack(spacing: 0) {
+                    if !store.data.settings.leftHanded { UndoPill().layoutPriority(1) }
+                    AddButton(label: "Nova tarefa") { adding = true }
+                    if store.data.settings.leftHanded { UndoPill().layoutPriority(1) }
+                }
+                .padding(.horizontal, 20).padding(.bottom, 12)
             }
             .nowBarInset()
         }
@@ -36,8 +42,12 @@ struct TasksView: View {
         if !list.isEmpty {
             Section("Atrasadas") {
                 ForEach(list) { TaskRow(task: $0) }
-                if !store.data.movable(store.today).isEmpty {
-                    Button("Passar para hoje", systemImage: "arrow.uturn.forward") { store.apply { d, now, clock in d.bringForward(clock.key(for: now)) } }
+                let late = store.data.movable(store.today)
+                if !late.isEmpty {
+                    Button("Passar para hoje", systemImage: "arrow.uturn.forward") {
+                        store.apply { d, now, clock in d.bringForward(clock.key(for: now)) }
+                        router.offerUndo(late.count == 1 ? "Passou para hoje" : "\(late.count) passaram para hoje") { store.apply { d, _, _ in d.restore(late) } }
+                    }
                         .frame(minHeight: 44)
                 }
             }
@@ -114,6 +124,7 @@ private struct QuickTask: View {
         .onAppear { typing = true }
         .sensoryFeedback(.success, trigger: added)
         .presentationDetents([.height(280)])
+        .solidSheet()
         .presentationDragIndicator(.visible)
     }
 
@@ -140,6 +151,7 @@ private struct QuickTask: View {
 
 struct TaskRow: View {
     @Environment(Store.self) private var store
+    @Environment(Router.self) private var router
     @State private var editing = false
     var task: WorkTask
     /// Falso quando o título da seção já diz o dia.
@@ -162,16 +174,22 @@ struct TaskRow: View {
             .buttonStyle(.plain)
         } target: {
             CheckButton(label: task.title, done: task.doneAt != nil, color: .prumo) {
-                store.apply { d, now, clock in d.setTask(task.id, done: task.doneAt == nil, now, clock) }
+                let finishing = task.doneAt == nil
+                store.apply { d, now, clock in d.setTask(task.id, done: finishing, now, clock) }
+                if finishing { router.offerUndo("Concluída") { store.apply { d, now, clock in d.setTask(task.id, done: false, now, clock) } } } else { router.undo = nil }
             }
         }
         .swipeActions(edge: .trailing) {
-            Button("Apagar", role: .destructive) { store.apply { d, _, _ in d.tasks.removeAll { $0.id == task.id } } }
+            Button("Apagar", role: .destructive) {
+                store.apply { d, _, _ in d.tasks.removeAll { $0.id == task.id } }
+                router.offerUndo("Tarefa apagada") { store.apply { d, _, _ in d.restore([task]) } }
+            }
             if task.doneAt == nil {
                 Button("Amanhã") {
                     store.apply { d, now, clock in
                         if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i].dueDay = clock.adding(1, to: clock.key(for: now)) }
                     }
+                    router.offerUndo("Passou para amanhã") { store.apply { d, _, _ in d.restore([task]) } }
                 }.tint(.orange)
             }
         }
@@ -257,6 +275,7 @@ struct TaskEditor: View {
         }
         .interactiveDismissDisabled(task != original)
         .presentationDetents([.medium, .large])
+        .solidSheet()
         .presentationDragIndicator(.visible)
     }
 }

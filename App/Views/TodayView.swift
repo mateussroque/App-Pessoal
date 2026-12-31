@@ -42,6 +42,7 @@ struct TodayView: View {
                 }
                 .animation(.snappy, value: store.data.days)
                 .navigationTitle("Hoje")
+                .undoInset()
                 .nowBarInset()
             }
         }
