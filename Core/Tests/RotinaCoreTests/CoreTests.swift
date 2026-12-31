@@ -529,4 +529,16 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(s.water(at(9).addingTimeInterval(86_400), clock), 0)
         XCTAssertEqual(s.upcoming(at(12)).count, 1, "sobra só o de amanhã")
     }
+
+    func testSnapshotTasks() throws {
+        var d = base()
+        let today = clock.key(for: at(9)), tomorrow = clock.adding(1, to: today)
+        d.tasks = [WorkTask(title: "Amanhã", dueDay: tomorrow, createdAt: at(8)), WorkTask(title: "Hoje", dueDay: today, createdAt: at(8)), WorkTask(title: "Sem data", createdAt: at(8))]
+        let s = WidgetSnapshot(d, clock, now: at(9))
+        XCTAssertEqual(s.openTasks(at(9), clock).map(\.title), ["Hoje"])
+        XCTAssertEqual(s.openTasks(at(9).addingTimeInterval(86_400), clock).map(\.title), ["Hoje", "Amanhã"])
+        var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as! [String: Any]
+        old["tasks"] = nil
+        XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: old)).openTasks(at(9), clock), [])
+    }
 }

@@ -73,6 +73,7 @@ struct RotinaApp: App {
     private func open(_ url: URL) {
         switch url.host() {
         case "foco": Router.shared.sheet = .focus
+        case "tarefas": Router.shared.tab = .tarefas
         case "atalho": FocusMode.shared.answered(url.lastPathComponent)
         case "iniciar":
             // Da Ilha, quando a atividade liga o Foco: só com o app aberto o iOS deixa chamar o atalho.

@@ -25,6 +25,7 @@ import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.postpone
 import app.pessoal.rotina.core.status
+import app.pessoal.rotina.core.tasksForToday
 import app.pessoal.rotina.ui.SessionAction
 import app.pessoal.rotina.ui.Store
 import app.pessoal.rotina.ui.demoDay
@@ -221,6 +222,15 @@ class AndroidTest {
         shot("widget-agora", 330, 72, Widgets.nowViews(app, store.data, store.clock, Instant.now()))
         val water = shot("widget-agua", 160, 160, Widgets.waterViews(app, store.data, store.clock, Instant.now()))
         assertEquals("+250 ml", water.findViewById<TextView>(R.id.add).text.toString())
+
+        val open = store.data.tasksForToday(store.today)
+        val tasks = shot("widget-tarefas", 330, 160, Widgets.taskViews(app, store.data, store.clock, Instant.now(), 160))
+        val list = tasks.findViewById<ViewGroup>(R.id.list)
+        assertEquals(open.take(2).map { it.title }, (0 until list.childCount).map { list.getChildAt(it).findViewById<TextView>(R.id.name).text.toString() })
+        list.getChildAt(0).performClick()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertNotNull("concluída pelo widget", store.data.tasks.first { it.id == open[0].id }.doneAt)
+        shot("widget-tarefas-vazio", 330, 160, Widgets.taskViews(app, AppData(onboarded = true), store.clock, Instant.now(), 160))
     }
     // endregion
 }

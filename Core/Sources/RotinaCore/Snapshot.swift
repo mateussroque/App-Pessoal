@@ -9,7 +9,16 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         public var start: Date
         public var end: Date
     }
+    public struct Task: Codable, Equatable, Sendable, Identifiable {
+        public var id: UUID
+        public var title: String
+        public var important: Bool
+        public var due: DayKey
+        public var minute: Int?
+    }
     public var day: DayKey
+    /// Em aberto até amanhã. Opcional: o recorte gravado por uma versão anterior não tem.
+    public var tasks: [Task]?
     public var items: [Item]
     public var waterMl: Int
     public var waterGoalMl: Int
@@ -21,6 +30,10 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         waterGoalMl = data.settings.waterGoalMl
         cupMl = data.settings.cupMl
         items = []
+        let today = day
+        tasks = data.tasksForToday(clock.adding(1, to: today)).map {
+            Task(id: $0.id, title: $0.title, important: $0.important, due: $0.dueDay ?? today, minute: $0.dueMinute)
+        }
         for key in [day, clock.adding(1, to: day)] {
             items += data.blocks(on: key, clock).filter { data.status($0.id, on: key) == nil }.map {
                 let start = clock.date(key, minute: $0.startMinute)
@@ -36,6 +49,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public func missed(_ date: Date, _ clock: DayClock) -> Int {
         items.filter { $0.end <= date && clock.key(for: $0.start) == clock.key(for: date) }.count
     }
+    /// Tarefas de hoje e atrasadas, na mesma ordem do app.
+    public func openTasks(_ date: Date, _ clock: DayClock) -> [Task] { (tasks ?? []).filter { $0.due <= clock.key(for: date) } }
     /// O recorte cobre hoje e amanhã. Depois disso não há o que afirmar sem abrir o app.
     public func isExpired(_ date: Date, _ clock: DayClock) -> Bool { clock.key(for: date) > clock.adding(1, to: day) }
     /// A água zera sozinha na virada do dia, mesmo sem abrir o app.

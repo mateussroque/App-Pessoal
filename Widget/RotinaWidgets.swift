@@ -8,6 +8,7 @@ struct RotinaWidgets: WidgetBundle {
     var body: some Widget {
         NowWidget()
         WaterWidget()
+        TasksWidget()
         RotinaLiveActivity()
     }
 }
@@ -121,6 +122,64 @@ private struct WaterLine: View {
             Button(intent: LogWaterIntent()) { Image(systemName: "drop.fill").font(.caption) }.tint(.agua)
                 .accessibilityLabel("Registrar um copo de água")
         }
+    }
+}
+
+struct TasksWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "tarefas", provider: SnapshotProvider()) { TasksWidgetView(entry: $0).containerBackground(.background, for: .widget) }
+            .configurationDisplayName("Tarefas de hoje")
+            .description("Toque para concluir.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+    }
+}
+
+struct TasksWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    var entry: SnapshotEntry
+
+    var body: some View {
+        Group {
+            if let s = entry.snapshot, !s.isExpired(entry.date, DayClock()) {
+                content(s.openTasks(entry.date, DayClock()))
+            } else { OpenApp() }
+        }
+        .widgetURL(URL(string: "rotinapessoal://tarefas"))
+    }
+
+    @ViewBuilder private func content(_ tasks: [WidgetSnapshot.Task]) -> some View {
+        if family == .accessoryRectangular {
+            VStack(alignment: .leading) {
+                Text(tasks.isEmpty ? "Nenhuma tarefa hoje" : tasks.count == 1 ? "1 tarefa hoje" : "\(tasks.count) tarefas hoje").font(.headline)
+                ForEach(tasks.prefix(2)) { Text($0.title).font(.caption).lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else if tasks.isEmpty {
+            Label("Nenhuma tarefa hoje", systemImage: "checkmark.seal.fill").font(.headline)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Tarefas de hoje").font(.caption.bold()).foregroundStyle(.secondary)
+                    Spacer(minLength: 2)
+                    if tasks.count > 3 { Text("+\(tasks.count - 3)").font(.caption.bold()).foregroundStyle(.secondary) }
+                }
+                ForEach(tasks.prefix(3)) { row($0).frame(maxHeight: .infinity) }
+            }
+        }
+    }
+
+    private func row(_ t: WidgetSnapshot.Task) -> some View {
+        Button(intent: CompleteBlockIntent(t.id.uuidString)) {
+            HStack(spacing: 8) {
+                Image(systemName: "circle").font(.title3).foregroundStyle(t.important ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                Text(t.title).font(.subheadline).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                if family == .systemMedium, let m = t.minute { Text(hhmm(m)).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Concluir \(t.title)")
     }
 }
 
