@@ -44,6 +44,16 @@ class WindowsTest {
         store.session(SessionAction.FINISH)
     }
 
+    @Test fun `a janelinha do timer fica ligada ate a pessoa desligar`() {
+        val file = File.createTempFile("prumo", "").apply { delete() }
+        val mini = FileSwitch(file)
+        assertTrue(mini.on)
+        mini.turn(false)
+        assertFalse(mini.on); assertFalse(FileSwitch(file).on, "continua desligada ao abrir de novo")
+        mini.turn(true)
+        assertTrue(FileSwitch(file).on)
+    }
+
     @Test fun `abrir com o Windows de verdade`() {
         assumeTrue(System.getProperty("os.name").startsWith("Windows"))
         val startup = WindowsStartup("C:\\Pasta com espaço\\Prumo.exe", "PrumoTeste")

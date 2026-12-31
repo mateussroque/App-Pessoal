@@ -24,7 +24,9 @@ Cada aparelho guarda os próprios dados. Para levar tudo de um para outro, use *
 2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações › Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura paga.
 3. Abra o **Prumo** pelo menu Iniciar.
 
-Os avisos só chegam com o Prumo aberto. Ao fechar a janela, ele continua ao lado do relógio. Para não depender de lembrar, ligue **Resumo › Abrir com o Windows e atalhos › Abrir com o Windows**. A mesma tela mostra os atalhos do teclado.
+Os avisos só chegam com o Prumo aberto. Ao fechar a janela, ele continua ao lado do relógio. Para não depender de lembrar, ligue **Resumo › No computador › Abrir com o Windows**. A mesma tela mostra os atalhos do teclado.
+
+Com um timer ligado e o Prumo fechado ou minimizado, a contagem fica numa janelinha por cima dos outros programas. Arraste para mudar de lugar, clique para abrir o timer. Dá para desligar em **No computador › Timer sempre à vista**.
 
 ## Para quem mantém o projeto: a chave do Android
 

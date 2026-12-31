@@ -2,12 +2,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.pessoal.rotina.core.APP_NAME
-import app.pessoal.rotina.ui.Startup
+import app.pessoal.rotina.ui.Switch
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER
 
 /** Abre com o Windows, só para esta pessoa e só se ela ligar. É a mesma lista de Configurações › Aplicativos › Inicialização. */
-class WindowsStartup(private val app: String, private val name: String = APP_NAME) : Startup {
+class WindowsStartup(private val app: String, private val name: String = APP_NAME) : Switch {
     override var on by mutableStateOf(read())
         private set
 

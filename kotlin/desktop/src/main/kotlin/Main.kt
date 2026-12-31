@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -21,6 +22,7 @@ import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.TrayState
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberWindowState
@@ -40,8 +42,8 @@ import app.pessoal.rotina.ui.PrumoApp
 import app.pessoal.rotina.ui.PrumoTheme
 import app.pessoal.rotina.ui.Router
 import app.pessoal.rotina.ui.SessionAction
-import app.pessoal.rotina.ui.Startup
 import app.pessoal.rotina.ui.Store
+import app.pessoal.rotina.ui.Switch
 import app.pessoal.rotina.ui.Sync
 import app.pessoal.rotina.ui.DiskFolder
 import app.pessoal.rotina.ui.Voice
@@ -92,7 +94,8 @@ object DesktopHost : Host {
     override val calendar: CalendarSource? = null
     override var quiet: DesktopQuiet? = null
     override var sync: Sync? = null
-    override var startup: Startup? = null
+    override var startup: Switch? = null
+    override var mini: Switch? = null
     override val shortcuts = SHORTCUTS
     override val cloudFolders: List<Pair<String, String>> by lazy {
         val home = System.getProperty("user.home")
@@ -158,6 +161,8 @@ fun main(args: Array<String>) {
     val windows = System.getProperty("os.name").startsWith("Windows")
     // Só o programa instalado tem um endereço fixo para o Windows abrir.
     DesktopHost.startup = System.getProperty("jpackage.app-path")?.takeIf { windows }?.let { WindowsStartup(it) }
+    val mini = FileSwitch(File(folder, "sem-janelinha"))
+    DesktopHost.mini = mini
     val quiet = if (windows) DesktopQuiet(WindowsQuietHours, File(folder, "silencio")).takeIf { it.works } else null
     DesktopHost.quiet = quiet
     // Vale também para desligar o computador com o timer correndo.
@@ -176,9 +181,11 @@ fun main(args: Array<String>) {
         var open by remember { mutableStateOf(!hidden) }
         var called by remember { mutableIntStateOf(0) }
         val window = rememberWindowState(width = 480.dp, height = 860.dp)
+        val small = rememberWindowState(position = WindowPosition(Alignment.TopCenter), width = 300.dp, height = 76.dp)
+        fun show() { open = true; window.isMinimized = false; called++ }
         LaunchedEffect(Unit) {
             while (true) {
-                if (call.delete()) { open = true; window.isMinimized = false; called++ }
+                if (call.delete()) show()
                 delay(500)
             }
         }
@@ -188,12 +195,13 @@ fun main(args: Array<String>) {
             while (Instant.now() < effects.wake) delay(Duration.between(Instant.now(), effects.wake).toMillis().coerceIn(50, 60_000))
             store.refresh()
         }
-        if (isTraySupported) Tray(icon, tray, effects.status, onAction = { open = true }) {
-            Item("Abrir o $APP_NAME") { open = true }
+        if (isTraySupported) Tray(icon, tray, effects.status, onAction = ::show) {
+            Item("Abrir o $APP_NAME", onClick = ::show)
             store.data.session?.let { Item(if (it.isPaused) "Continuar o timer" else "Pausar o timer") { store.session(SessionAction.TOGGLE_PAUSE) } }
             Item("Registrar água") { store.water() }
             Item("Sair") { exitApplication() }
         }
+        if (mini.on && store.data.session != null && (!open || window.isMinimized)) MiniWindow(store, small) { router.focus(true); show() }
         if (open) Window(
             { if (isTraySupported) open = false else exitApplication() }, window, title = APP_NAME, icon = icon,
             onPreviewKeyEvent = { e ->

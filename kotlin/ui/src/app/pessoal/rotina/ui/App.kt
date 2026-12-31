@@ -98,15 +98,17 @@ interface Host {
     val voice: Voice?
     val voiceTip: String? get() = null
     /** null = o app não escolhe abrir junto com o aparelho. */
-    val startup: Startup? get() = null
+    val startup: Switch? get() = null
+    /** O timer numa janelinha por cima dos outros programas. null = este aparelho mostra o timer de outro jeito. */
+    val mini: Switch? get() = null
     /** Atalhos do teclado: tecla → o que faz. */
     val shortcuts: List<Pair<String, String>> get() = emptyList()
     /** Gesto ou botão de voltar do sistema. */
     @Composable fun OnBack(enabled: Boolean, action: () -> Unit)
 }
 
-/** Abrir junto com o sistema, para os avisos chegarem sem a pessoa lembrar do app. */
-interface Startup {
+/** Algo que se liga e desliga só neste aparelho, sem sincronizar. */
+interface Switch {
     val on: Boolean
     fun turn(on: Boolean)
 }

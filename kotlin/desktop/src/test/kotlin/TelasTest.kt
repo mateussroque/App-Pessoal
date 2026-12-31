@@ -53,7 +53,8 @@ class TelasTest {
         at(14 * 60 + 10)
         shot("tarefas") { _, r -> r.tab = Tab.TASKS }
         shot("rotina") { _, r -> r.tab = Tab.ROUTINE }
-        DesktopHost.startup = object : app.pessoal.rotina.ui.Startup { override val on = true; override fun turn(on: Boolean) = Unit }
+        DesktopHost.startup = object : app.pessoal.rotina.ui.Switch { override val on = true; override fun turn(on: Boolean) = Unit }
+        DesktopHost.mini = DesktopHost.startup
         shot("computador") { _, r -> r.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
         shot("dia-passado") { s, r -> r.sheet = Sheet.Past(s.clock.adding(-1, s.today)) }
         shot("resumo") { _, r -> r.tab = Tab.SUMMARY }

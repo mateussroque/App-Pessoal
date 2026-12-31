@@ -129,8 +129,7 @@ private fun Week() {
 private fun Store.set(change: Settings.() -> Settings) = apply { _, _ -> copy(settings = settings.change()) }
 
 private fun integrationsTitle(host: Host) = when {
-    host.startup != null -> "Abrir com o Windows e atalhos"
-    host.shortcuts.isNotEmpty() -> "Atalhos do teclado"
+    host.shortcuts.isNotEmpty() -> "No computador"
     host.calendar != null -> "Notificação fixa e agenda"
     else -> "Notificação fixa"
 }
@@ -179,6 +178,11 @@ fun SettingsSheet(page: SettingsPage) {
                 host.startup?.let { startup ->
                     Section(footer = "Fica recolhido ao lado do relógio. Os avisos só chegam com o $APP_NAME aberto.") {
                         SwitchCell("Abrir com o Windows", startup.on) { startup.turn(it) }
+                    }
+                }
+                host.mini?.let { mini ->
+                    Section(footer = "Com o $APP_NAME fechado ou minimizado, o timer fica numa janelinha por cima dos outros programas. Arraste para onde quiser.") {
+                        SwitchCell("Timer sempre à vista", mini.on) { mini.turn(it) }
                     }
                 }
                 if (host.shortcuts.isNotEmpty()) Section("Atalhos do teclado") {

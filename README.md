@@ -28,7 +28,7 @@ Achou um problema? [Abra uma issue](https://github.com/mateussroque/App-Pessoal/
 - **Foco:** timer com pausa, descanso entre séries, carga de cada exercício e passos com tempo próprio
 - **Silêncio:** ao iniciar o timer, liga o Foco do iPhone ou o Não Perturbe do Android e do Windows, nas atividades que você escolher
 - **Sempre à vista:** contagem ao vivo e botões na Ilha Dinâmica do iPhone ou na notificação fixa do Android, sem abrir o app
-- **No Windows:** abre junto com o computador, se você quiser, e tem atalhos de teclado
+- **No Windows:** o timer fica numa janelinha por cima dos outros programas. O Prumo abre junto com o computador, se você quiser, e tem atalhos de teclado
 - **Notificações:** marcar, adiar ou iniciar direto no aviso; o que já foi feito não toca
 - **Água:** um toque por copo, com lembrete contado a partir do último
 - **Widgets** do que vem agora, da água e das tarefas no iPhone e no Android; **Siri e Atalhos** no iPhone

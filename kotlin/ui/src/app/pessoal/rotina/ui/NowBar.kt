@@ -112,6 +112,31 @@ fun NowBar(modifier: Modifier = Modifier) {
     }
 }
 
+/** O timer fora da janela do app. [drag] move a janelinha; o toque abre o timer inteiro. */
+@Composable
+fun MiniTimer(store: Store, drag: Modifier = Modifier, onOpen: () -> Unit) {
+    val s = store.data.session ?: return
+    val now by rememberNow(1000)
+    val color = accents.of(s.category)
+    Surface(Modifier.padding(8.dp).fillMaxWidth(), RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh, shadowElevation = 4.dp) {
+        Row(Modifier.background(color.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            Row(drag.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = "Abrir o timer", onClick = onOpen).heightIn(min = 48.dp).padding(start = 4.dp),
+                Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                Box(contentAlignment = Alignment.Center) {
+                    Ring((s.elapsed(now) / s.plannedSeconds).toFloat(), color, Modifier.size(36.dp))
+                    Icon(Icons.activity(s.category.icon), null, Modifier.size(16.dp), tint = color)
+                }
+                Column {
+                    Text(s.title, style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FitText(s.statusText(now, ""), type.bodyMedium.tabular(), color = colors.onSurfaceVariant)
+                }
+            }
+            if (s.isOver(now)) Action(Icons.Check, "Concluir ${s.title}") { store.session(SessionAction.FINISH) }
+            else Action(if (s.isPaused) Icons.Play else Icons.Pause, if (s.isPaused) "Continuar" else "Pausar") { store.session(SessionAction.TOGGLE_PAUSE) }
+        }
+    }
+}
+
 private fun ActiveSession.statusText(now: Instant, also: String): String {
     val left = clockText(remaining(now))
     val rest = restEndsAt?.takeIf { it > now }
