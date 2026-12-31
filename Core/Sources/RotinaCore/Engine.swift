@@ -219,6 +219,19 @@ public extension AppData {
         session?.plannedSeconds = block.timerSeconds
     }
 
+    /// Um botão só, fora do app: pausa ou continua o que está valendo, conclui o que já acabou
+    /// ou começa o bloco de agora. Sem nada na hora, começa 25 min de estudo.
+    mutating func quickTimer(_ now: Date, _ clock: DayClock) {
+        guard onboarded else { return }
+        if let s = session {
+            if s.isOver(now), !s.isPaused { endSession(completed: true, now, clock) } else { togglePause(now) }
+        } else if let b = currentBlock(now, clock), b.category.hasTimer {
+            startSession(block: b, now, clock)
+        } else {
+            startSession(title: Category.estudo.label, category: .estudo, minutes: 25, now, clock)
+        }
+    }
+
     mutating func togglePause(_ now: Date) {
         guard var s = session else { return }
         if let p = s.pausedAt {

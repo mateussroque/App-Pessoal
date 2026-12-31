@@ -6,6 +6,8 @@
     <string name="widget_water_about">Registre um copo em um toque</string>
     <string name="widget_tasks">Tarefas de hoje</string>
     <string name="widget_tasks_about">Conclua em um toque</string>
+    <string name="tile_water">Beber água</string>
+    <string name="tile_timer">Timer do Prumo</string>
     <string name="shortcut_water">Registrar água</string>
     <string name="shortcut_focus">Iniciar foco</string>
     <string name="shortcut_task">Nova tarefa</string>

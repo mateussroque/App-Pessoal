@@ -183,6 +183,17 @@ fun AppData.startSession(
 fun AppData.startSession(block: RoutineBlock, now: Instant, clock: DayClock): AppData =
     startSession(block.title, block.category, block.focusMinutes, now, clock, block.id).let { d -> d.copy(session = d.session!!.copy(plannedSeconds = block.timerSeconds)) }
 
+/**
+ * Um botão só, fora do app: pausa ou continua o que está valendo, conclui o que já acabou
+ * ou começa o bloco de agora. Sem nada na hora, começa 25 min de estudo.
+ */
+fun AppData.quickTimer(now: Instant, clock: DayClock): AppData {
+    if (!onboarded) return this
+    session?.let { return if (it.isOver(now) && !it.isPaused) endSession(true, now, clock) else togglePause(now) }
+    val block = currentBlock(now, clock)?.takeIf { it.category.hasTimer }
+    return if (block != null) startSession(block, now, clock) else startSession(Category.ESTUDO.label, Category.ESTUDO, 25, now, clock)
+}
+
 fun AppData.togglePause(now: Instant): AppData {
     val s = session ?: return this
     return copy(session = when {

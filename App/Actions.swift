@@ -31,6 +31,8 @@ enum Actions {
         return true
     }
 
+    static func quickTimer() async { await store.apply { d, now, clock in d.quickTimer(now, clock) }.value }
+
     static func start(_ id: UUID) async {
         await store.apply { d, now, clock in
             guard d.session?.blockID != id, let b = d.blocks.first(where: { $0.id == id }) else { return }

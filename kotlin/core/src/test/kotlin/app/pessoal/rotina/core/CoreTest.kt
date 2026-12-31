@@ -513,5 +513,23 @@ class CoreTest {
         assertTrue("\"calls\":\"starred\"" in d.toJson(), "mesmo formato do iPhone")
         assertEquals(mapOf("estudo" to QuietRule()), d.deleteActivity("p").quiet)
     }
+
+    @Test fun `timer de um botao so`() {
+        assertEquals(null, AppData().quickTimer(at(10), clock).session, "antes de montar a rotina, nada")
+        val b = RoutineBlock(title = "Treino", category = Category.TREINO, startMinute = 600, durationMinutes = 60)
+        val meal = RoutineBlock(title = "Almoço", category = Category.REFEICAO, startMinute = 720, durationMinutes = 30)
+        var d = AppData(onboarded = true, blocks = listOf(b, meal)).quickTimer(at(10, 5), clock)
+        assertEquals(b.id, d.session?.blockID, "o bloco de agora")
+        d = d.quickTimer(at(10, 15), clock)
+        assertEquals(true, d.session?.isPaused)
+        d = d.quickTimer(at(10, 20), clock)
+        assertEquals(false, d.session?.isPaused)
+        d = d.quickTimer(at(11, 30), clock)
+        assertEquals(null, d.session, "o que já acabou se conclui")
+        assertEquals(BlockStatus.DONE, d.status(b.id, day))
+        d = d.quickTimer(at(12, 10), clock)
+        assertEquals("Estudo", d.session?.title, "refeição não tem timer: foco livre")
+        assertEquals(null, d.session?.blockID)
+    }
     // endregion
 }

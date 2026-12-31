@@ -16,6 +16,8 @@ Cada aparelho guarda os próprios dados. Para levar tudo de um para outro, use *
 
 **Widgets:** segure um espaço vazio da tela inicial › Widgets › Prumo.
 
+**Configurações rápidas:** puxe o topo da tela duas vezes, toque no lápis e arraste **Beber água** e **Timer do Prumo** para cima.
+
 **Atualizar:** baixe o novo `Prumo.apk` e abra por cima. Os dados ficam. Não desinstale antes, porque isso apaga tudo.
 
 ## Windows (10 ou 11)

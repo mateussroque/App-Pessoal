@@ -78,3 +78,18 @@ struct CompleteBlockIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+/// O botão de timer da Central de Controle, da tela bloqueada e do botão de Ação.
+struct QuickTimerIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Iniciar ou pausar o timer"
+    static var description = IntentDescription("Começa o bloco de agora, ou 25 minutos de estudo. Com um timer valendo, pausa e continua.")
+
+    init() {}
+
+    func perform() async throws -> some IntentResult {
+        #if MAIN_APP
+        await Actions.quickTimer()
+        #endif
+        return .result()
+    }
+}

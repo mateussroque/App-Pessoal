@@ -579,4 +579,26 @@ final class CoreTests: XCTestCase {
         old["tasks"] = nil
         XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: old)).openTasks(at(9), clock), [])
     }
+
+    func testOneButtonTimer() {
+        var d = AppData()
+        d.quickTimer(at(10), clock)
+        XCTAssertNil(d.session, "antes de montar a rotina, nada")
+        d.onboarded = true
+        let b = RoutineBlock(title: "Treino", category: .treino, startMinute: 600, durationMinutes: 60)
+        let meal = RoutineBlock(title: "Almoço", category: .refeicao, startMinute: 720, durationMinutes: 30)
+        d.blocks = [b, meal]
+        d.quickTimer(at(10, 5), clock)
+        XCTAssertEqual(d.session?.blockID, b.id, "o bloco de agora")
+        d.quickTimer(at(10, 15), clock)
+        XCTAssertEqual(d.session?.isPaused, true)
+        d.quickTimer(at(10, 20), clock)
+        XCTAssertEqual(d.session?.isPaused, false)
+        d.quickTimer(at(11, 30), clock)
+        XCTAssertNil(d.session, "o que já acabou se conclui")
+        XCTAssertEqual(d.status(b.id, on: day), .done)
+        d.quickTimer(at(12, 10), clock)
+        XCTAssertEqual(d.session?.title, "Estudo", "refeição não tem timer: foco livre")
+        XCTAssertNil(d.session?.blockID)
+    }
 }

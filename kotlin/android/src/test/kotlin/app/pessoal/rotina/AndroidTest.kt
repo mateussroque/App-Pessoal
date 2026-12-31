@@ -206,6 +206,27 @@ class AndroidTest {
         }
     }
 
+    @Test fun `botoes das configuracoes rapidas`() {
+        val water = org.robolectric.Robolectric.setupService(WaterTile::class.java)
+        store.apply { _, _ -> AppData(settings = calm) }
+        water.onStartListening()
+        assertEquals("antes de montar a rotina, apagado", android.service.quicksettings.Tile.STATE_UNAVAILABLE, water.qsTile.state)
+        water.onClick()
+        assertEquals(0, store.data.log(store.today).waterMl)
+
+        startingNow(Category.TREINO)
+        water.onClick()
+        assertEquals("250 ml de 2 L", water.qsTile.subtitle)
+        val timer = org.robolectric.Robolectric.setupService(TimerTile::class.java)
+        timer.onClick()
+        assertEquals("Alongar", timer.qsTile.label)
+        assertEquals(android.service.quicksettings.Tile.STATE_ACTIVE, timer.qsTile.state)
+        timer.onClick()
+        assertTrue(store.data.session!!.isPaused)
+        assertEquals(android.service.quicksettings.Tile.STATE_INACTIVE, timer.qsTile.state)
+        store.session(SessionAction.FINISH)
+    }
+
     @Test fun `widgets desenham`() {
         store.apply { now, clock -> demoDay(now, clock) }
         fun shot(name: String, w: Int, h: Int, views: android.widget.RemoteViews): ViewGroup {
