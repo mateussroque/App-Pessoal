@@ -70,7 +70,7 @@ enum DemoData {
                     let start = clock.date(key, minute: b.startMinute)
                     guard start.addingTimeInterval(Double(b.durationMinutes) * 60) <= now, b.title != "Lanche", (i + back) % 4 != 0 || back == 0 else { continue }
                     d.setStatus(b.id, .done, on: key)
-                    if b.category.hasTimer { d.days[key]!.sessions.append(SessionRecord(title: b.title, category: b.category, minutes: b.durationMinutes, at: start)) }
+                    if b.category.hasTimer { d.days[key]!.sessions.append(SessionRecord(title: b.title, category: b.category, minutes: b.durationMinutes, at: b.category == .treino ? start.addingTimeInterval(70 * 60) : start)) }
                 }
                 for cup in 0..<(back == 4 ? 4 : 7) {
                     let at = clock.date(key, minute: 420 + cup * 120)

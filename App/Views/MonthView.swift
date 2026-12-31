@@ -24,10 +24,13 @@ struct MonthView: View {
             } else {
                 Section {
                     ForEach(list) { r in
-                        Button { router.sheet = .edit(r.block, weekday: clock.weekday(store.today)) } label: { row(r) }
-                            .buttonStyle(.plain)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityHint("Abre para editar")
+                        VStack(alignment: .leading, spacing: 10) {
+                            Button { router.sheet = .edit(r.block, weekday: clock.weekday(store.today)) } label: { row(r) }
+                                .buttonStyle(.plain)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityHint("Abre para editar")
+                            if let usual = r.usual { accept(r.block, usual) }
+                        }
                     }
                 } header: { Text("Seu ritmo") } footer: { Text("O que menos aconteceu vem primeiro. Toque para mudar o horário ou os dias.") }
             }
@@ -35,6 +38,7 @@ struct MonthView: View {
         .navigationDestination(item: $past) { PastView(day: $0) }
         .navigationTitle("4 semanas")
         .navigationBarTitleDisplayMode(.inline)
+        .undoInset()
         .nowBarInset()
     }
 
@@ -80,6 +84,22 @@ struct MonthView: View {
         let text = l.first == l.last ? kgText(l.last) : "\(kgText(l.first)) → \(kgText(l.last))"
         let color: Color = l.last > l.first ? .green : .secondary
         return LabeledContent(l.name) { Text(text).monospacedDigit().foregroundStyle(color) }
+    }
+
+    /// Aceita a hora em que a pessoa já costuma começar, em todos os dias do bloco.
+    private func accept(_ b: RoutineBlock, _ usual: Int) -> some View {
+        Button("Mudar para \(hhmm(usual))") {
+            store.apply { d, now, clock in
+                var new = b
+                new.startMinute = usual
+                d.saveBlock(new, onlyOn: nil, now, clock)
+            }
+            router.offerUndo("\(b.title) às \(hhmm(usual))") { store.apply { d, now, clock in d.saveBlock(b, onlyOn: nil, now, clock) } }
+        }
+        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+        .frame(minHeight: 44)
+        .padding(.leading, 46)
+        .accessibilityLabel("Mudar \(b.title) para \(hhmm(usual))")
     }
 
     private func row(_ r: Rhythm) -> some View {

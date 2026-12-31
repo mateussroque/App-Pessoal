@@ -76,6 +76,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - A próxima só aparece quando você conclui a atual, sempre em um dia depois de hoje. Quem se atrasou não recebe várias iguais. Desfazer tira a próxima.
 - Todo mês no dia 31 vira o último dia nos meses mais curtos e volta ao 31 depois.
 - Apagar a tarefa aberta encerra a repetição.
+- Apagar, concluir ou mudar de dia mostra **Desfazer** por alguns segundos.
 - **Passar para hoje**, em Atrasadas, traz todas de uma vez. Sem a hora, que já passou. As que se repetem ficam onde estão, para não mudar o dia das próximas; concluir a atrasada já cria a próxima certa.
 
 **Quando o dia muda**

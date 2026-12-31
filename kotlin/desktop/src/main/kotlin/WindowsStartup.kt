@@ -10,12 +10,16 @@ import com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER
 class WindowsStartup(private val app: String, private val name: String = APP_NAME) : Switch {
     override var on by mutableStateOf(read())
         private set
+    internal var failure: Throwable? = null
+        private set
 
     override fun turn(on: Boolean) {
-        runCatching {
-            if (on) Advapi32Util.registrySetStringValue(HKEY_CURRENT_USER, RUN, name, "\"$app\" $HIDDEN")
-            else Advapi32Util.registryDeleteValue(HKEY_CURRENT_USER, RUN, name)
-        }
+        failure = runCatching {
+            if (on) {
+                Advapi32Util.registryCreateKey(HKEY_CURRENT_USER, RUN) // num usuário novo do Windows a lista ainda não existe
+                Advapi32Util.registrySetStringValue(HKEY_CURRENT_USER, RUN, name, "\"$app\" $HIDDEN")
+            } else if (read()) Advapi32Util.registryDeleteValue(HKEY_CURRENT_USER, RUN, name)
+        }.exceptionOrNull()
         this.on = read() // o que o Windows guardou, não o que foi pedido
     }
 

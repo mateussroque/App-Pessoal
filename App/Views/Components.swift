@@ -107,6 +107,21 @@ struct UndoPill: View {
     }
 }
 
+private struct UndoInset: ViewModifier {
+    @Environment(Store.self) private var store
+    @Environment(Router.self) private var router
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, alignment: store.data.settings.leftHanded ? .leading : .trailing, spacing: 0) {
+            UndoPill().padding(.horizontal, 20).padding(.bottom, router.undo == nil ? 0 : 12)
+        }
+    }
+}
+
+extension View {
+    /// Lugar do "Desfazer" nas telas sem botão "+".
+    func undoInset() -> some View { modifier(UndoInset()) }
+}
+
 // MARK: Peças
 
 struct Ring: View {

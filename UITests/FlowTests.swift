@@ -314,6 +314,18 @@ final class FlowTests: XCTestCase {
         shot("31b-quatro-semanas")
         let days = app.buttons.matching(NSPredicate(format: "label CONTAINS 'por cento' OR label CONTAINS 'sem registro' OR label CONTAINS 'folga'"))
         XCTAssertGreaterThanOrEqual(days.count, 28, "as quatro semanas inteiras")
+        // Treina sempre 70 min depois do marcado: aceitar a hora de sempre, e desfazer
+        let accept = app.buttons["Mudar Treino para 19:10"]
+        for _ in 0..<5 where !accept.exists || !accept.isHittable { app.swipeUp(velocity: .slow); sleep(1) }
+        shot("31b2-hora-de-sempre")
+        accept.tap()
+        let undo = app.buttons["Desfazer: Treino às 19:10"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(accept.exists, "depois de aceitar, a sugestão sai")
+        shot("31b3-aceita")
+        undo.tap()
+        XCTAssertTrue(accept.waitForExistence(timeout: 5), "desfazer traz a hora antiga de volta")
+        for _ in 0..<5 where !days.firstMatch.isHittable { app.swipeDown(); sleep(1) }
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'por cento'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Água"].waitForExistence(timeout: 5))
         sleep(1)
