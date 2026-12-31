@@ -59,7 +59,7 @@ fun ColumnScope.QuietSettings(control: QuietControl) {
     LocalRouter.current.resumed // de volta dos ajustes, a permissão pode ter mudado
     val quiet = store.data.quiet
     var editing by remember { mutableStateOf<Category?>(null) }
-    if (!control.allowed && quiet.isNotEmpty()) Section(footer = "Na lista que abrir, toque em Prumo e permita. É uma vez só.") {
+    if (!control.allowed && quiet.isNotEmpty()) Section(footer = "Na tela que abrir, permita o Prumo. É uma vez só.") {
         Cell(onClick = control::ask, color = colors.primaryContainer) {
             Icon(Icons.Quiet, null, tint = colors.onPrimaryContainer)
             Text("Permitir o Não Perturbe", Modifier.weight(1f), style = type.titleMedium, color = colors.onPrimaryContainer)
