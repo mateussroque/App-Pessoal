@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.service.notification.ZenPolicy
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -17,6 +18,7 @@ import androidx.test.core.app.ActivityScenario
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.BlockStatus
 import app.pessoal.rotina.core.Category
+import app.pessoal.rotina.core.QuietRule
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.Settings
 import app.pessoal.rotina.core.WorkTask
@@ -49,7 +51,7 @@ class AndroidTest {
     private val app get() = RuntimeEnvironment.getApplication() as PrumoApplication
     private val manager get() = app.getSystemService(NotificationManager::class.java)
     private val store get() = app.store
-    private val quiet = Settings(waterReminders = false, dailySummaries = false, followUps = false)
+    private val calm = Settings(waterReminders = false, dailySummaries = false, followUps = false)
 
     @Before fun permissions() {
         shadowOf(app as Application).grantPermissions("android.permission.POST_NOTIFICATIONS")
@@ -61,7 +63,7 @@ class AndroidTest {
         val clock = store.clock
         val start = clock.minute(Instant.now().minusSeconds(60))
         val b = RoutineBlock(title = "Alongar", category = category, startMinute = start, durationMinutes = 30, reminderLead = 0)
-        store.apply { _, _ -> AppData(onboarded = true, blocks = listOf(b), settings = quiet) }
+        store.apply { _, _ -> AppData(onboarded = true, blocks = listOf(b), settings = calm) }
         app.getSharedPreferences("avisos", Context.MODE_PRIVATE).edit().putLong("ultima", System.currentTimeMillis() - 300_000).commit()
         return b
     }
@@ -104,6 +106,22 @@ class AndroidTest {
         shown("agora")!!.press("Concluir")
         assertNull(store.data.session)
         assertEquals(BlockStatus.DONE, store.data.status(b.id, store.today))
+    }
+
+    @Test fun `uma regra de nao perturbe por atividade`() {
+        fun rules() = manager.automaticZenRules.values.associateBy { it.name }
+        val b = startingNow(Category.ESTUDO)
+        store.apply { _, _ -> copy(quiet = mapOf("estudo" to QuietRule())) }
+        shadowOf(manager).setNotificationPolicyAccessGranted(true)
+        assertTrue("sem permissão, não tentou", rules().isEmpty())
+        store.start(b)
+        assertEquals(setOf("Prumo: Estudo"), rules().keys)
+        assertEquals(ZenPolicy.PEOPLE_TYPE_STARRED, rules().getValue("Prumo: Estudo").zenPolicy!!.priorityCallSenders)
+        store.apply { _, _ -> copy(quiet = mapOf("estudo" to QuietRule(calls = QuietRule.People.NONE), "treino" to QuietRule())) }
+        assertEquals(setOf("Prumo: Estudo", "Prumo: Treino"), rules().keys)
+        assertEquals(ZenPolicy.PEOPLE_TYPE_NONE, rules().getValue("Prumo: Estudo").zenPolicy!!.priorityCallSenders)
+        store.apply { _, _ -> copy(quiet = emptyMap()) }
+        assertTrue(rules().isEmpty())
     }
 
     @Test fun `botao antigo nao mexe na sessao nova`() {

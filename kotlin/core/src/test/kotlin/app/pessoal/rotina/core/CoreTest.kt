@@ -462,4 +462,28 @@ class CoreTest {
         assertEquals(1020, d.saveBlock(b.copy(startMinute = 1020), null, at(9), clock).blocksOn(day, clock).single().startMinute)
     }
     // endregion
+    // region Silêncio
+
+    @Test fun `o silencio acompanha o timer`() {
+        var d = base.copy(quiet = mapOf("trabalho" to QuietRule(calls = QuietRule.People.CONTACTS)))
+            .startSession("Estudo", Category.ESTUDO, 50, at(9), clock)
+        assertNull(d.quietNow(at(9)), "estudo não foi escolhido")
+        d = d.startSession("Relatório", Category.TRABALHO, 50, at(10), clock)
+        assertEquals(QuietSpan(Category.TRABALHO, QuietRule(calls = QuietRule.People.CONTACTS), at(10, 50)), d.quietNow(at(10)))
+        d = d.togglePause(at(10, 10))
+        assertNull(d.quietNow(at(10, 12)), "na pausa o som volta")
+        d = d.togglePause(at(10, 20))
+        assertEquals(at(11), d.quietNow(at(10, 20))?.until, "a pausa empurra o fim")
+        assertNull(d.quietNow(at(11)), "acabou o tempo")
+        assertNull(d.endSession(true, at(11), clock).quietNow(at(11)))
+    }
+
+    @Test fun `o silencio entra no backup e sai com a atividade`() {
+        val d = base.saveActivity(Category(id = "p", label = "Piano"))
+            .copy(quiet = mapOf("p" to QuietRule(QuietRule.People.NONE, QuietRule.People.STARRED, false), "estudo" to QuietRule()))
+        assertEquals(d, appDataFromJson(d.toJson()))
+        assertTrue("\"calls\":\"starred\"" in d.toJson(), "mesmo formato do iPhone")
+        assertEquals(mapOf("estudo" to QuietRule()), d.deleteActivity("p").quiet)
+    }
+    // endregion
 }

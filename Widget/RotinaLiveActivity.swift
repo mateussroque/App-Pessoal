@@ -123,7 +123,12 @@ private struct Controls: View {
                 .tint(.agua)
                 .accessibilityLabel("Registrar um copo de água")
                 if let id = s.blockID {
-                    if s.category.hasTimer {
+                    if s.category.hasTimer, s.quiet == true, let url = URL(string: "rotinapessoal://iniciar/\(id)") {
+                        Link(destination: url) {
+                            Label("Iniciar", systemImage: "play.fill").frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .foregroundStyle(s.category.tint).background(s.category.tint.opacity(0.25), in: .capsule)
+                        }
+                    } else if s.category.hasTimer {
                         pill("Iniciar", "play.fill", StartBlockIntent(id))
                     } else if s.mode == .current || stale {
                         pill("Feito", "checkmark", CompleteBlockIntent(id)) // refeição futura não se marca

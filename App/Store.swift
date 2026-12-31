@@ -65,6 +65,9 @@ final class Store {
     @discardableResult
     func refresh() -> Task<Void, Never> { apply { _, _, _ in } }
 
+    /// Espera a Ilha, os widgets e os lembretes acompanharem a última mudança.
+    func settle() async { await effects?.value }
+
     private func save() {
         do {
             try JSONEncoder().encode(data).write(to: file, options: .atomic)

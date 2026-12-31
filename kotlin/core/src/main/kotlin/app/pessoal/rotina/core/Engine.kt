@@ -241,7 +241,16 @@ fun AppData.saveActivity(a: Category): AppData = if (a.isBuiltIn) this else copy
 )
 
 /** Sai da lista de escolha. Os blocos que a usam continuam como estão. */
-fun AppData.deleteActivity(id: String): AppData = copy(activities = activities.filter { it.id != id })
+fun AppData.deleteActivity(id: String): AppData = copy(activities = activities.filter { it.id != id }, quiet = quiet - id)
+
+// endregion
+// region Silêncio
+
+/** O que deveria estar silenciado agora: só com o timer correndo. Pausa e tempo esgotado devolvem o som. */
+fun AppData.quietNow(now: Instant): QuietSpan? {
+    val s = session?.takeIf { !it.isPaused && !it.isOver(now) } ?: return null
+    return quiet[s.category.id]?.let { QuietSpan(s.category, it, s.endDate) }
+}
 
 // endregion
 // region Progresso

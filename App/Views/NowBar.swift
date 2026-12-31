@@ -102,14 +102,15 @@ struct NowBar: View {
     @ViewBuilder private func mainAction(_ now: Date) -> some View {
         if let s = store.data.session {
             if s.isOver(now) {
-                icon("checkmark", "Concluir \(s.title)") { Task { await Actions.session(.finish) } }
+                icon("checkmark", "Concluir \(s.title)") { act(.finish) }
             } else {
-                icon(s.isPaused ? "play.fill" : "pause.fill", s.isPaused ? "Continuar" : "Pausar") { Task { await Actions.session(.togglePause) } }
+                icon(s.isPaused ? "play.fill" : "pause.fill", s.isPaused ? "Continuar" : "Pausar") { act(.togglePause) }
             }
         } else if let (b, isNow) = block(now) {
             if b.category.hasTimer {
                 icon("play.fill", "Iniciar \(b.title)") {
                     store.apply { d, now, clock in d.startSession(block: b, now, clock) }
+                    FocusMode.shared.follow()
                     router.sheet = .focus
                 }
             } else if isNow { // refeição futura não se marca por engano
@@ -119,6 +120,8 @@ struct NowBar: View {
             icon("play.fill", "Escolher foco livre") { router.sheet = .focus }
         }
     }
+
+    private func act(_ a: SessionAction) { Task { await Actions.session(a); FocusMode.shared.follow() } }
 
     private func block(_ now: Date) -> (RoutineBlock, Bool)? {
         if let b = store.data.currentBlock(now, store.clock) { return (b, true) }

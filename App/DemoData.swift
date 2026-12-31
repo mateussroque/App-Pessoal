@@ -10,6 +10,7 @@ enum DemoData {
         if args.contains("-uiDemo") { relative() }
         if args.contains("-uiDia") { realisticDay() }
         if args.contains("-uiSoon") { soon() }
+        if args.contains("-uiFoco") { Store.shared.apply { d, _, _ in d.quiet["estudo"] = QuietRule() } }
     }
 
     /// Blocos em volta do horário atual.

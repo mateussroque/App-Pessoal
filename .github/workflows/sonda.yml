@@ -4,22 +4,15 @@ on:
     branches: ["claude/**"]
 permissions: { contents: read }
 jobs:
-  windows:
-    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - shell: powershell
-        run: ./sonda/dnd.ps1
   iphone:
-    runs-on: macos-26-intel
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: |
           ls -d /Applications/Xcode*; xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep -E "^--|iPhone 1[5-9] Pro \("
-          brew install -q xcodegen >/dev/null 2>&1; xcodegen generate -q
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen >/dev/null 2>&1; xcodegen generate -q
       - name: Sonda
         run: |
           DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
@@ -30,7 +23,7 @@ jobs:
           xcrun simctl listapps "$DEVICE" | grep -i -A3 shortcut || true
           xcodebuild test -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" -derivedDataPath build/dd \
             -resultBundlePath build/result.xcresult -testLanguage pt-BR -testRegion BR > build.log 2>&1 || true
-          sed -n '/SONDA>/p;/error:/p;/Test Case/p' build.log | cut -c1-6000
+          sed -n '/SONDA>/p;/error:/p;/Test Case/p;/Restarting/p' build.log | cut -c1-6000
       - if: always()
         run: |
           xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/telas > /dev/null

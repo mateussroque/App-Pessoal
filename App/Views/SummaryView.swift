@@ -20,6 +20,7 @@ struct SummaryView: View {
                     NavigationLink { hoursAndWater } label: { Label("Horários e água", systemImage: "drop") }
                     NavigationLink { ActivitiesView() } label: { Label("Minhas atividades", systemImage: "square.grid.2x2") }
                     NavigationLink { alerts } label: { Label("Avisos", systemImage: "bell") }
+                    NavigationLink { QuietView() } label: { Label("Foco por atividade", systemImage: "moon") }
                     NavigationLink { integrations } label: { Label("Ilha, Calendário e Siri", systemImage: "app.connected.to.app.below.fill") }
                     NavigationLink { Form { backup }.navigationTitle("Backup") } label: { Label("Backup", systemImage: "externaldrive") }
                     Picker(selection: bind(\.leftHanded)) {

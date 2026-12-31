@@ -164,6 +164,24 @@ data class ActiveSession(
     fun isOver(now: Instant): Boolean = remaining(now) <= 0
 }
 
+/**
+ * Quem ainda pode interromper enquanto uma atividade silencia o aparelho.
+ * No Android vale o que está aqui; no iPhone e no Windows, quem escolhe são os ajustes do sistema.
+ */
+@Serializable
+data class QuietRule(
+    val calls: People = People.STARRED,
+    val messages: People = People.NONE,
+    /** Quem liga duas vezes seguidas passa: costuma ser urgente. */
+    val repeatCallers: Boolean = true,
+) {
+    @Serializable
+    enum class People { @SerialName("none") NONE, @SerialName("starred") STARRED, @SerialName("contacts") CONTACTS, @SerialName("anyone") ANYONE }
+}
+
+/** Um período silenciado: por qual atividade, com que regra e até quando. */
+data class QuietSpan(val activity: Category, val rule: QuietRule, val until: Instant)
+
 @Serializable
 data class AppData(
     // Exigidos no arquivo: evita aceitar um JSON qualquer como se fosse um backup vazio.
@@ -175,4 +193,6 @@ data class AppData(
     val session: ActiveSession? = null,
     /** Atividades criadas pela pessoa. */
     val activities: List<Category> = emptyList(),
+    /** Atividades que silenciam o aparelho enquanto o timer corre (id da atividade → regra). */
+    val quiet: Map<String, QuietRule> = emptyMap(),
 )

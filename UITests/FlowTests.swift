@@ -1,30 +1,48 @@
 import XCTest
 
 final class FlowTests: XCTestCase {
+    let prumo = XCUIApplication()
     let app = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
     var n = 10
     func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         a.name = "\(n)-\(name)"; a.lifetime = .keepAlways; add(a); n += 1
-        let labels = app.debugDescription.split(separator: "\n").filter { $0.contains("label:") || $0.contains("identifier:") || $0.contains("placeholder") }
-            .map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"0x[0-9a-f]+, "#, with: "", options: .regularExpression) }
-        for l in labels.prefix(140) { print("SONDA> [\(name)] \(l.prefix(200))") }
+        print("SONDA> foto \(name)")
     }
-    func testSonda() {
+    func at(_ x: Double, _ y: Double) { app.coordinate(withNormalizedOffset: .init(dx: x, dy: y)).tap(); sleep(3) }
+    func find(_ words: [String]) -> XCUIElement? {
+        for w in words {
+            let e = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", w)).firstMatch
+            if e.waitForExistence(timeout: 3) { print("SONDA> achei \(w) \(e.elementType.rawValue) \(e.frame)"); return e }
+        }
+        print("SONDA> nao achei \(words)"); return nil
+    }
+    func search(_ text: String) {
+        let field = app.searchFields.firstMatch
+        if field.waitForExistence(timeout: 10) { field.tap() } else { at(0.4, 0.539) }
+        sleep(2)
+        app.typeText(text); sleep(4)
+    }
+    func testMonta() {
         continueAfterFailure = true
-        app.launch(); sleep(6); shot("abre")
-        for label in ["Continuar", "Continue", "Agora Não", "OK"] where app.buttons[label].exists { app.buttons[label].tap(); sleep(3) }
-        shot("inicio")
+        prumo.launchArguments = ["-uiReset", "-uiDemo", "-uiFoco"]
+        prumo.launch(); sleep(6); shot("prumo")
+        app.launch(); sleep(4)
+        for label in ["Continuar", "Agora Não", "OK"] where app.buttons[label].exists { app.buttons[label].tap(); sleep(2) }
         XCUIDevice.shared.system.open(URL(string: "shortcuts://create-shortcut")!)
         sleep(6); shot("novo")
-        let search = app.searchFields.firstMatch
-        if search.exists { search.tap(); sleep(2); search.typeText("Foco"); sleep(4) }
-        shot("busca")
-        let set = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Definir Foco' OR label CONTAINS[c] 'Set Focus' OR label CONTAINS[c] 'Definir modo Foco'")).firstMatch
-        if set.exists { set.tap(); sleep(4) }
-        shot("acao")
-        // Um atalho que não existe: o que a pessoa vê?
-        XCUIDevice.shared.system.open(URL(string: "shortcuts://x-callback-url/run-shortcut?name=Prumo%20Nada&x-error=rotinapessoal%3A%2F%2Fhoje&x-success=rotinapessoal%3A%2F%2Ffoco")!)
-        sleep(6); shot("nao-existe")
+        search("Fim do foco"); shot("busca-fim")
+        if let e = find(["Fim do foco"]) { e.tap() } else { at(0.4, 0.2) }
+        sleep(4); shot("fim")
+        search("Definir Foco"); shot("busca-foco")
+        if let e = find(["Definir Foco", "Definir modo Foco", "Definir foco"]) { e.tap() } else { at(0.4, 0.2) }
+        sleep(4); shot("foco")
+        if let e = find(["Desativar", "Desligar", "Desativado"]) { e.tap(); sleep(3); shot("ligar") }
+        if let e = find(["Ativar", "Ligar", "Ativado"]) { e.tap(); sleep(3); shot("ligado") }
+        if let e = find(["Desativado", "Desligado", "Desativar", "Ser Desativado"]) { e.tap(); sleep(3); shot("ate") }
+        if let e = find(["Hora", "Horário"]) { e.tap(); sleep(3); shot("hora") }
+        let v = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", ".*[0-9]{1,2}:[0-9]{2}.*")).allElementsBoundByIndex
+        for e in v.prefix(6) { print("SONDA> hora? \(e.label) \(e.frame)") }
+        if let e = v.last, e.isHittable { e.press(forDuration: 1.2); sleep(3); shot("variavel") }
     }
 }

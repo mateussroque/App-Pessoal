@@ -473,6 +473,34 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(s.isExpired(at(9).addingTimeInterval(2 * 86_400), clock))
     }
 
+    // MARK: Silêncio
+
+    func testQuietFollowsTheTimer() {
+        var d = base()
+        d.quiet["trabalho"] = QuietRule(calls: .contacts)
+        d.startSession(title: "Estudo", category: .estudo, minutes: 50, at(9), clock)
+        XCTAssertNil(d.quietNow(at(9)), "estudo não foi escolhido")
+        d.startSession(title: "Relatório", category: .trabalho, minutes: 50, at(10), clock)
+        XCTAssertEqual(d.quietNow(at(10)), QuietSpan(activity: .trabalho, rule: QuietRule(calls: .contacts), until: at(10, 50)))
+        d.togglePause(at(10, 10))
+        XCTAssertNil(d.quietNow(at(10, 12)), "na pausa o som volta")
+        d.togglePause(at(10, 20))
+        XCTAssertEqual(d.quietNow(at(10, 20))?.until, at(11), "a pausa empurra o fim")
+        XCTAssertNil(d.quietNow(at(11)), "acabou o tempo")
+        d.endSession(completed: true, at(11), clock)
+        XCTAssertNil(d.quietNow(at(11)))
+    }
+
+    func testQuietSurvivesBackupAndLeavesWithTheActivity() throws {
+        var d = base()
+        let piano = RotinaCore.Category(id: "p", label: "Piano")
+        d.saveActivity(piano)
+        d.quiet = ["p": QuietRule(calls: .none, messages: .starred, repeatCallers: false), "estudo": QuietRule()]
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d)), d)
+        d.deleteActivity("p")
+        XCTAssertEqual(d.quiet, ["estudo": QuietRule()])
+    }
+
     // MARK: Persistência
 
     func testRoundTripAndOlderBackup() throws {

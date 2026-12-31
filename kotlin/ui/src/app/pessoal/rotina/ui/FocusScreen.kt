@@ -113,10 +113,11 @@ fun FocusScreen(onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().offset { IntOffset(0, pull.offset.roundToInt()) }.nestedScroll(pull), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(onClose, Modifier.padding(top = 4.dp).size(48.dp)) { Icon(Icons.Down, "Minimizar", tint = colors.onSurfaceVariant) }
-                Row(Modifier.padding(top = 8.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 8.dp, bottom = if (LocalHost.current.quiet == null) 24.dp else 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     CategoryIcon(s.category)
                     Text(s.title, style = type.headlineSmall)
                 }
+                QuietChip(s, over)
                 Dial(s, now, rest, over, dial)
                 Steps(s)
             }
