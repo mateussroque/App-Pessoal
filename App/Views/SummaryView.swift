@@ -7,11 +7,13 @@ struct SummaryView: View {
     @Environment(Store.self) private var store
     @State private var importing = false
     @State private var message: String?
+    @State private var past: DayKey?
 
     var body: some View {
         NavigationStack {
             List {
                 week
+                Section { NavigationLink { MonthView() } label: { Label("Ver as últimas 4 semanas", systemImage: "square.grid.4x3.fill") } }
                 time
                 Section("Ajustes") {
                     Button { Router.shared.reviewing = true } label: {
@@ -22,6 +24,7 @@ struct SummaryView: View {
                     NavigationLink { alerts } label: { Label("Avisos", systemImage: "bell") }
                     NavigationLink { QuietView() } label: { Label("Foco por atividade", systemImage: "moon") }
                     NavigationLink { integrations } label: { Label("Ilha, Calendário e Siri", systemImage: "app.connected.to.app.below.fill") }
+                    NavigationLink { SyncView() } label: { Label("Sincronizar aparelhos", systemImage: "arrow.triangle.2.circlepath") }
                     NavigationLink { Form { backup }.navigationTitle("Backup") } label: { Label("Backup", systemImage: "externaldrive") }
                     Picker(selection: bind(\.leftHanded)) {
                         Text("Direita").tag(false)
@@ -33,6 +36,7 @@ struct SummaryView: View {
                         footer: { Text("Renove pelo computador antes dessa data, sem apagar o app. Seus dados continuam aqui.") }
                 }
             }
+            .navigationDestination(item: $past) { PastView(day: $0) }
             .navigationTitle("Resumo")
             .nowBarInset()
         }
@@ -58,21 +62,7 @@ struct SummaryView: View {
                 }
                 HStack {
                     ForEach(days, id: \.self) { key in
-                        let score = store.data.score(key)
-                        let isGood = (score ?? 0) >= AppData.goodDay
-                        VStack(spacing: 6) {
-                            ZStack {
-                                Ring(value: score ?? 0, color: isGood ? .green : .prumo, width: 5)
-                                if store.data.log(key).off { Image(systemName: "moon.zzz.fill").font(.caption2).foregroundStyle(.secondary) }
-                                if isGood { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.green) }
-                            }
-                            .frame(width: 34, height: 34)
-                            Text(RoutineView.short(clock.weekday(key))).font(.caption2)
-                                .foregroundStyle(key == store.today ? .primary : .secondary).fontWeight(key == store.today ? .bold : .regular)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(RoutineView.short(clock.weekday(key))): \(score.map { "\(Int($0 * 100)) por cento" } ?? (store.data.log(key).off ? "folga" : "sem registro"))")
+                        Button { past = key } label: { DayRing(day: key) }.buttonStyle(.plain).disabled(store.data.score(key) == nil || key == store.today)
                     }
                 }
             }
@@ -151,7 +141,7 @@ struct SummaryView: View {
         Section {
             ShareLink(item: BackupFile(), preview: SharePreview("Backup do \(AppInfo.name)")) { Label("Salvar backup", systemImage: "square.and.arrow.up") }
             Button { importing = true } label: { Label("Restaurar backup", systemImage: "square.and.arrow.down") }
-        } footer: { Text("Seus dados ficam só neste iPhone. Apagar o app apaga tudo; guarde um backup no Arquivos de vez em quando.") }
+        } footer: { Text("\(FolderSync.shared.isOn ? "" : "Seus dados ficam só neste iPhone. ")Apagar o app apaga tudo; guarde um backup no Arquivos de vez em quando.") }
     }
 
     private func set(_ change: @escaping (inout Settings) -> Void) { store.apply { d, _, _ in change(&d.settings) } }
@@ -173,5 +163,36 @@ struct BackupFile: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .json) { _ in try await Store.shared.exportData() }
             .suggestedFileName("prumo-backup.json")
+    }
+}
+
+/// Um dia da semana no Resumo. Toque para ver ou corrigir.
+private struct DayRing: View {
+    @Environment(Store.self) private var store
+    var day: DayKey
+
+    var body: some View {
+        let score = store.data.score(day), off = store.data.log(day).off
+        let isGood = (score ?? 0) >= AppData.goodDay
+        let name = RoutineView.short(store.clock.weekday(day))
+        VStack(spacing: 6) {
+            ZStack {
+                Ring(value: score ?? 0, color: isGood ? .green : .prumo, width: 5)
+                if off { Image(systemName: "moon.zzz.fill").font(.caption2).foregroundStyle(.secondary) }
+                if isGood { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.green) }
+            }
+            .frame(width: 34, height: 34)
+            Text(name).font(.caption2)
+                .foregroundStyle(day == store.today ? .primary : .secondary).fontWeight(day == store.today ? .bold : .regular)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(name): \(spoken(score, off))"))
+    }
+
+    private func spoken(_ score: Double?, _ off: Bool) -> String {
+        if let score { return "\(Int(score * 100)) por cento" }
+        return off ? "folga" : "sem registro"
     }
 }

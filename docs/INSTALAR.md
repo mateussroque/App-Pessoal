@@ -2,13 +2,23 @@
 
 > **A regra dos 7 dias vale para o app inteiro**, não só para a Ilha Dinâmica. Com Apple ID gratuito, a assinatura vence em 7 dias e o app deixa de abrir até ser renovado. Os dados continuam no iPhone, **desde que você não apague o app**.
 
-> **Erro -20970 no AltServer?** É uma falha conhecida desde 25/12/2026. Enquanto ela não for corrigida, tente [instalar com o xtool](INSTALAR-XTOOL.md).
+## Qual caminho seguir
+
+| Seu computador | Caminho |
+|---|---|
+| **Windows 11** | [Instalar com o xtool](INSTALAR-XTOOL.md). É o que já foi testado do começo ao fim |
+| **Mac** | Abra o projeto no Xcode, como no [README](../README.md#iphone), escolha sua conta em *Signing & Capabilities* e rode no aparelho |
+| **Windows 10**, ou se o xtool não funcionar | AltStore ou Sideloadly, abaixo |
+
+> **Erro -20970 no AltServer?** É uma falha conhecida desde 25/12/2026. Use o xtool.
+
+# Com o AltStore ou o Sideloadly
 
 ## Antes de começar (uma vez)
 
 1. No PC, instale o **iTunes**, abra e entre com seu Apple ID.
 2. Escolha uma ferramenta:
-   - **AltStore Classic** (altstore.io): fica no iPhone e tenta renovar sozinha quando o PC está ligado na mesma rede Wi-Fi. É a que recomendo tentar primeiro. O guia oficial diz que o iCloud não é mais necessário; instale-o, pelo site da Apple, só se o AltServer reclamar da falta dele.
+   - **AltStore Classic** (altstore.io): fica no iPhone e tenta renovar sozinha quando o PC está ligado na mesma rede Wi-Fi. O guia oficial diz que o iCloud não é mais necessário; instale-o, pelo site da Apple, só se o AltServer reclamar da falta dele.
    - **Sideloadly** (sideloadly.io): instala arrastando o arquivo. Pede iTunes **e** iCloud baixados do site da Apple, não da Microsoft Store.
 3. A ferramenta pede seu Apple ID para gerar a assinatura. Se preferir não usar o principal, crie um só para isso.
 

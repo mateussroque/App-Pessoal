@@ -50,15 +50,27 @@ struct WhatsNextIntent: AppIntent {
 
 struct AddTaskIntent: AppIntent {
     static var title: LocalizedStringResource = "Adicionar tarefa"
-    static var description = IntentDescription("Cria uma tarefa para hoje.")
+    static var description = IntentDescription("Cria uma tarefa. Entende o dia e a hora: \u{201C}dentista sexta às 15h\u{201D}.")
 
     @Parameter(title: "Tarefa", requestValueDialog: "Qual é a tarefa?") var name: String
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let text = name
-        await Store.shared.apply { d, now, clock in d.addTask(text, due: clock.key(for: now), now) }.value
-        return .result(dialog: "Tarefa adicionada para hoje.")
+        let store = Store.shared
+        let told = SpokenTask(hearing: text, today: store.today, nowMinute: store.clock.minute(of: Date()), store.clock)
+        guard !told.title.isEmpty else { return .result(dialog: "Não entendi a tarefa.") }
+        await store.apply { d, now, _ in
+            d.addTask(told.title, due: told.day ?? store.today, now)
+            d.tasks[d.tasks.count - 1].dueMinute = told.minute
+            d.tasks[d.tasks.count - 1].important = told.important
+            d.tasks[d.tasks.count - 1].repeats = told.repeats
+        }.value
+        let day = store.clock.midnight(told.day ?? store.today).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR))
+        let when = (told.day ?? store.today) == store.today ? "hoje" : day
+        let time = told.minute.map { ", às \(hhmm($0))" } ?? ""
+        let again = told.repeats.map { ". Repete: \($0.text.lowercased())" } ?? ""
+        return .result(dialog: "Tarefa para \(when)\(time): \(told.title)\(again).")
     }
 }
 

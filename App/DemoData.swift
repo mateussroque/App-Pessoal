@@ -13,6 +13,21 @@ enum DemoData {
         if args.contains("-uiFoco") { Store.shared.apply { d, _, _ in d.quiet["estudo"] = QuietRule() } }
     }
 
+    /// Uma pasta com a rotina de outro aparelho, no lugar da nuvem.
+    static let cloud: URL? = {
+        guard ProcessInfo.processInfo.arguments.contains("-uiNuvem") else { return nil }
+        let root = URL.documentsDirectory.appendingPathComponent("nuvem"), dir = root.appendingPathComponent(AppInfo.name)
+        try? FileManager.default.removeItem(at: root)
+        var pc = SyncFile(device: "PC000001", name: "PC", data: Store.shared.data)
+        pc.data.blocks.append(RoutineBlock(title: "Violão", category: .estudo, startMinute: 1200, durationMinutes: 45))
+        pc.markAll(Date())
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try JSONEncoder().encode(pc).write(to: dir.appendingPathComponent("prumo-PC000001.json"))
+        } catch { assertionFailure("\(error)") }
+        return root
+    }()
+
     /// Blocos em volta do horário atual.
     private static func relative() {
         Store.shared.apply { d, now, clock in
@@ -23,7 +38,7 @@ enum DemoData {
             d.blocks = [
                 RoutineBlock(title: "Café da manhã", category: .refeicao, startMinute: t(-180), durationMinutes: 30),
                 RoutineBlock(title: "Prioridades do trabalho", category: .trabalho, startMinute: t(-120), durationMinutes: 50),
-                RoutineBlock(title: "Estudo", category: .estudo, startMinute: t(-10), durationMinutes: 50, steps: ["Revisar anotações", "Resolver exercícios"]),
+                RoutineBlock(title: "Estudo", category: .estudo, startMinute: t(-10), durationMinutes: 50, steps: ["Revisar anotações 10 min", "Resolver exercícios 30 min"]),
                 RoutineBlock(title: "Almoço", category: .refeicao, startMinute: t(60), durationMinutes: 45),
                 RoutineBlock(title: "Treino A", category: .treino, startMinute: t(120), durationMinutes: 60, steps: ["Supino 4x10", "Remada 4x10", "Ombro 3x12"]),
             ]
@@ -44,7 +59,7 @@ enum DemoData {
             d.blocks = Starter.blocks(wake: 390, sleep: 1350, categories: Set(RotinaCore.Category.builtIn))
             for i in d.blocks.indices {
                 d.blocks[i].weekdays = Set(1...7)
-                if d.blocks[i].category == .treino { d.blocks[i].steps = ["Supino 4x10", "Remada 4x10", "Ombro 3x12"] }
+                if d.blocks[i].category == .treino { d.blocks[i].steps = ["Aquecer 5 min", "Supino 4x10", "Remada 4x10"] }
             }
             let today = clock.key(for: now)
             for back in (0...6).reversed() {
@@ -82,6 +97,7 @@ enum DemoData {
         let key = clock.key(for: now)
         d.addTask("Enviar relatório semanal", due: key, now)
         d.tasks[0].important = true
+        d.tasks[0].repeats = TaskRepeat(days: [clock.weekday(key)])
         d.addTask("Responder e-mails pendentes", due: key, now)
         d.addTask("Organizar apresentação", due: clock.adding(1, to: key), now)
     }

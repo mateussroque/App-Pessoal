@@ -6,7 +6,7 @@ import java.time.Instant
 /** Dia comum com seis dias de histórico, só para testes e imagens. Os dados são inventados. */
 fun demoDay(now: Instant, clock: DayClock): AppData {
     val blocks = starterBlocks(390, 1350, Category.builtIn.toSet()).map {
-        it.copy(weekdays = (1..7).toSet(), steps = if (it.category == Category.TREINO) listOf("Supino 4x10", "Remada 4x10", "Ombro 3x12") else emptyList())
+        it.copy(weekdays = (1..7).toSet(), steps = if (it.category == Category.TREINO) listOf("Aquecer 5 min", "Supino 4x10", "Remada 4x10") else emptyList())
     }
     var d = AppData(onboarded = true, blocks = blocks)
     val today = clock.key(now)
@@ -22,6 +22,7 @@ fun demoDay(now: Instant, clock: DayClock): AppData {
                 }))
             }
         }
+        if (back in setOf(2, 5)) d = d.setLoad("supino", if (back == 5) 40_000 else 42_500, key).setLoad("remada", 35_000, key)
         repeat(if (back == 4) 4 else 7) { cup ->
             val at = clock.date(key, 420 + cup * 120)
             if (at <= now) d = d.addWater(250, at, clock)
@@ -29,5 +30,5 @@ fun demoDay(now: Instant, clock: DayClock): AppData {
     }
     d = d.addTask("Enviar relatório semanal", today, now).addTask("Responder e-mails pendentes", today, now)
         .addTask("Organizar apresentação", clock.adding(1, today), now)
-    return d.copy(tasks = d.tasks.mapIndexed { i, t -> if (i == 0) t.copy(important = true) else t })
+    return d.copy(tasks = d.tasks.mapIndexed { i, t -> if (i == 0) t.copy(important = true, repeats = TaskRepeat(setOf(clock.weekday(today)))) else t })
 }

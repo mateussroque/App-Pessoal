@@ -45,9 +45,14 @@ import app.pessoal.rotina.core.DayClock
 import app.pessoal.rotina.core.DaySlot
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.Settings
+import app.pessoal.rotina.core.StarterTopic
 import app.pessoal.rotina.core.customSuggestion
 import app.pessoal.rotina.core.dayPlan
+import app.pessoal.rotina.core.hearRoutine
+import app.pessoal.rotina.core.hearing
+import app.pessoal.rotina.core.over
 import app.pessoal.rotina.core.question
+import app.pessoal.rotina.core.replay
 import app.pessoal.rotina.core.startRoutine
 import app.pessoal.rotina.core.starterTopics
 import app.pessoal.rotina.core.suggestions
@@ -56,6 +61,8 @@ import kotlinx.coroutines.launch
 
 private sealed interface Step {
     data object Choose : Step
+    /** Fora da sequência: quem conta o dia pula direto para a conferência. */
+    data object Tell : Step
     data object Hours : Step
     /** Pela atividade, que não muda quando a pessoa troca o nome dela. */
     data class Topic(val id: String) : Step
@@ -78,8 +85,11 @@ fun Onboarding() {
     val host = LocalHost.current
     val router = LocalRouter.current
     val scope = rememberCoroutineScope()
-    var step by remember { mutableStateOf<Step>(Step.Choose) }
-    val review = remember { store.data.onboarded }
+    val opened = remember { store.data }
+    val review = opened.onboarded
+    var step by remember { mutableStateOf(if (router.telling) Step.Tell else Step.Choose) }
+    val spoken = remember(router.story) { hearRoutine(router.story, store.data.settings).let { if (review) it.over(store.data.blocks) else it } }
+    var guessed by remember { mutableStateOf(emptyList<String>()) }
     var settings by remember { mutableStateOf(store.data.settings) }
     var topics by remember {
         // O que já é da rotina não muda sozinho com a hora de acordar.
@@ -99,7 +109,9 @@ fun Onboarding() {
     val index = steps.indexOf(step).coerceAtLeast(0)
     val routine = chosen.flatMap { it.blocks }
     val last = index == steps.lastIndex
-    host.OnBack(index > 0 || review) { if (index > 0) step = steps[index - 1] else router.reviewing = false }
+    fun close() { host.voice?.stop(); router.telling = false; router.reviewing = false }
+    fun back() { host.voice?.stop(); if (index > 0) step = steps[index - 1] else if (step == Step.Tell && !router.telling) step = Step.Choose else close() }
+    host.OnBack(index > 0 || step == Step.Tell || review, ::back)
 
     fun edit(t: Topic, blocks: List<RoutineBlock>) { topics = topics.map { if (it.id == t.id) it.copy(blocks = blocks, touched = true) else it } }
 
@@ -118,12 +130,25 @@ fun Onboarding() {
         if (step == Step.Review) step = if (t.isMeal) Step.Meals else Step.Topic(t.id)
     }
 
+    fun told() {
+        host.voice?.stop()
+        val s = settings.copy(waterGoalMl = spoken.waterMl ?: settings.waterGoalMl, cupMl = spoken.cupMl ?: settings.cupMl)
+        hours(s.copy(wakeMinute = spoken.wake ?: s.wakeMinute, sleepMinute = spoken.sleep ?: s.sleepMinute))
+        val before = topics.associateBy { it.title }
+        topics = topics.map { StarterTopic(it.title, it.blocks, it.chosen) }.hearing(spoken, review).map { t ->
+            before[t.title]?.let { it.copy(blocks = t.blocks, chosen = t.chosen, touched = it.touched || it.blocks != t.blocks) } ?: Topic(t.title, t.blocks, chosen = true, touched = true)
+        }
+        guessed = spoken.guessed
+        step = Step.Review
+    }
+
     fun next() {
         if (!last) { step = steps[index + 1]; return }
         scope.launch {
             if (!review) host.askNotifications()
-            store.apply { now, _ -> startRoutine(routine, settings, now) }
-            router.reviewing = false
+            store.apply { now, _ -> replay(opened, opened.startRoutine(routine, settings, now)) }
+            router.story = ""
+            close()
         }
     }
 
@@ -138,7 +163,8 @@ fun Onboarding() {
                         Step.Choose -> {
                             store.problem?.let { Text(it, color = colors.error) }
                             Title("O que entra na sua rotina?", "Marque tudo o que faz parte do seu dia. Depois pergunto os horários.")
-                            Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
+                            Section { NavCell(Icons.Mic, "Contar falando", "Diga como é o seu dia e eu monto a rotina", 0, 1) { step = Step.Tell } }
+                            Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
                                 (topics + null).chunked(2).forEach { pair ->
                                     Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
                                         pair.forEach { t ->
@@ -151,6 +177,7 @@ fun Onboarding() {
                             }
                             if (!review) TextButton({ host.openBackup(router) }, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) { Text("Já uso o $APP_NAME: restaurar backup") }
                         }
+                        Step.Tell -> Tell(router.story, spoken) { router.story = it }
                         Step.Hours -> {
                             Title("Seus horários e sua água", "Os avisos de água só tocam nesse intervalo.")
                             Section {
@@ -188,7 +215,8 @@ fun Onboarding() {
                             }
                         }
                         Step.Review -> {
-                            Title("Seu dia ficou assim", "Falta alguma coisa? Dá para mudar tudo depois, na aba Rotina.")
+                            Title("Seu dia ficou assim", if (guessed.isEmpty()) "Falta alguma coisa? Dá para mudar tudo depois, na aba Rotina."
+                                else "Confira o dia ou a hora de ${guessed.take(3).joinToString(", ")}${if (guessed.size > 3) " e mais ${guessed.size - 3}" else ""}: você não disse, então dei um palpite.")
                             Weekdays(setOf(weekday), Modifier.padding(top = 20.dp)) { weekday = it }
                             val plan = dayPlan(routine.filter { weekday in it.weekdays }, settings.wakeMinute, settings.sleepMinute)
                             Section {
@@ -214,8 +242,9 @@ fun Onboarding() {
         }
         if (step is Step.Topic || step == Step.Meals) TextButton({ step = Step.Review }) { Text("Usar os palpites e revisar") }
         Row(Modifier.widthIn(max = 560.dp).padding(16.dp, 12.dp), Arrangement.spacedBy(12.dp)) {
-            if (index > 0) RoundButton(Icons.Back, "Voltar") { step = steps[index - 1] }
-            else if (review) RoundButton(Icons.Close, "Fechar") { router.reviewing = false }
+            if (index > 0 || step == Step.Tell && !router.telling) RoundButton(Icons.Back, "Voltar", onClick = ::back)
+            else if (review) RoundButton(Icons.Close, "Fechar", onClick = ::close)
+            if (step == Step.Tell) { TellActions(router.story, spoken, { router.story = it }, ::told); return@Row }
             val ok = when (val s = step) { is Step.Topic -> topics.find { it.id == s.id }?.blocks?.all { it.weekdays.isNotEmpty() } == true; else -> chosen.isNotEmpty() }
             MainButton(if (!last) "Continuar" else if (review) "Salvar rotina" else "Começar", Modifier.weight(1f), enabled = ok, onClick = ::next)
         }
@@ -246,7 +275,7 @@ private fun Tile(category: Category?, text: String, on: Boolean, modifier: Modif
 }
 
 @Composable
-private fun Title(title: String, text: String) = Column(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp)) {
+fun Title(title: String, text: String) = Column(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp)) {
     Text(title, style = type.headlineLarge)
     Text(text, style = type.bodyLarge, color = colors.onSurfaceVariant)
 }

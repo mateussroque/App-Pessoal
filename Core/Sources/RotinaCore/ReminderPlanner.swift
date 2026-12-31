@@ -2,7 +2,7 @@ import Foundation
 
 public struct PlannedNotification: Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case block, meal, check, followUp, water, task, morning, evening, sessionEnd, restEnd, paused, signature, renew
+        case block, meal, check, followUp, water, task, morning, evening, sessionEnd, restEnd, stepEnd, paused, signature, renew
     }
     public var kind: Kind
     public var date: Date
@@ -36,10 +36,10 @@ public enum ReminderPlanner {
             main += blockReminders(data, clock, key)
             main += taskReminders(data, clock, key)
             main += summaries(data, clock, key, isToday: offset == 0)
-            water += waterReminders(data, clock, key, isToday: offset == 0, now: now)
+            water += waterReminders(data, clock, key, isToday: offset == 0)
         }
         main += snoozed(data, today)
-        main += session(data, today, now)
+        main += session(data, today, clock)
         main = main.filter { $0.date > now }
 
         // Água cede a vez quando outro aviso toca a menos de 10 minutos.
@@ -120,14 +120,13 @@ public enum ReminderPlanner {
         let tasks = data.tasksForToday(key).count
         var out: [PlannedNotification] = [
             .init(kind: .morning, date: clock.date(key, minute: data.settings.wakeMinute), title: "Bom dia! Seu dia está pronto",
-                  body: "\(plural(blocks.count, "bloco", "blocos")) e \(plural(tasks, "tarefa", "tarefas")). "
+                  body: (blocks.isEmpty && tasks == 0 ? "" : amount(blocks.count, tasks) + ". ")
                       + (blocks.first.map { "Primeiro: \($0.title), \(hhmm($0.startMinute))." } ?? "Dia livre."),
                   target: nil, day: key),
         ]
         let pending = blocks.filter { data.status($0.id, on: key) == nil }.count
         if !isToday || pending > 0 || tasks > 0 {
-            let body = isToday ? "Ainda em aberto: \(plural(pending, "bloco", "blocos")) e \(plural(tasks, "tarefa", "tarefas"))."
-                : "Marque o que ficou em aberto e veja o amanhã."
+            let body = (isToday ? "Ainda em aberto: \(amount(pending, tasks))." : "Marque o que ficou em aberto.") + tomorrow(data, clock, key)
             out.append(.init(kind: .evening,
                              date: eveningDate(data, clock, key),
                              title: "Feche o dia", body: body, target: nil, day: key))
@@ -139,9 +138,21 @@ public enum ReminderPlanner {
         clock.date(key, minute: data.settings.sleepMinute).addingTimeInterval(-1800)
     }
 
+    /// "2 blocos e 1 tarefa", sem dizer zero.
+    private static func amount(_ blocks: Int, _ tasks: Int) -> String {
+        [blocks > 0 ? plural(blocks, "bloco", "blocos") : nil, tasks > 0 ? plural(tasks, "tarefa", "tarefas") : nil].compactMap { $0 }.joined(separator: " e ")
+    }
+
+    /// Dormir sabendo como o dia seguinte começa.
+    private static func tomorrow(_ data: AppData, _ clock: DayClock, _ key: DayKey) -> String {
+        let next = clock.adding(1, to: key)
+        if data.log(next).off { return " Amanhã é folga." }
+        return data.blocks(on: next, clock).first.map { " Amanhã começa às \(hhmm($0.startMinute)): \($0.title)." } ?? ""
+    }
+
     /// O intervalo conta a partir do último copo; bater a meta silencia o resto do dia.
     private static func waterReminders(_ data: AppData, _ clock: DayClock, _ key: DayKey,
-                                       isToday: Bool, now: Date) -> [PlannedNotification] {
+                                       isToday: Bool) -> [PlannedNotification] {
         let s = data.settings
         let log = data.log(key)
         guard s.waterReminders, !log.off, s.waterEveryMinutes >= 15, log.waterMl < s.waterGoalMl else { return [] }
@@ -174,7 +185,7 @@ public enum ReminderPlanner {
         }
     }
 
-    private static func session(_ data: AppData, _ today: DayKey, _ now: Date) -> [PlannedNotification] {
+    private static func session(_ data: AppData, _ today: DayKey, _ clock: DayClock) -> [PlannedNotification] {
         guard let s = data.session else { return [] }
         if let p = s.pausedAt {
             return [.init(kind: .paused, date: p.addingTimeInterval(900), title: "\(s.title) está em pausa",
@@ -186,6 +197,11 @@ public enum ReminderPlanner {
         ]
         if let r = s.restEndsAt, r < s.endDate {
             out.append(.init(kind: .restEnd, date: r, title: "Descanso acabou", body: "Próxima série.", target: nil, day: today, session: s.startedAt))
+        }
+        // O que acaba junto com o timer já tem o aviso dele.
+        for (at, next) in data.stepEnds(clock) where at < s.endDate.addingTimeInterval(-5) {
+            out.append(.init(kind: .stepEnd, date: at, title: next ?? "Passos concluídos", body: next == nil ? s.title : "Próximo passo de \(s.title)",
+                             target: nil, day: today, session: s.startedAt))
         }
         return out
     }

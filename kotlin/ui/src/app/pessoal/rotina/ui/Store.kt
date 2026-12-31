@@ -10,6 +10,7 @@ import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.appDataFromJson
 import app.pessoal.rotina.core.addWater
+import app.pessoal.rotina.core.advanceSteps
 import app.pessoal.rotina.core.closeForgottenSession
 import app.pessoal.rotina.core.endSession
 import app.pessoal.rotina.core.extendSession
@@ -46,6 +47,9 @@ class Store(private val file: File, private val effects: Effects, private val no
     var problem by mutableStateOf<String?>(null)
         private set
 
+    /** Cada mudança, para a sincronização saber o que mudou e quando. */
+    var onChange: ((old: AppData, new: AppData, now: Instant) -> Unit)? = null
+
     val clock: DayClock get() = DayClock()
     val today: DayKey get() = clock.key(now())
     /** Precisão de milésimo, a mesma do arquivo. */
@@ -65,10 +69,12 @@ class Store(private val file: File, private val effects: Effects, private val no
         val now = time()
         val clock = clock
         effects.deliver(data, clock, now)
-        val next = data.closeForgottenSession(now, clock).change(now, clock).refreshPlan(now, clock)
+        val next = data.closeForgottenSession(now, clock).advanceSteps(now, clock).change(now, clock).refreshPlan(now, clock)
         if (next != data) {
+            val old = data
             data = next
             save()
+            onChange?.invoke(old, next, now)
         }
         effects.sync(data, clock, now)
     }
@@ -125,7 +131,7 @@ class Store(private val file: File, private val effects: Effects, private val no
     fun complete(id: UUID, status: BlockStatus = BlockStatus.DONE, day: DayKey = today) = apply { now, clock ->
         val s = session
         when {
-            tasks.any { it.id == id } -> setTask(id, true, now)
+            tasks.any { it.id == id } -> setTask(id, true, now, clock)
             status == BlockStatus.DONE && s?.blockID == id && clock.key(s.startedAt) == day ->
                 endSession(true, now, clock).setStatus(id, BlockStatus.DONE, day) // marcar vale também no meio de um período longo
             else -> setStatus(id, status, day)

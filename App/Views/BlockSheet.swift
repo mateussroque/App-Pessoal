@@ -10,6 +10,9 @@ struct BlockSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picking = false
     @State private var minute = 0
+    /// O novo horário encosta no que vem depois: pergunta se o resto vai junto.
+    @State private var crowding: Crowding?
+    private struct Crowding { var minute: Int; var others: [Shift] }
     var id: UUID
     var day: DayKey
 
@@ -30,6 +33,12 @@ struct BlockSheet: View {
             .bottomActions { main(b, status) }
             .presentationDetents(typeSize.isAccessibilitySize || picking ? [.large] : [.medium, .large])
             .presentationDragIndicator(.visible)
+            .confirmationDialog(crowding.map { $0.others.count == 1 ? "\($0.others[0].block.title) vem logo depois" : "\($0.others.count) blocos vêm logo depois" } ?? "",
+                                isPresented: Binding(get: { crowding != nil }, set: { if !$0 { crowding = nil } }), titleVisibility: .visible, presenting: crowding) { c in
+                Button("Empurrar também") { move(c.minute, c.others) }
+                Button("Mudar só este") { move(c.minute) }
+                Button("Cancelar", role: .cancel) {}
+            } message: { c in Text("Com \(b.title) às \(hhmm(c.minute)), dá para empurrar o que vem depois, só neste dia:\n\(shiftsText(c.others))") }
         }
     }
 
@@ -58,7 +67,7 @@ struct BlockSheet: View {
             if picking {
                 DatePicker("Novo horário", selection: minuteDate($minute), displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
-                option("Mudar para \(hhmm(minute))") { move(minute) }
+                option("Mudar para \(hhmm(minute))") { choose(minute) }
             }
             if let original, original != b.startMinute { option("Voltar para \(hhmm(original))") { move(nil) } }
         }
@@ -99,8 +108,17 @@ struct BlockSheet: View {
         return layout { content() }
     }
 
-    private func postpone(_ m: Int) { store.apply { d, now, clock in d.postpone(id, by: m, on: day, now, clock) }; dismiss() }
-    private func move(_ m: Int?) { store.apply { d, _, _ in d.move(id, to: m, on: day) }; dismiss() }
+    private func postpone(_ m: Int) {
+        if let m = store.data.postponed(id, by: m, on: day, Date(), store.clock) { choose(m) }
+    }
+    private func choose(_ m: Int) {
+        let others = store.data.pushed(by: id, to: m, on: day, store.clock)
+        if others.isEmpty { move(m) } else { crowding = Crowding(minute: m, others: others) }
+    }
+    private func move(_ m: Int?, _ others: [Shift] = []) {
+        store.apply { d, _, _ in d.move(id, to: m, on: day); d.move(others, on: day) }
+        dismiss()
+    }
     private func set(_ s: BlockStatus?) {
         if s == .done { Task { await Actions.complete(id) } } else { store.apply { d, _, _ in d.setStatus(id, s, on: day) } }
         dismiss()

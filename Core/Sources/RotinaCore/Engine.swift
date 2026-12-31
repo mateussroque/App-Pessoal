@@ -115,15 +115,22 @@ public extension AppData {
         _ = days[clock.key(for: now)]?.water.popLast()
     }
 
+    /// Atrasadas que podem mudar de dia. As que se repetem ficam: o dia e a hora delas são os das próximas vezes.
+    func movable(_ today: DayKey) -> [WorkTask] { tasks.filter { $0.doneAt == nil && $0.repeats == nil && ($0.dueDay ?? today) < today } }
+
+    /// As atrasadas passam para hoje, sem a hora que já passou.
+    mutating func bringForward(_ today: DayKey) {
+        let late = Set(movable(today).map(\.id))
+        for i in tasks.indices where late.contains(tasks[i].id) {
+            tasks[i].dueDay = today
+            tasks[i].dueMinute = nil
+        }
+    }
+
     mutating func addTask(_ title: String, due: DayKey?, _ now: Date) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         tasks.append(WorkTask(title: t, dueDay: due, createdAt: now))
-    }
-
-    mutating func setTask(_ id: UUID, done: Bool, _ now: Date) {
-        guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
-        tasks[i].doneAt = done ? now : nil
     }
 
     mutating func snooze(_ id: UUID, minutes: Int, on key: DayKey, _ now: Date) {
@@ -134,11 +141,7 @@ public extension AppData {
 
     /// Adia só neste dia. O que já passou da hora conta a partir de agora.
     mutating func postpone(_ id: UUID, by minutes: Int, on key: DayKey, _ now: Date, _ clock: DayClock) {
-        guard let b = blocks(on: key, clock).first(where: { $0.id == id }) else { return }
-        let nowOrder = key == clock.key(for: now) ? DayClock.order(clock.minute(of: now)) : 0
-        let t = max(DayClock.order(b.startMinute), nowOrder) + minutes
-        let last = 1440 + DayClock.cutoffMinute - 5 // não passa da virada do dia
-        move(id, to: min(last, (t + 4) / 5 * 5) % 1440, on: key)
+        if let m = postponed(id, by: minutes, on: key, now, clock) { move(id, to: m, on: key) }
     }
 
     mutating func move(_ id: UUID, to minute: Int?, on key: DayKey) {
@@ -201,6 +204,7 @@ public extension AppData {
     mutating func startSession(block: RoutineBlock, _ now: Date, _ clock: DayClock) {
         startSession(title: block.title, category: block.category, minutes: block.focusMinutes,
                      blockID: block.id, now, clock)
+        session?.plannedSeconds = block.timerSeconds
     }
 
     mutating func togglePause(_ now: Date) {
@@ -401,6 +405,10 @@ public enum Starter {
         public var title: String
         public var blocks: [RoutineBlock]
         public var chosen: Bool
+
+        public init(title: String, blocks: [RoutineBlock], chosen: Bool) {
+            self.title = title; self.blocks = blocks; self.chosen = chosen
+        }
     }
 
     /// Na primeira vez, os palpites. Depois, a rotina que já existe vem marcada, e o resto fica como sugestão.

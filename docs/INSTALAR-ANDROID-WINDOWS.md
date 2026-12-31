@@ -1,6 +1,6 @@
 # Instalar no Android e no Windows
 
-Os instaladores saem em [Releases › Prumo para Android e Windows](https://github.com/mateussroque/App-Pessoal/releases/tag/android-windows). Os dois são gratuitos e não vencem.
+Os instaladores saem em [Releases › Prumo para Android e Windows](https://github.com/mateussroque/App-Pessoal/releases/tag/android-windows). Os dois são gratuitos e não vencem. O do Android ainda não foi publicado: falta a [chave de assinatura](#para-quem-mantém-o-projeto-a-chave-do-android).
 
 Cada aparelho guarda os próprios dados. Para levar tudo de um para outro, use **Resumo › Backup**; o arquivo do iPhone também abre aqui.
 
@@ -24,7 +24,9 @@ Cada aparelho guarda os próprios dados. Para levar tudo de um para outro, use *
 2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações › Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura paga.
 3. Abra o **Prumo** pelo menu Iniciar.
 
-Os avisos só chegam com o Prumo aberto. Ao fechar a janela, ele continua ao lado do relógio.
+Os avisos só chegam com o Prumo aberto. Ao fechar a janela, ele continua ao lado do relógio. Para não depender de lembrar, ligue **Resumo › No computador › Abrir com o Windows**. A mesma tela mostra os atalhos do teclado.
+
+Com um timer ligado e o Prumo fechado ou minimizado, a contagem fica numa janelinha por cima dos outros programas. Arraste para mudar de lugar, clique para abrir o timer. Dá para desligar em **No computador › Timer sempre à vista**.
 
 ## Para quem mantém o projeto: a chave do Android
 

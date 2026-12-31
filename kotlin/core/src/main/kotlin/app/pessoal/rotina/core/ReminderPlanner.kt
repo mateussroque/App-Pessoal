@@ -15,7 +15,7 @@ data class PlannedNotification(
     /** Chega sem som. */
     val quiet: Boolean = false,
 ) {
-    enum class Kind { BLOCK, MEAL, CHECK, FOLLOW_UP, WATER, TASK, MORNING, EVENING, SESSION_END, REST_END, PAUSED }
+    enum class Kind { BLOCK, MEAL, CHECK, FOLLOW_UP, WATER, TASK, MORNING, EVENING, SESSION_END, REST_END, STEP_END, PAUSED }
 
     val id: String get() = "$kind|${target ?: "-"}|${date.epochSecond}"
 }
@@ -33,7 +33,7 @@ object ReminderPlanner {
         val today = clock.key(now)
         val days = (0 until 7).map { clock.adding(it, today) }
         val main = (days.flatMap { blocks(data, clock, it) + tasks(data, clock, it) + summaries(data, clock, it, it == today) } +
-            snoozed(data, today) + session(data, today)).filter { it.date > now }
+            snoozed(data, today) + session(data, today, clock)).filter { it.date > now }
 
         // Água cede a vez quando outro aviso toca a menos de 10 minutos.
         // Durante o timer também: a água está na tela dele.
@@ -96,11 +96,10 @@ object ReminderPlanner {
         val first = blocks.firstOrNull()?.let { "Primeiro: ${it.title}, ${hhmm(it.startMinute)}." } ?: "Dia livre."
         val out = mutableListOf(PlannedNotification(PlannedNotification.Kind.MORNING,
             clock.date(key, data.settings.wakeMinute), "Bom dia! Seu dia está pronto",
-            "${plural(blocks.size, "bloco", "blocos")} e ${plural(tasks, "tarefa", "tarefas")}. $first", null, key))
+            (if (blocks.isEmpty() && tasks == 0) "" else amount(blocks.size, tasks) + ". ") + first, null, key))
         val pending = blocks.count { data.status(it.id, key) == null }
         if (!isToday || pending > 0 || tasks > 0) {
-            val body = if (isToday) "Ainda em aberto: ${plural(pending, "bloco", "blocos")} e ${plural(tasks, "tarefa", "tarefas")}."
-                else "Marque o que ficou em aberto e veja o amanhã."
+            val body = (if (isToday) "Ainda em aberto: ${amount(pending, tasks)}." else "Marque o que ficou em aberto.") + tomorrow(data, clock, key)
             out += PlannedNotification(PlannedNotification.Kind.EVENING, evening(data, clock, key), "Feche o dia", body, null, key)
         }
         return out
@@ -108,6 +107,17 @@ object ReminderPlanner {
 
     private fun evening(data: AppData, clock: DayClock, key: DayKey): Instant =
         clock.date(key, data.settings.sleepMinute).plusMinutes(-30)
+
+    /** "2 blocos e 1 tarefa", sem dizer zero. */
+    private fun amount(blocks: Int, tasks: Int) =
+        listOfNotNull(if (blocks > 0) plural(blocks, "bloco", "blocos") else null, if (tasks > 0) plural(tasks, "tarefa", "tarefas") else null).joinToString(" e ")
+
+    /** Dormir sabendo como o dia seguinte começa. */
+    private fun tomorrow(data: AppData, clock: DayClock, key: DayKey): String {
+        val next = clock.adding(1, key)
+        if (data.log(next).off) return " Amanhã é folga."
+        return data.blocksOn(next, clock).firstOrNull()?.let { " Amanhã começa às ${hhmm(it.startMinute)}: ${it.title}." }.orEmpty()
+    }
 
     /** O intervalo conta a partir do último copo; bater a meta silencia o resto do dia. */
     private fun water(data: AppData, clock: DayClock, key: DayKey, isToday: Boolean): List<PlannedNotification> {
@@ -140,7 +150,7 @@ object ReminderPlanner {
         }
     }
 
-    private fun session(data: AppData, today: DayKey): List<PlannedNotification> {
+    private fun session(data: AppData, today: DayKey, clock: DayClock): List<PlannedNotification> {
         val s = data.session ?: return emptyList()
         if (s.pausedAt != null) return listOf(PlannedNotification(PlannedNotification.Kind.PAUSED, s.pausedAt.plusMinutes(15),
             "${s.title} está em pausa", "Continue de onde parou ou conclua.", s.blockID, today, s.startedAt))
@@ -149,7 +159,11 @@ object ReminderPlanner {
         val rest = s.restEndsAt?.takeIf { it < s.endDate }?.let {
             PlannedNotification(PlannedNotification.Kind.REST_END, it, "Descanso acabou", "Próxima série.", null, today, s.startedAt)
         }
-        return listOfNotNull(end, rest)
+        // O que acaba junto com o timer já tem o aviso dele.
+        val steps = data.stepEnds(clock).filter { (at, _) -> at < s.endDate.plusSeconds(-5) }.map { (at, next) ->
+            PlannedNotification(PlannedNotification.Kind.STEP_END, at, next ?: "Passos concluídos", if (next != null) "Próximo passo de ${s.title}" else s.title, null, today, s.startedAt)
+        }
+        return listOfNotNull(end, rest) + steps
     }
 }
 
@@ -186,6 +200,7 @@ object Wake {
             // Avisos de timer só valem para a sessão atual; o do descanso, só para o último descanso.
             n.session != null -> s == null || s.startedAt != n.session || when (n.kind) {
                 PlannedNotification.Kind.REST_END -> s.restEndsAt != n.date
+                PlannedNotification.Kind.STEP_END -> now.since(n.date) > 60
                 PlannedNotification.Kind.PAUSED -> !s.isPaused
                 else -> s.endDate > now
             }

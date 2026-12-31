@@ -11,6 +11,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
+import app.pessoal.rotina.ui.Now
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.BlockStatus
 import app.pessoal.rotina.core.Category
@@ -67,16 +68,16 @@ class Notifier(private val context: Context) {
             Kind.TASK -> listOf(Act.DONE, Act.SNOOZE)
             Kind.SESSION_END -> listOf(Act.FINISH, Act.EXTEND)
             Kind.PAUSED -> listOf(Act.RESUME, Act.FINISH)
-            Kind.MORNING, Kind.EVENING, Kind.REST_END -> emptyList()
+            Kind.MORNING, Kind.EVENING, Kind.REST_END, Kind.STEP_END -> emptyList()
         }
         val channel = when {
             n.quiet -> QUIET
             n.kind == Kind.WATER -> WATER
-            n.kind == Kind.SESSION_END || n.kind == Kind.REST_END -> TIMER
+            n.kind == Kind.SESSION_END || n.kind == Kind.REST_END || n.kind == Kind.STEP_END -> TIMER
             else -> ROUTINE
         }
         val open = when (n.kind) {
-            Kind.SESSION_END, Kind.REST_END, Kind.PAUSED -> "foco"
+            Kind.SESSION_END, Kind.REST_END, Kind.STEP_END, Kind.PAUSED -> "foco"
             Kind.TASK -> "tarefas"
             Kind.BLOCK, Kind.MEAL, Kind.CHECK, Kind.FOLLOW_UP -> "bloco/${n.day}/${n.target}"
             else -> "hoje"

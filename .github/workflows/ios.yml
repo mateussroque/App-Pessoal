@@ -1,0 +1,47 @@
+name: Sonda
+on:
+  push:
+    branches: [claude/wizardly-hamilton-vlk8gy]
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on: macos-26-intel
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        testes: ["testTellTheRoutine", "testPlainFirst testSyncThroughAFolder"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar projeto
+        run: |
+          mkdir -p build
+          curl -fsSL --proto '=https' --tlsv1.2 -o build/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q build/xcodegen.zip -d build && build/xcodegen/bin/xcodegen generate
+      - name: Testes de interface
+        env: { TESTES: "${{ matrix.testes }}" }
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$DEVICE"
+          ONLY=(); for t in $TESTES; do ONLY+=("-only-testing:RotinaUITests/FlowTests/$t"); done
+          xcodebuild build-for-testing -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" -derivedDataPath build/dd 2>&1 \
+            | tee build/test.log | grep -E "error:|\*\* " || { tail -60 build/test.log; exit 1; }
+          xcrun simctl bootstatus "$DEVICE"
+          # App travado: tira o retrato da linha principal e o encerra.
+          ( n=0; k=0
+            while sleep 4; do
+              p=$(pgrep -f "Rotina.app/Rotina" | head -1); [ -z "$p" ] && { n=0; continue; }
+              c=$(ps -o %cpu= -p "$p" | cut -d. -f1 | tr -d " "); [ "${c:-0}" -ge 85 ] && n=$((n+1)) || n=0
+              if [ $n -ge 6 ]; then k=$((k+1)); sample "$p" 3 -file "build/retrato$k.txt" >/dev/null 2>&1; echo "TRAVOU $p"; kill -9 "$p"; n=0; fi
+            done ) &
+          xcodebuild test-without-building -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" "${ONLY[@]}" \
+            -derivedDataPath build/dd -resultBundlePath build/result.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
+            -testLanguage pt-BR -testRegion BR 2>&1 | tee build/test.log | grep --line-buffered -E "error:|Test Case|\*\* |failed|TRAVOU" || true
+      - name: Retrato
+        if: always()
+        run: |
+          ls build/*.txt || true
+          for f in build/retrato*.txt; do echo "== $f"; grep -nE "Rotina|closure|body|Binding|State" "$f" | cut -c1-260 | head -150; echo "-- pilha"; head -260 "$f" | cut -c1-330; done

@@ -5,14 +5,19 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.Configuration
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.litros
 import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.tasksForToday
+import app.pessoal.rotina.ui.Now
 import java.time.Duration
 import java.time.Instant
 
@@ -26,6 +31,12 @@ class WaterWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = context.prumo.store.refresh()
 }
 
+/** Tarefas de hoje, para concluir sem abrir o app. Cabem mais linhas quanto maior o widget. */
+class TasksWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = context.prumo.store.refresh()
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = context.prumo.store.refresh()
+}
+
 object Widgets {
     fun update(context: Context, data: AppData, clock: DayClock, now: Instant) {
         val manager = AppWidgetManager.getInstance(context) ?: return
@@ -35,6 +46,12 @@ object Widgets {
         }
         put(NowWidget::class.java) { nowViews(context, data, clock, now) }
         put(WaterWidget::class.java) { waterViews(context, data, clock, now) }
+        manager.getAppWidgetIds(ComponentName(context, TasksWidget::class.java)).forEach { id ->
+            // Em pé, a altura é a maior das duas que o sistema informa; deitado, a menor.
+            val upright = context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            val height = manager.getAppWidgetOptions(id).getInt(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            manager.updateAppWidget(id, taskViews(context, data, clock, now, height))
+        }
     }
 
     fun nowViews(context: Context, data: AppData, clock: DayClock, now: Instant) = RemoteViews(context.packageName, R.layout.widget_now).apply {
@@ -78,6 +95,26 @@ object Widgets {
         setTextViewText(R.id.add, "+${data.settings.cupMl} ml")
         setOnClickPendingIntent(R.id.add, water(context))
         setOnClickPendingIntent(R.id.root, Notifier.openApp(context, "hoje"))
+    }
+
+    fun taskViews(context: Context, data: AppData, clock: DayClock, now: Instant, height: Int) = RemoteViews(context.packageName, R.layout.widget_tasks).apply {
+        val today = clock.key(now)
+        val tasks = data.tasksForToday(today)
+        val shown = tasks.take(((height - 44) / 48).coerceIn(1, 8))
+        setTextViewText(R.id.title, if (tasks.size > shown.size) "Tarefas de hoje, mais ${tasks.size - shown.size}" else "Tarefas de hoje")
+        setViewVisibility(R.id.empty, if (tasks.isEmpty()) View.VISIBLE else View.GONE)
+        setTextViewText(R.id.empty, "Nenhuma tarefa hoje")
+        removeAllViews(R.id.list)
+        shown.forEach { t ->
+            addView(R.id.list, RemoteViews(context.packageName, R.layout.widget_task).apply {
+                setTextViewText(R.id.name, t.title)
+                val late = t.dueDay!! < today
+                setTextViewText(R.id.time, if (late) "Atrasada" else t.dueMinute?.let(::hhmm).orEmpty())
+                setContentDescription(R.id.row, "Concluir ${t.title}")
+                setOnClickPendingIntent(R.id.row, Notifier.action(context, Act.DONE, t.id, today, tag = "widget"))
+            })
+        }
+        setOnClickPendingIntent(R.id.root, Notifier.openApp(context, "tarefas"))
     }
 
     private fun water(context: Context): PendingIntent = Notifier.action(context, Act.WATER, tag = "widget")

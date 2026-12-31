@@ -40,6 +40,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSSupportsLiveActivities: true
         NSCalendarsFullAccessUsageDescription: "Para mostrar seus compromissos junto da sua rotina do dia. O app só lê, nunca altera."
+        NSMicrophoneUsageDescription: "Para você contar a sua rotina falando."
+        NSSpeechRecognitionUsageDescription: "Para transformar a sua fala em rotina, dentro do iPhone. A voz não sai dele."
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [rotina.refresh]
         CFBundleURLTypes:

@@ -2,6 +2,8 @@ package app.pessoal.rotina
 
 import android.app.Application
 import android.app.NotificationManager
+import android.os.Bundle
+import android.speech.SpeechRecognizer
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -18,10 +20,25 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import android.content.Intent
+import android.net.Uri
 import androidx.test.core.app.ActivityScenario
+import app.pessoal.rotina.core.AppData
+import app.pessoal.rotina.core.Category
+import app.pessoal.rotina.core.DayLog
+import app.pessoal.rotina.core.score
+import app.pessoal.rotina.ui.shortWeekday
+import androidx.compose.ui.test.hasContentDescription
+import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.QuietRule
+import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.setLoad
+import app.pessoal.rotina.core.startSession
 import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -33,6 +50,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSpeechRecognizer
 import org.robolectric.annotation.GraphicsMode
 
 /** Usa o app como a pessoa usaria: só toca e digita no que está na tela. */
@@ -50,6 +68,87 @@ class FlowTest {
     private fun shot(name: String) {
         val file = File("build/telas").apply { mkdirs() }.resolve("fluxo-$name.png")
         file.outputStream().use { ui.onNode(isRoot()).captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun `quando o dia atrasa`() {
+        // Duas da tarde, qualquer que seja a hora do teste.
+        val old = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT%+d".format(14 - Instant.now().atZone(ZoneOffset.UTC).hour)))
+        try {
+            fun block(title: String, hour: Int, c: Category) = RoutineBlock(title = title, category = c, startMinute = hour * 60, durationMinutes = 60)
+            app.store.apply { _, _ -> AppData(onboarded = true, blocks = listOf(block("Estudo", 8, Category.ESTUDO), block("Treino", 18, Category.TREINO), block("Jantar", 19, Category.REFEICAO))) }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                val today = app.store.today
+                text("Encaixar no resto do dia").performScrollTo().tap()
+                shot("encaixar")
+                text("Encaixar").tap()
+                val study = data.log(today).moves.getValue(data.blocks[0].id)
+                assertTrue("$study", study in 14 * 60..15 * 60 + 5)
+                ui.onNodeWithText("Encaixar no resto do dia").assertDoesNotExist()
+
+                text("Treino").performScrollTo().tap()
+                text("+30 min").tap()
+                text("Jantar vem logo depois").assertIsDisplayed()
+                shot("empurrar")
+                text("Empurrar também").tap()
+                assertEquals(listOf(18 * 60 + 30, 19 * 60 + 30), data.blocks.drop(1).map { data.log(today).moves[it.id] })
+                // Agora o jantar é o último: muda sem perguntar.
+                text("Jantar").performScrollTo().tap()
+                text("+1 h").tap()
+                assertEquals(20 * 60 + 30, data.log(today).moves[data.blocks[2].id])
+            }
+        } finally { TimeZone.setDefault(old) }
+    }
+
+    @Test fun `corrigir ontem`() {
+        val study = RoutineBlock(title = "Estudo", category = Category.ESTUDO, startMinute = 600, durationMinutes = 60)
+        app.store.apply { now, clock -> AppData(onboarded = true, blocks = listOf(study), days = mapOf(clock.adding(-1, clock.key(now)) to DayLog(plannedIDs = listOf(study.id), waterGoalMl = 500))) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val yesterday = app.store.clock.adding(-1, app.store.today)
+            ui.onNode(hasText("Resumo") and hasClickAction()).tap()
+            ui.onNode(hasContentDescription(": 0 por cento", substring = true) and !hasContentDescription(shortWeekday(app.store.clock.weekday(app.store.today)), substring = true)).tap()
+            button("Estudo").tap()
+            button("Somar um copo").tap()
+            button("Somar um copo").tap()
+            text("100% do dia, um dia bom").assertIsDisplayed()
+            shot("ontem")
+            assertEquals(1.0, data.score(yesterday)!!, 0.0)
+        }
+    }
+
+    @Test fun `tarefas atrasadas`() {
+        app.store.apply { now, clock ->
+            val late = clock.adding(-2, clock.key(now))
+            AppData(onboarded = true, tasks = listOf(WorkTask(title = "Conta de luz", dueDay = late, dueMinute = 600, createdAt = now), WorkTask(title = "Vacina", dueDay = late, createdAt = now)))
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ui.onNode(hasText("Tarefas") and hasClickAction()).tap()
+            shot("atrasadas")
+            text("Passar para hoje").tap()
+            assertEquals(setOf(app.store.today), data.tasks.map { it.dueDay }.toSet())
+            text("2 tarefas passaram para hoje.").assertIsDisplayed()
+            text("Desfazer").tap()
+            assertEquals(listOf(600, null), data.tasks.map { it.dueMinute })
+            text("Atrasadas").assertIsDisplayed()
+        }
+    }
+
+    @Test fun `carga do treino`() {
+        val block = RoutineBlock(title = "Treino", category = Category.TREINO, startMinute = 0, durationMinutes = 60, steps = listOf("Aquecer 5 min", "Supino 4x10"))
+        app.store.apply { now, clock ->
+            AppData(onboarded = true, blocks = listOf(block)).setLoad("supino", 40_000, clock.adding(-3, clock.key(now))).startSession(block.title, block.category, 60, now, clock, block.id)
+        }
+        ActivityScenario.launch<MainActivity>(Intent(Intent.ACTION_VIEW, Uri.parse("prumo://abrir/foco"), app, MainActivity::class.java)).use {
+            text("40 kg").performScrollTo().tap()
+            text("+2,5").tap()
+            shot("carga")
+            text("Usar").tap()
+            assertEquals(mapOf("supino" to 42_500), data.log(app.store.today).loads)
+            text("42,5 kg").tap()
+            text("Tirar").tap()
+            assertEquals(emptyMap<String, Int>(), data.log(app.store.today).loads)
+            text("40 kg").assertIsDisplayed()
+        }
     }
 
     @Test fun `primeiro dia de uso`() {
@@ -180,6 +279,50 @@ class FlowTest {
             text("Salvar rotina").tap()
             assertEquals(before.blocks.filter { it.title != "Pet" }.toSet(), data.blocks.toSet())
             assertEquals(before.tasks, data.tasks)
+
+            // Mudar falando: o que foi dito muda, o resto fica. O Android encerra a cada pausa, e o Prumo segue ouvindo.
+            shadowOf(app as Application).grantPermissions("android.permission.RECORD_AUDIO")
+            ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+            text("Rotina").tap()
+            button("Mudar falando").tap()
+            text("Conte o seu dia").assertIsDisplayed()
+            text("Falar").tap()
+            fun hear(text: String, final: Boolean) {
+                val results = Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(text)) }
+                shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).run { if (final) triggerOnResults(results) else triggerOnPartialResults(results) }
+                ui.waitForIdle()
+            }
+            hear("trabalho das 10", false); hear("trabalho das 10 às 19", true); hear("natação terça às 7", true)
+            shot("contar")
+            text("Parar").tap()
+            assertEquals("trabalho das 10 às 19 natação terça às 7", app.router.story)
+            text("Conferir").tap()
+            text("Seu dia ficou assim").assertIsDisplayed()
+            shot("contar-conferir")
+            text("Salvar rotina").tap()
+            data.blocks.first { it.title == "Trabalho" }.let { assertEquals(listOf(600, 540), listOf(it.startMinute, it.durationMinutes)) }
+            assertEquals(setOf(3), data.blocks.first { it.title == "Natação" }.weekdays)
+            assertEquals(before.blocks.size, data.blocks.size) // saiu o Pet, entrou a natação
+
+            // Tarefa com o dia no próprio texto
+            text("Tarefas").tap()
+            button("Nova tarefa").tap()
+            ui.onNode(hasSetTextAction()).performTextInput("Dentista amanhã às 15h, urgente")
+            text("Importante · Amanhã · 15:00").assertIsDisplayed()
+            text("Adicionar").tap()
+            data.tasks.last().let { assertEquals(listOf("Dentista", app.store.clock.adding(1, app.store.today), 900, true), listOf(it.title, it.dueDay, it.dueMinute, it.important)) }
+
+            // Uma que se repete: concluir cria a próxima, desfazer a tira
+            button("Nova tarefa").tap()
+            ui.onNode(hasSetTextAction()).performTextInput("Regar as plantas todo dia")
+            text("Hoje · Todo dia").assertIsDisplayed()
+            text("Adicionar").tap()
+            button("Regar as plantas").tap()
+            assertEquals(listOf<String?>(app.store.today, app.store.clock.adding(1, app.store.today)), data.tasks.filter { it.title == "Regar as plantas" }.map { it.dueDay })
+            text("Concluída. Volta amanhã.").assertIsDisplayed()
+            text("Desfazer").tap()
+            assertEquals(1, data.tasks.count { it.title == "Regar as plantas" })
+            text("Resumo").tap()
 
             // Ajustes
             text("Mão que uso").performScrollTo() // até o fim, para a barra do agora não cobrir

@@ -90,6 +90,7 @@ data class WorkTask(
     val important: Boolean = false,
     val dueDay: DayKey? = null,
     val dueMinute: Int? = null,
+    val repeats: TaskRepeat? = null,
     val doneAt: Instant? = null,
     val createdAt: Instant,
 )
@@ -120,6 +121,8 @@ data class DayLog(
     @Serializable(MinuteMap::class) val moves: Map<UUID, Int> = emptyMap(),
     /** Folga: sem blocos nem avisos, e não conta nem quebra a sequência. */
     val off: Boolean = false,
+    /** Carga usada em cada exercício, em gramas. */
+    val loads: Map<String, Int> = emptyMap(),
 ) {
     val waterMl: Int get() = water.sumOf { it.ml }
 }
@@ -152,6 +155,8 @@ data class ActiveSession(
     val pausedAt: Instant? = null,
     val pausedSeconds: Double = 0.0,
     val restEndsAt: Instant? = null,
+    /** Quanto o timer marcava quando o passo da vez começou. */
+    val stepFrom: Double? = null,
 ) {
     /** Fim previsto se a sessão estiver correndo. */
     val endDate: Instant get() = startedAt.plusSec(plannedSeconds + pausedSeconds)

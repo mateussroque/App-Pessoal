@@ -23,7 +23,10 @@ import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.blocksOn
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.move
-import app.pessoal.rotina.core.postpone
+import app.pessoal.rotina.core.postponed
+import app.pessoal.rotina.core.pushed
+import app.pessoal.rotina.core.Shift
+import app.pessoal.rotina.core.text
 import app.pessoal.rotina.core.setStatus
 import app.pessoal.rotina.core.status
 import java.util.UUID
@@ -45,8 +48,14 @@ fun ColumnScope.BlockSheet(id: UUID, day: DayKey) {
 
     fun close() { router.sheet = null }
     fun set(s: BlockStatus?) { if (s == BlockStatus.DONE) store.complete(id) else store.apply { _, _ -> setStatus(id, s, day) }; close() }
-    fun postpone(m: Int) { store.apply { now, clock -> postpone(id, m, day, now, clock) }; close() }
-    fun move(m: Int?) { store.apply { _, _ -> move(id, m, day) }; close() }
+    fun move(m: Int?, others: List<Shift> = emptyList()) { store.apply { _, _ -> move(id, m, day).move(others, day) }; close() }
+    /** Se o novo horário encosta no que vem depois, pergunta se o resto vai junto. */
+    var crowding by remember { mutableStateOf<Pair<Int, List<Shift>>?>(null) }
+    fun choose(m: Int) {
+        val others = store.data.pushed(id, m, day, store.clock)
+        if (others.isEmpty()) move(m) else crowding = m to others
+    }
+    fun postpone(m: Int) { store.data.postponed(id, m, day, store.time(), store.clock)?.let(::choose) }
 
     SheetBody(12.dp, {
         val wide = Modifier.fillMaxWidth()
@@ -84,5 +93,14 @@ fun ColumnScope.BlockSheet(id: UUID, day: DayKey) {
             Text("Editar na rotina", style = type.labelLarge)
         }
     }
-    if (picking) TimeDialog("Novo horário", b.startMinute, { picking = false }) { picking = false; move(it) }
+    if (picking) TimeDialog("Novo horário", b.startMinute, { picking = false }) { picking = false; choose(it) }
+    crowding?.let { (m, others) -> PushDialog(b.title, m, others, { move(m, it) }) { crowding = null } }
 }
+
+/** O que vem depois anda junto ou fica onde está. */
+@Composable
+private fun PushDialog(title: String, minute: Int, others: List<Shift>, onMove: (List<Shift>) -> Unit, onDismiss: () -> Unit) = OptionsDialog(
+    if (others.size == 1) "${others[0].block.title} vem logo depois" else "${others.size} blocos vêm logo depois",
+    "Com $title às ${hhmm(minute)}, dá para empurrar o que vem depois, só neste dia:\n\n${others.text}",
+    listOf("Empurrar também" to { onMove(others) }, "Mudar só este" to { onMove(emptyList()) }), onDismiss = onDismiss,
+)

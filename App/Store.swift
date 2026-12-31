@@ -11,7 +11,9 @@ final class Store {
 
     private(set) var data = AppData()
     private(set) var problem: String?
-    @ObservationIgnored private var loaded = false
+    /// Cada mudança, para a sincronização saber o que mudou e quando.
+    @ObservationIgnored var onChange: ((_ old: AppData, _ new: AppData, _ now: Date) -> Void)?
+    @ObservationIgnored private(set) var loaded = false
     @ObservationIgnored private var effects: Task<Void, Never>?
 
     var clock: DayClock { DayClock() }
@@ -52,11 +54,14 @@ final class Store {
         var next = data
         let now = Date()
         next.closeForgottenSession(now, clock)
+        next.advanceSteps(now, clock)
         change(&next, now, clock)
         next.refreshPlan(now, clock)
         if next != data {
+            let old = data
             data = next
             save()
+            onChange?(old, next, now)
         }
         return sync()
     }

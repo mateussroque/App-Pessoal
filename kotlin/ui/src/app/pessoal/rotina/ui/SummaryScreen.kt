@@ -16,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -26,12 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import app.pessoal.rotina.core.APP_NAME
 import app.pessoal.rotina.core.durationText
+import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.SyncFile
 import app.pessoal.rotina.core.GOOD_DAY
 import app.pessoal.rotina.core.Settings
 import app.pessoal.rotina.core.litros
@@ -51,6 +54,7 @@ fun SummaryScreen(inner: PaddingValues) {
     val left = store.data.settings.leftHanded
     Page("Resumo", inner) {
         Week()
+        Section { NavCell(Icons.Rhythm, "Ver as últimas 4 semanas", null, 0, 1) { router.sheet = Sheet.Settings(SettingsPage.MONTH) } }
         Section("Tempo de foco na semana") {
             val now = Instant.now()
             // As de fábrica sempre; as criadas, quando já têm tempo.
@@ -66,18 +70,16 @@ fun SummaryScreen(inner: PaddingValues) {
         var activities by remember { mutableStateOf(false) }
         if (activities) ActivitiesDialog(null, onDismiss = { activities = false })
         Section("Ajustes") {
-            val rows = if (host.quiet != null) 8 else 7
-            @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = Cell(i, rows, onClick = open) {
-                Icon(icon, null, tint = colors.primary)
-                Text(text, Modifier.weight(1f), style = type.bodyLarge)
-                Icon(Icons.More, null, tint = colors.onSurfaceVariant)
-            }
+            val rows = 7 + (if (host.quiet != null) 1 else 0) + (if (host.sync != null) 1 else 0)
+            @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = NavCell(icon, text, null, i, rows, open)
             link(0, Icons.Tasks, "Rever minha rotina") { router.reviewing = true }
             link(1, Icons.Drop, "Horários e água") { router.sheet = Sheet.Settings(SettingsPage.HOURS) }
             link(2, Icons.activity("estrela"), "Minhas atividades") { activities = true }
             link(3, Icons.Bell, "Avisos") { router.sheet = Sheet.Settings(SettingsPage.ALERTS) }
             if (host.quiet != null) link(4, Icons.Quiet, "Foco por atividade") { router.sheet = Sheet.Settings(SettingsPage.QUIET) }
-            link(rows - 3, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa") { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+            val end = rows - if (host.sync != null) 1 else 0
+            link(end - 3, Icons.Settings, integrationsTitle(host)) { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+            if (host.sync != null) link(rows - 3, Icons.Sync, "Sincronizar aparelhos") { router.sheet = Sheet.Settings(SettingsPage.SYNC) }
             link(rows - 2, Icons.Backup, "Backup") { router.sheet = Sheet.Settings(SettingsPage.BACKUP) }
             Cell(rows - 1, rows, onClick = { store.set { copy(leftHanded = !leftHanded) } }, clickLabel = "Trocar") {
                 Icon(Icons.Hand, null, tint = colors.primary)
@@ -110,7 +112,7 @@ private fun Week() {
                     val off = data.log(day).off
                     val name = shortWeekday(store.clock.weekday(day))
                     val text = "$name: ${score?.let { "${(it * 100).toInt()} por cento" } ?: if (off) "folga" else "sem registro"}"
-                    Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = text }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).pastDay(day, score != null && day != store.today, text), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                         Box(Modifier.size(36.dp), Alignment.Center) {
                             Ring(score?.toFloat() ?: 0f, if (isGood) accents.good else colors.primary, Modifier.size(36.dp), 5.dp)
                             if (off) Icon(Icons.NightFill, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
@@ -125,6 +127,12 @@ private fun Week() {
 }
 
 private fun Store.set(change: Settings.() -> Settings) = apply { _, _ -> copy(settings = settings.change()) }
+
+private fun integrationsTitle(host: Host) = when {
+    host.shortcuts.isNotEmpty() -> "No computador"
+    host.calendar != null -> "Notificação fixa e agenda"
+    else -> "Notificação fixa"
+}
 
 @Composable
 fun SettingsSheet(page: SettingsPage) {
@@ -166,8 +174,25 @@ fun SettingsSheet(page: SettingsPage) {
                 host.quiet?.let { QuietSettings(it) }
             }
             SettingsPage.INTEGRATIONS -> {
-                SheetTitle(if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa")
-                Section(footer = "Mostra o bloco atual ou o próximo, sem som. O timer aparece mesmo com isto desligado.") {
+                SheetTitle(integrationsTitle(host))
+                host.startup?.let { startup ->
+                    Section(footer = "Fica recolhido ao lado do relógio. Os avisos só chegam com o $APP_NAME aberto.") {
+                        SwitchCell("Abrir com o Windows", startup.on) { startup.turn(it) }
+                    }
+                }
+                host.mini?.let { mini ->
+                    Section(footer = "Com o $APP_NAME fechado ou minimizado, o timer fica numa janelinha por cima dos outros programas. Arraste para onde quiser.") {
+                        SwitchCell("Timer sempre à vista", mini.on) { mini.turn(it) }
+                    }
+                }
+                if (host.shortcuts.isNotEmpty()) Section("Atalhos do teclado") {
+                    host.shortcuts.forEachIndexed { i, (keys, what) ->
+                        Cell(i, host.shortcuts.size) {
+                            Text(what, Modifier.weight(1f), style = type.bodyLarge)
+                            Text(keys, style = type.titleMedium, color = colors.primary)
+                        }
+                    }
+                } else Section(footer = "Mostra o bloco atual ou o próximo, sem som. O timer aparece mesmo com isto desligado.") {
                     SwitchCell("Rotina sempre à vista", s.islandDay) { store.set { copy(islandDay = it) } }
                 }
                 host.calendar?.let { calendar ->
@@ -182,9 +207,17 @@ fun SettingsSheet(page: SettingsPage) {
                     }
                 }
             }
+            SettingsPage.MONTH -> {
+                SheetTitle("Últimas 4 semanas")
+                MonthPage()
+            }
+            SettingsPage.SYNC -> {
+                SheetTitle("Sincronizar aparelhos")
+                host.sync?.let { SyncSettings(it) }
+            }
             SettingsPage.BACKUP -> {
                 SheetTitle("Backup")
-                Section(footer = "Seus dados ficam só neste ${host.device}. Apagar o app apaga tudo; guarde um backup de vez em quando. O arquivo também abre no Prumo do iPhone.") {
+                Section(footer = "${if (host.sync?.isOn == true) "" else "Seus dados ficam só neste ${host.device}. "}Apagar o app apaga tudo; guarde um backup de vez em quando. O arquivo também abre no Prumo do iPhone.") {
                     Cell(0, 2, onClick = { host.saveBackup(store, router) }) { Icon(Icons.Upload, null, tint = colors.primary); Text("Salvar backup", style = type.bodyLarge) }
                     Cell(1, 2, onClick = { host.openBackup(router) }) { Icon(Icons.Download, null, tint = colors.primary); Text("Restaurar backup", style = type.bodyLarge) }
                 }
@@ -193,8 +226,50 @@ fun SettingsSheet(page: SettingsPage) {
     }
 }
 
+/** Uma pasta da própria pessoa faz a ponte: cada aparelho escreve o seu arquivo e lê os dos outros. */
 @Composable
-private fun SheetTitle(text: String) = Text(text, Modifier.padding(start = 4.dp), style = type.headlineMedium)
+private fun SyncSettings(sync: Sync) {
+    val host = LocalHost.current
+    val store = LocalStore.current
+    val scope = rememberCoroutineScope()
+    var choice by remember { mutableStateOf<Pair<String, List<SyncFile>>?>(null) }
+    fun chosen(folder: String) {
+        scope.launch {
+            val found = sync.look(folder) ?: return@launch
+            // Só pergunta quando há duas rotinas para escolher.
+            if (store.data.onboarded && found.any { it.data.onboarded }) choice = folder to found else sync.start(folder, found, keep = false)
+        }
+    }
+    if (!sync.isOn) {
+        Section("Onde", "Escolha a mesma pasta em todos os aparelhos, no iCloud Drive, OneDrive ou outra nuvem sua. O Prumo cria nela uma pasta \u201cPrumo\u201d. Não há servidor nem conta do Prumo: os arquivos ficam na sua nuvem.${host.folderTip?.let { "\n\n$it" }.orEmpty()}") {
+            val places = host.cloudFolders
+            places.forEachIndexed { i, (name, path) -> NavCell(Icons.Cloud, "Usar o $name", null, i, places.size + 1) { chosen(path) } }
+            NavCell(Icons.Folder, if (places.isEmpty()) "Escolher a pasta" else "Outra pasta", null, places.size, places.size + 1) { host.pickFolder(::chosen) }
+        }
+    } else {
+        Section {
+            Cell(0, 2) {
+                Icon(if (sync.problem == null) Icons.Sync else Icons.Cloud, null, tint = if (sync.problem == null) colors.primary else colors.error)
+                Texts(if (sync.problem != null) "Sem sincronizar agora" else sync.last?.let { "Em dia às ${hhmm(store.clock.minute(it))}" } ?: "Sincronizando",
+                    if (sync.others.isEmpty()) "Nenhum outro aparelho por enquanto" else "Com ${sync.others.joinToString(", ")}")
+            }
+            Cell(1, 2, onClick = { scope.launch { sync.stop() } }) { Text("Parar de sincronizar", style = type.bodyLarge, color = colors.error) }
+        }
+        Text("As mudanças levam o tempo da sua nuvem, em geral menos de um minuto. O timer em andamento e os avisos continuam sendo de cada aparelho.",
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = type.bodySmall, color = colors.onSurfaceVariant)
+    }
+    sync.problem?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = type.bodyMedium, color = colors.error) }
+    choice?.let { (folder, found) ->
+        fun join(keep: Boolean) { scope.launch { sync.start(folder, found, keep) } }
+        OptionsDialog("Já existe uma rotina nessa pasta", "Ela veio de ${found.map { it.name }.distinct().joinToString(", ")}. O que fazer com a deste ${host.device}?", listOf(
+            "Usar a da pasta" to { join(false) },
+            "Juntar as duas" to { join(true) },
+        )) { choice = null }
+    }
+}
+
+@Composable
+fun SheetTitle(text: String) = Text(text, Modifier.padding(start = 4.dp), style = type.headlineMedium)
 
 /** Arquivo escolhido: confirma antes de substituir os dados. */
 @Composable

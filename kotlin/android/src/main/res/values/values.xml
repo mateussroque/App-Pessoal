@@ -4,6 +4,8 @@
     <string name="widget_now_about">Bloco atual ou próximo, timer e água</string>
     <string name="widget_water">Água de hoje</string>
     <string name="widget_water_about">Registre um copo em um toque</string>
+    <string name="widget_tasks">Tarefas de hoje</string>
+    <string name="widget_tasks_about">Conclua em um toque</string>
     <string name="shortcut_water">Registrar água</string>
     <string name="shortcut_focus">Iniciar foco</string>
     <string name="shortcut_task">Nova tarefa</string>

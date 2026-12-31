@@ -51,6 +51,8 @@ private struct RunningView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmDiscard = false
+    @State private var loading: Exercise?
+    private struct Exercise: Identifiable { var id: String; var day: DayKey }
     var session: ActiveSession
 
     var body: some View {
@@ -70,7 +72,7 @@ private struct RunningView: View {
                     }
                     .padding(.top, 36)
                     dial(now, over: over, rest: rest)
-                    steps
+                    steps(now, over: over)
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 20)
             }
@@ -102,17 +104,29 @@ private struct RunningView: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var steps: some View {
+    @ViewBuilder private func steps(_ now: Date, over: Bool) -> some View {
         if let id = session.blockID, let b = store.data.blocks.first(where: { $0.id == id }), !b.steps.isEmpty {
             let key = store.clock.key(for: session.startedAt)
             let done = store.data.log(key).stepsDone[id] ?? []
+            let current = over ? nil : store.data.stepClock(now, store.clock)
             VStack(spacing: 0) {
                 ForEach(Array(b.steps.enumerated()), id: \.offset) { i, step in
                     HandRow {
-                        Text(step).foregroundStyle(done.contains(i) ? .secondary : .primary).frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 8) {
+                            HStack {
+                                Text(step).foregroundStyle(done.contains(i) ? .secondary : .primary).fontWeight(i == current?.index ? .semibold : .regular)
+                                Spacer(minLength: 8)
+                                if i == current?.index, let left = current?.remaining {
+                                    Text(clockText(left)).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(b.category.tint)
+                                        .contentTransition(.numericText(countsDown: true))
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                            if b.category == .treino, let exercise = exerciseName(step) { loadButton(exercise, key) }
+                        }
                     } target: {
                         CheckButton(label: step, done: done.contains(i), color: b.category.tint) {
-                            store.apply { d, _, _ in d.toggleStep(id, i, on: key) }
+                            store.apply { d, now, clock in d.tapStep(i, now, clock) }
                         }
                     }
                     if i < b.steps.count - 1 { Divider() }
@@ -120,7 +134,25 @@ private struct RunningView: View {
             }
             .padding(.horizontal, 16)
             .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
+            // O tempo do passo acabou com a tela aberta: marca e passa ao próximo na hora.
+            .onChange(of: current?.remaining == 0) { _, ended in if ended { store.refresh() } }
+            .sensoryFeedback(.success, trigger: done)
+            .sheet(item: $loading) { LoadSheet(exercise: $0.id, day: $0.day) }
         }
+    }
+
+    /// Cheio: a carga de hoje. Só o texto: a da última vez, para saber por onde começar.
+    private func loadButton(_ exercise: String, _ day: DayKey) -> some View {
+        let used = store.data.log(day).loads[exercise], last = store.data.lastLoad(exercise, on: day)
+        return Button { loading = Exercise(id: exercise, day: day) } label: {
+            Text(last.map(kgText) ?? "Carga").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                .padding(.horizontal, 12).frame(minHeight: 44)
+                .background(used == nil ? Color.clear : session.category.tint.opacity(0.18), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(used == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(session.category.tint))
+        .accessibilityLabel("Carga de \(exercise): \(last.map(kgText) ?? "sem registro")")
     }
 
     private func controls(over: Bool, ending: Bool) -> some View {
@@ -170,4 +202,54 @@ private struct RunningView: View {
     }
 
     private func act(_ a: SessionAction) { Task { await Actions.session(a); FocusMode.shared.follow() } }
+}
+
+/// Sem teclado: quatro botões grandes a partir da última carga.
+private struct LoadSheet: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var exercise: String
+    var day: DayKey
+    @State private var changed: Int?
+
+    var body: some View {
+        let grams = changed ?? store.data.lastLoad(exercise, on: day) ?? 20_000
+        // Com letra grande o conteúdo passa da altura da folha: rola, e a folha pode subir.
+        ScrollView { content(grams) }
+            .scrollBounceBehavior(.basedOnSize)
+            .sensoryFeedback(.selection, trigger: grams)
+            .presentationDetents([.height(400), .large])
+            .presentationBackground(Color(.systemGroupedBackground))
+            .presentationDragIndicator(.visible)
+    }
+
+    private func content(_ grams: Int) -> some View {
+        VStack(spacing: 14) {
+            Text(exercise.prefix(1).uppercased() + exercise.dropFirst()).font(.headline).padding(.top, 24)
+            Text(kgText(grams)).font(.system(size: 52, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+            pair(grams, loadStep, "2,5")
+            pair(grams, 500, "0,5")
+            Button {
+                store.apply { d, _, _ in d.setLoad(exercise, grams, on: day) }
+                dismiss()
+            } label: { WideLabel(text: "Usar", icon: "checkmark") }.primaryAction()
+            if store.data.log(day).loads[exercise] != nil {
+                Button("Tirar a carga de hoje", role: .destructive) {
+                    store.apply { d, _, _ in d.setLoad(exercise, 0, on: day) }
+                    dismiss()
+                }
+                .frame(minHeight: 44)
+            }
+        }
+        .padding(.horizontal, 20).padding(.bottom, 12)
+    }
+
+    private func pair(_ grams: Int, _ step: Int, _ label: String) -> some View {
+        HStack(spacing: 12) {
+            Button { set(grams - step) } label: { WideLabel(text: "−\(label)") }.secondaryAction().accessibilityLabel("Menos \(label) quilos")
+            Button { set(grams + step) } label: { WideLabel(text: "+\(label)") }.secondaryAction().accessibilityLabel("Mais \(label) quilos")
+        }
+    }
+
+    private func set(_ grams: Int) { withAnimation(.snappy) { changed = min(maxLoad, max(500, grams)) } }
 }

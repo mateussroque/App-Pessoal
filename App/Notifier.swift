@@ -84,6 +84,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                 guard let s = data.session, abs(s.startedAt.timeIntervalSinceReferenceDate - started) < 1 else { return true }
                 switch PlannedNotification.Kind(rawValue: n.request.content.categoryIdentifier) {
                 case .restEnd: return abs((s.restEndsAt ?? .distantPast).timeIntervalSince(n.date)) > 5
+                case .stepEnd: return Date().timeIntervalSince(n.date) > 60
                 case .paused: return !s.isPaused
                 default: return s.endDate > Date()
                 }
@@ -146,7 +147,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             }
         case UNNotificationDefaultActionIdentifier:
             switch kind {
-            case .sessionEnd, .restEnd, .paused: Router.shared.sheet = .focus
+            case .sessionEnd, .restEnd, .stepEnd, .paused: Router.shared.sheet = .focus
             case .task: Router.shared.tab = .tarefas
             case .signature: Router.shared.tab = .resumo
             case .block, .meal, .check, .followUp:

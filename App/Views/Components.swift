@@ -59,17 +59,26 @@ struct WideLabel: View {
 struct AddButton: View {
     @Environment(Store.self) private var store
     var label: String
+    /// Um segundo jeito de adicionar, ao lado do "+".
+    var other: (icon: String, label: String, action: () -> Void)?
     var action: () -> Void
     var body: some View {
-        HStack {
-            if !store.data.settings.leftHanded { Spacer() }
+        HStack(spacing: 12) {
+            if !store.data.settings.leftHanded { Spacer(); second }
             Button(action: action) {
                 Image(systemName: "plus").font(.title2.weight(.semibold)).frame(width: 36, height: 36)
             }
             .primaryAction()
             .buttonBorderShape(.circle)
             .accessibilityLabel(label)
-            if store.data.settings.leftHanded { Spacer() }
+            if store.data.settings.leftHanded { second; Spacer() }
+        }
+    }
+
+    @ViewBuilder private var second: some View {
+        if let other {
+            Button(action: other.action) { Image(systemName: other.icon).font(.title3.weight(.semibold)).frame(width: 36, height: 36) }
+                .secondaryAction().buttonBorderShape(.circle).accessibilityLabel(other.label)
         }
     }
 }

@@ -1,14 +1,18 @@
 import app.pessoal.rotina.ui.QuietControl
 import com.sun.jna.Function
+import com.sun.jna.Memory
 import com.sun.jna.Pointer
 import com.sun.jna.WString
 import com.sun.jna.platform.win32.Guid.GUID
 import com.sun.jna.platform.win32.Ole32
 import com.sun.jna.platform.win32.WTypes
+import com.sun.jna.ptr.IntByReference
+import com.sun.jna.ptr.LongByReference
 import com.sun.jna.ptr.PointerByReference
 import java.awt.Desktop
 import java.io.File
 import java.net.URI
+import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
@@ -50,7 +54,35 @@ object WindowsQuietHours : QuietHours {
         if (call(self, 3, text) != 0) null else text.value?.let { p -> p.getWideString(0).also { Ole32.INSTANCE.CoTaskMemFree(p) } }
     }
 
-    override fun set(profile: String): Boolean = use { self -> call(self, 4, WString(profile)) == 0 } ?: false
+    /**
+     * O Windows responde "ok" na hora, mas só aplica entre 30 ms e 2 s depois, e desfaz um pedido que chegue nesse meio.
+     * Por isso só termina quando a troca valeu de verdade, e pede de novo se ela for desfeita.
+     */
+    override fun set(profile: String): Boolean {
+        repeat(4) {
+            if (use { self -> call(self, 4, WString(profile)) == 0 } == true && settled(profile)) return true
+            Thread.sleep(250)
+        }
+        return get() == profile
+    }
+
+    private fun settled(profile: String): Boolean {
+        fun right() = get() == profile && (silenced() ?: (profile != QuietHours.OFF)) == (profile != QuietHours.OFF)
+        val limit = System.nanoTime() + 3_000_000_000
+        while (System.nanoTime() < limit) {
+            if (right()) { Thread.sleep(150); if (right()) return true }
+            Thread.sleep(30)
+        }
+        return false
+    }
+
+    /** O estado em vigor, não o último pedido. null se esta versão do Windows não contar. */
+    private fun silenced(): Boolean? = runCatching {
+        val value = Memory(4)
+        val failed = Function.getFunction("ntdll", "NtQueryWnfStateData")
+            .invokeInt(arrayOf(LongByReference(0x0D83063EA3BF1C75), null, null, IntByReference(), value, IntByReference(4)))
+        if (failed != 0) null else value.getInt(0) != 0
+    }.getOrNull()
 }
 
 /** Liga o Não Perturbe com o timer e devolve como estava. [marker] lembra, mesmo se o computador cair, que fomos nós que ligamos. */
@@ -60,7 +92,7 @@ class DesktopQuiet(private val hours: QuietHours, private val marker: File) : Qu
     override val allowed = true
     override val picksPeople = false
     override fun ask() = Unit
-    override fun openSystem() { runCatching { Desktop.getDesktop().browse(URI("ms-settings:notifications")) } }
+    override fun openSystem() { try { Desktop.getDesktop().browse(URI("ms-settings:notifications")) } catch (_: Exception) {} }
 
     /** Falso se esta versão do Windows não tiver mais a peça: aí a opção nem aparece. */
     val works: Boolean by lazy { runCatching { line.submit<Boolean> { hours.get() != null }.get(3, TimeUnit.SECONDS) }.getOrDefault(false) }
@@ -74,13 +106,15 @@ class DesktopQuiet(private val hours: QuietHours, private val marker: File) : Qu
         // Já ligamos, ou a pessoa já estava em Não Perturbe por conta própria: não há o que mexer.
         if (marker.exists() || hours.get() != QuietHours.OFF) return
         marker.writeText("")
-        if (!hours.set(QuietHours.PRIORITY)) marker.delete()
+        if (!hours.set(QuietHours.PRIORITY)) Files.deleteIfExists(marker.toPath())
     }
 
     private fun end() {
         if (!marker.exists()) return
-        if (hours.get() == QuietHours.PRIORITY) hours.set(QuietHours.OFF)
-        marker.delete()
+        // Sem resposta do Windows, a marca fica: a próxima atualização tenta de novo, para nunca sobrar silêncio.
+        val now = hours.get() ?: return
+        if (now == QuietHours.PRIORITY && !hours.set(QuietHours.OFF)) return
+        Files.deleteIfExists(marker.toPath())
     }
 
     /** O Windows esconderia também o aviso do Prumo: abre uma brecha só para ele aparecer. */
@@ -97,6 +131,6 @@ class DesktopQuiet(private val hours: QuietHours, private val marker: File) : Qu
     fun close() {
         sync(false)
         line.shutdown()
-        line.awaitTermination(4, TimeUnit.SECONDS)
+        line.awaitTermination(8, TimeUnit.SECONDS)
     }
 }

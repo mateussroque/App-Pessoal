@@ -454,6 +454,18 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(d.session!.restEndsAt, at(19, 21))
     }
 
+    func testEveningSaysHowTomorrowStarts() {
+        func body(_ d: AppData) -> String? { ReminderPlanner.plan(d, clock, now: at(9)).first { $0.kind == .evening && $0.day == day }?.body }
+        var d = AppData()
+        d.onboarded = true
+        d.blocks = [RoutineBlock(title: "Café", category: .refeicao, startMinute: 420, durationMinutes: 20)]
+        XCTAssertEqual(body(d), "Ainda em aberto: 1 bloco. Amanhã começa às 07:00: Café.")
+        d.days[clock.adding(1, to: day), default: DayLog()].off = true
+        XCTAssertEqual(body(d), "Ainda em aberto: 1 bloco. Amanhã é folga.")
+        d.setStatus(d.blocks[0].id, .done, on: day)
+        XCTAssertNil(body(d))
+    }
+
     func testEveningIsNotNoisy() {
         var d = AppData()
         d.onboarded = true
@@ -528,5 +540,33 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(s.water(at(20), clock), 500)
         XCTAssertEqual(s.water(at(9).addingTimeInterval(86_400), clock), 0)
         XCTAssertEqual(s.upcoming(at(12)).count, 1, "sobra só o de amanhã")
+    }
+
+    func testOverdueTasksMoveToToday() {
+        var d = base()
+        let yesterday = clock.adding(-1, to: day), tomorrow = clock.adding(1, to: day)
+        d.tasks = [WorkTask(title: "Atrasada", dueDay: yesterday, dueMinute: 600, createdAt: at(8)), WorkTask(title: "Feita", dueDay: yesterday, doneAt: at(8), createdAt: at(8)),
+                   WorkTask(title: "Amanhã", dueDay: tomorrow, dueMinute: 600, createdAt: at(8)), WorkTask(title: "Sem data", createdAt: at(8))]
+        d.bringForward(day)
+        XCTAssertEqual(d.tasks.map(\.dueDay), [day, yesterday, tomorrow, nil])
+        XCTAssertEqual(d.tasks.map(\.dueMinute), [nil, nil, 600, nil])
+
+        var rent = WorkTask(title: "Aluguel", dueDay: yesterday, dueMinute: 480, createdAt: at(8))
+        rent.repeats = .monthly
+        d.tasks = [rent]
+        d.bringForward(day)
+        XCTAssertEqual(d.tasks, [rent], "a repetida guarda o dia do mês e a hora")
+    }
+
+    func testSnapshotTasks() throws {
+        var d = base()
+        let today = clock.key(for: at(9)), tomorrow = clock.adding(1, to: today)
+        d.tasks = [WorkTask(title: "Amanhã", dueDay: tomorrow, createdAt: at(8)), WorkTask(title: "Hoje", dueDay: today, createdAt: at(8)), WorkTask(title: "Sem data", createdAt: at(8))]
+        let s = WidgetSnapshot(d, clock, now: at(9))
+        XCTAssertEqual(s.openTasks(at(9), clock).map(\.title), ["Hoje"])
+        XCTAssertEqual(s.openTasks(at(9).addingTimeInterval(86_400), clock).map(\.title), ["Hoje", "Amanhã"])
+        var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as! [String: Any]
+        old["tasks"] = nil
+        XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: old)).openTasks(at(9), clock), [])
     }
 }

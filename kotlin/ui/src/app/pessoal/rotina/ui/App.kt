@@ -87,13 +87,45 @@ interface Host {
     val calendar: CalendarSource?
     /** null = este sistema não deixa um app silenciar o aparelho. */
     val quiet: QuietControl?
+    /** null = sem sincronização, como nas telas de demonstração. */
+    val sync: Sync? get() = null
+    /** Pastas de nuvem já presentes neste aparelho: nome → caminho. */
+    val cloudFolders: List<Pair<String, String>> get() = emptyList()
+    /** O que a pessoa precisa saber antes de escolher a pasta neste aparelho. */
+    val folderTip: String? get() = null
+    fun pickFolder(picked: (String) -> Unit) = Unit
+    /** null = o ditado deste sistema fica fora do app; [voiceTip] diz onde. */
+    val voice: Voice?
+    val voiceTip: String? get() = null
+    /** null = o app não escolhe abrir junto com o aparelho. */
+    val startup: Switch? get() = null
+    /** O timer numa janelinha por cima dos outros programas. null = este aparelho mostra o timer de outro jeito. */
+    val mini: Switch? get() = null
+    /** Atalhos do teclado: tecla → o que faz. */
+    val shortcuts: List<Pair<String, String>> get() = emptyList()
     /** Gesto ou botão de voltar do sistema. */
     @Composable fun OnBack(enabled: Boolean, action: () -> Unit)
+}
+
+/** Algo que se liga e desliga só neste aparelho, sem sincronizar. */
+interface Switch {
+    val on: Boolean
+    fun turn(on: Boolean)
 }
 
 interface CalendarSource {
     suspend fun allow(): Boolean
     suspend fun events(from: Instant, to: Instant): List<CalendarEvent>
+}
+
+/** O ditado do sistema. */
+interface Voice {
+    val listening: Boolean
+    /** O que impediu de ouvir, já em palavras para a pessoa. */
+    val problem: String?
+    /** Ouve até [stop]. [heard] recebe o texto inteiro, com [text] na frente, a cada palavra nova. */
+    suspend fun start(text: String, heard: (String) -> Unit)
+    fun stop()
 }
 
 /** O Não Perturbe do sistema. Quem liga e desliga é o [Effects], a cada mudança do timer. */
@@ -113,7 +145,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selected: ImageVect
     SUMMARY("Resumo", Icons.Summary, Icons.SummaryFill),
 }
 
-enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, BACKUP }
+enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, SYNC, BACKUP, MONTH }
 
 /** Folha curta, por cima da tela. */
 sealed interface Sheet {
@@ -121,6 +153,7 @@ sealed interface Sheet {
     data class Block(val id: UUID, val day: DayKey) : Sheet
     data object NewTask : Sheet
     data class Settings(val page: SettingsPage) : Sheet
+    data class Past(val day: DayKey) : Sheet
 }
 
 /** Tela cheia, por cima de tudo. */
@@ -136,6 +169,8 @@ class Router {
     var tab by mutableStateOf(Tab.TODAY)
     /** A pessoa pediu para rever a rotina inteira. */
     var reviewing by mutableStateOf(false)
+    /** A revisão começa pela fala. */
+    var telling = false
     var sheet by mutableStateOf<Sheet?>(null)
     var cover by mutableStateOf<Cover?>(null)
     var message by mutableStateOf<Message?>(null)
@@ -143,6 +178,8 @@ class Router {
     var backup by mutableStateOf<String?>(null)
     /** Tarefa em digitação: fica guardada se a folha fechar sem querer. */
     var draft by mutableStateOf("")
+    /** O dia que a pessoa está contando. Fica guardado até a rotina ser salva. */
+    var story by mutableStateOf("")
     /** Há um editor aberto com algo não salvo. */
     var editing = false
     /** Sobe a cada volta ao app, para reler permissões e agenda. */
@@ -282,6 +319,7 @@ private fun SheetHost(sheet: Sheet, onGone: () -> Unit) {
             is Sheet.Block -> BlockSheet(sheet.id, sheet.day)
             Sheet.NewTask -> QuickTask()
             is Sheet.Settings -> SettingsSheet(sheet.page)
+            is Sheet.Past -> PastSheet(sheet.day)
         }
     }
 }

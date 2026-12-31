@@ -43,16 +43,26 @@ class TelasTest {
     @Test fun hoje() { at(14 * 60 + 10); shot("hoje"); shot("hoje-escuro", dark = true); shot("hoje-fonte", scale = 1.6f); shot("hoje-largo", width = 1000, height = 760) }
     @Test fun noite() { at(20 * 60 + 50); shot("noite") }
     @Test fun inicio() { shot("inicio", data = AppData()) }
+    @Test fun contar() {
+        val empty: (Store, Router) -> Unit = { _, r -> r.telling = true; r.reviewing = true }
+        shot("contar", prepare = empty)
+        shot("contar-texto") { s, r -> empty(s, r); r.story = "Acordo às 6 e meia, trabalho das 9 às 18 de segunda a sexta, almoço ao meio-dia, academia segunda, quarta e sexta às 7 da noite, leitura antes de dormir, durmo às 11. Violão" }
+        shot("contar-fonte", width = 360, height = 780, scale = 2f, prepare = empty)
+    }
     @Test fun abas() {
         at(14 * 60 + 10)
         shot("tarefas") { _, r -> r.tab = Tab.TASKS }
         shot("rotina") { _, r -> r.tab = Tab.ROUTINE }
+        DesktopHost.startup = object : app.pessoal.rotina.ui.Switch { override val on = true; override fun turn(on: Boolean) = Unit }
+        DesktopHost.mini = DesktopHost.startup
+        shot("computador") { _, r -> r.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+        shot("dia-passado") { s, r -> r.sheet = Sheet.Past(s.clock.adding(-1, s.today)) }
         shot("resumo") { _, r -> r.tab = Tab.SUMMARY }
         shot("resumo-escuro", dark = true) { _, r -> r.tab = Tab.SUMMARY }
     }
     @Test fun timer() {
         at(18 * 60 + 5)
-        val run: (Store, Router) -> Unit = { s, r -> s.start(s.data.blocks.first { it.title == "Treino" }); s.apply { _, _ -> copy(session = session!!.copy(startedAt = session!!.startedAt.minusSeconds(1300))) }; r.focus(true) }
+        val run: (Store, Router) -> Unit = { s, r -> s.start(s.data.blocks.first { it.title == "Treino" }); s.apply { _, _ -> copy(session = session!!.copy(startedAt = session!!.startedAt.minusSeconds(130))) }; r.focus(true) }
         shot("timer", prepare = run); shot("timer-escuro", dark = true, prepare = run); shot("timer-fonte", scale = 1.6f, prepare = run)
         shot("timer-pausado") { s, r -> run(s, r); s.session(SessionAction.TOGGLE_PAUSE) }
         shot("barra") { s, r -> run(s, r); r.cover = null }
@@ -70,18 +80,38 @@ class TelasTest {
         shot("mensagem-timer") { s, r -> treino(s, r); r.say(s.water()) }
         shot("mensagem-tarefa") { _, r -> r.say("Tarefa concluída.") {} }
     }
+    private fun syncing(home: File, on: Boolean): (Store, Router) -> Unit = { s, r ->
+        val sync = Sync(File(home, "sincronia.json"), s, "PC") { DiskFolder(it) }
+        DesktopHost.sync = sync
+        if (on) kotlinx.coroutines.runBlocking {
+            File(home, "Prumo").mkdirs()
+            File(home, "Prumo/prumo-A.json").writeText(SyncFile("A", "iPhone", s.data).toJson())
+            sync.start(home.path, emptyList(), keep = false)
+        }
+        r.sheet = Sheet.Settings(SettingsPage.SYNC)
+    }
     @Test fun folhas() {
         at(14 * 60 + 10)
         shot("bloco") { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Treino" }.id, s.today) }
         shot("refeicao") { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Jantar" }.id, s.today) }
         shot("foco") { _, r -> r.focus(false) }
         shot("nova-tarefa") { _, r -> r.sheet = Sheet.NewTask }
+        shot("nova-tarefa-repete") { _, r -> r.draft = "Pagar aluguel todo dia 5"; r.sheet = Sheet.NewTask }
+        shot("nova-tarefa-dita") { _, r -> r.draft = "Dentista sexta às 15h"; r.sheet = Sheet.NewTask }
         shot("ajustes") { _, r -> r.sheet = Sheet.Settings(SettingsPage.HOURS) }
         DesktopHost.quiet = DesktopQuiet(object : QuietHours { override fun get() = QuietHours.OFF; override fun set(profile: String) = true }, File.createTempFile("silencio", ""))
         try {
             shot("windows-foco") { s, r -> s.apply { _, _ -> copy(quiet = mapOf("trabalho" to QuietRule())) }; r.sheet = Sheet.Settings(SettingsPage.QUIET) }
             shot("windows-timer") { s, r -> s.apply { now, clock -> copy(quiet = mapOf("trabalho" to QuietRule())).startSession("Trabalho", Category.TRABALHO, 50, now, clock) }; r.focus(true) }
         } finally { DesktopHost.quiet = null }
+        shot("mes") { s, r ->
+            s.apply { _, _ -> copy(blocks = blocks.map { if (it.title == "Treino") it.copy(startMinute = 1020) else it }) }
+            r.sheet = Sheet.Settings(SettingsPage.MONTH)
+        }
+        val home = File.createTempFile("nuvem", "").apply { delete(); mkdirs() }
+        shot("sincronizar", prepare = syncing(home, on = false))
+        shot("sincronizando", prepare = syncing(home, on = true))
+        DesktopHost.sync = null
         shot("editor") { s, r -> r.cover = Cover.EditBlock(s.data.blocks.first { it.title == "Treino" }, 2) }
         shot("editor-tarefa") { s, r -> r.cover = Cover.EditTask(s.data.tasks.first()) }
     }

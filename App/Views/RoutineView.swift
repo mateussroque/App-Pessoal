@@ -44,7 +44,7 @@ struct RoutineView: View {
             .navigationTitle("Rotina")
             .bottomActions {
                 VStack(spacing: 12) {
-                    AddButton(label: "Novo bloco") {
+                    AddButton(label: "Novo bloco", other: ("mic.fill", "Mudar falando", { Router.shared.telling = true; Router.shared.reviewing = true })) {
                         editing = newBlock(at: 480, minutes: 50)
                     }
                     Picker("Dia da semana", selection: $weekday) { ForEach(Self.order, id: \.self) { Text(Self.short($0)).tag($0) } }
@@ -177,8 +177,8 @@ struct BlockEditor: View {
                 }
                 if block.category.hasTimer {
                     Section {
-                        TextField(block.category == .treino ? "Supino 4x10\nRemada 4x10" : "Um item por linha", text: $stepsText, axis: .vertical).lineLimit(3...10)
-                    } header: { Text(block.category == .treino ? "Exercícios" : "Passos") } footer: { Text("Um por linha. Aparecem para marcar durante o timer.") }
+                        TextField(block.category == .treino ? "Aquecer 5 min\nSupino 4x10" : "Um item por linha", text: $stepsText, axis: .vertical).lineLimit(3...10)
+                    } header: { Text(block.category == .treino ? "Exercícios" : "Passos") } footer: { Text("Um por linha. Aparecem para marcar durante o timer. Com o tempo no texto, como “Alongar 5 min”, o passo avisa quando acaba e passa ao próximo.") }
                 }
                 if exists {
                     Section {

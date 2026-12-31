@@ -229,6 +229,27 @@ class CoreTest {
         assertEquals(at(10), n.first().session)
     }
 
+    @Test fun `a noite diz como o amanhã começa`() {
+        fun body(d: AppData) = plan(d, at(9)).firstOrNull { it.kind == Kind.EVENING && it.day == day }?.body
+        val d = AppData(onboarded = true, blocks = listOf(RoutineBlock(title = "Café", category = Category.REFEICAO, startMinute = 420, durationMinutes = 20)))
+        assertEquals("Ainda em aberto: 1 bloco. Amanhã começa às 07:00: Café.", body(d))
+        val off = d.copy(days = mapOf(clock.adding(1, day) to DayLog(off = true)))
+        assertEquals("Ainda em aberto: 1 bloco. Amanhã é folga.", body(off))
+        assertEquals(null, body(off.setStatus(d.blocks[0].id, BlockStatus.DONE, day)))
+    }
+
+    @Test fun `atrasadas passam para hoje`() {
+        val yesterday = clock.adding(-1, day)
+        val tomorrow = clock.adding(1, day)
+        val d = AppData(tasks = listOf(WorkTask(title = "Atrasada", dueDay = yesterday, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Feita", dueDay = yesterday, doneAt = at(8), createdAt = at(8)),
+            WorkTask(title = "Amanhã", dueDay = tomorrow, dueMinute = 600, createdAt = at(8)), WorkTask(title = "Sem data", createdAt = at(8)))).bringForward(day)
+        assertEquals(listOf(day, yesterday, tomorrow, null), d.tasks.map { it.dueDay })
+        assertEquals(listOf(null, null, 600, null), d.tasks.map { it.dueMinute })
+
+        val rent = WorkTask(title = "Aluguel", dueDay = yesterday, dueMinute = 480, createdAt = at(8), repeats = TaskRepeat(months = 1))
+        assertEquals(listOf(rent), AppData(tasks = listOf(rent)).bringForward(day).tasks, "a repetida guarda o dia do mês e a hora")
+    }
+
     @Test fun `a noite nao e barulhenta`() {
         val d = AppData(onboarded = true, blocks = starterBlocks(390, 1350, Category.builtIn.toSet()))
         assertEquals(listOf(Kind.BLOCK, Kind.EVENING), plan(d, at(21, 30)).filter { it.day == day }.map { it.kind })

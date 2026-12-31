@@ -119,13 +119,14 @@ public struct WorkTask: Codable, Identifiable, Equatable, Sendable {
     public var important: Bool
     public var dueDay: DayKey?
     public var dueMinute: Int?
+    public var repeats: TaskRepeat?
     public var doneAt: Date?
     public var createdAt: Date
 
     public init(id: UUID = UUID(), title: String, important: Bool = false, dueDay: DayKey? = nil,
-                dueMinute: Int? = nil, doneAt: Date? = nil, createdAt: Date) {
+                dueMinute: Int? = nil, repeats: TaskRepeat? = nil, doneAt: Date? = nil, createdAt: Date) {
         self.id = id; self.title = title; self.important = important; self.dueDay = dueDay
-        self.dueMinute = dueMinute; self.doneAt = doneAt; self.createdAt = createdAt
+        self.dueMinute = dueMinute; self.repeats = repeats; self.doneAt = doneAt; self.createdAt = createdAt
     }
 }
 
@@ -159,6 +160,8 @@ public struct DayLog: Codable, Equatable, Sendable {
     public var moves: [UUID: Int] = [:]
     /// Folga: sem blocos nem avisos, e não conta nem quebra a sequência.
     public var off = false
+    /// Carga usada em cada exercício, em gramas.
+    public var loads: [String: Int] = [:]
 
     public var waterMl: Int { water.reduce(0) { $0 + $1.ml } }
     public init() {}
@@ -174,6 +177,7 @@ public struct DayLog: Codable, Equatable, Sendable {
         snoozes = try c.decodeIfPresent([UUID: Date].self, forKey: .snoozes) ?? [:]
         moves = try c.decodeIfPresent([UUID: Int].self, forKey: .moves) ?? [:]
         off = try c.decodeIfPresent(Bool.self, forKey: .off) ?? false
+        loads = try c.decodeIfPresent([String: Int].self, forKey: .loads) ?? [:]
     }
 }
 
@@ -221,6 +225,8 @@ public struct ActiveSession: Codable, Equatable, Sendable {
     public var pausedAt: Date?
     public var pausedSeconds: Double = 0
     public var restEndsAt: Date?
+    /// Quanto o timer marcava quando o passo da vez começou.
+    public var stepFrom: Double?
 
     /// Fim previsto se a sessão estiver correndo.
     public var endDate: Date { startedAt.addingTimeInterval(plannedSeconds + pausedSeconds) }

@@ -13,6 +13,7 @@ import app.pessoal.rotina.core.Wake
 import app.pessoal.rotina.ui.Effects
 import app.pessoal.rotina.ui.Router
 import app.pessoal.rotina.ui.Store
+import app.pessoal.rotina.ui.Sync
 import java.io.File
 import java.time.Instant
 
@@ -21,10 +22,12 @@ class PrumoApplication : Application() {
     val quiet by lazy { Quiet(this) }
     val store by lazy { Store(File(filesDir, "rotina.json"), AndroidEffects(this)) }
     val router = Router()
+    val sync by lazy { Sync(File(filesDir, "sincronia.json"), store, Build.MODEL) { TreeFolder(this, it) } }
 
     override fun onCreate() {
         super.onCreate()
         notifier.createChannels()
+        sync // já de olho: uma mudança pela notificação ou pelo widget também conta
     }
 }
 

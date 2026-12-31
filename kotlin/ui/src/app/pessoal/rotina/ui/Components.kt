@@ -434,3 +434,11 @@ fun Ring(value: Float, color: Color, modifier: Modifier = Modifier, width: Dp = 
         if (v > 0) drawArc(color, -90f, 360f * v, false, Offset(w / 2, w / 2), box, style = Stroke(w, cap = StrokeCap.Round))
     }
 }
+
+/** Leva a outra tela. */
+@Composable
+fun NavCell(icon: ImageVector, title: String, detail: String?, index: Int = 0, count: Int = 1, onClick: () -> Unit) = Cell(index, count, onClick = onClick) {
+    Icon(icon, null, tint = colors.primary)
+    Texts(title, detail)
+    Icon(Icons.More, null, tint = colors.onSurfaceVariant)
+}

@@ -9,6 +9,10 @@ final class Router {
     var tab: Tab = .hoje
     /// A pessoa pediu para rever a rotina inteira.
     var reviewing = false
+    /// A revisão começa pela fala.
+    var telling = false
+    /// O dia que a pessoa está contando. Fica guardado até a rotina ser salva.
+    var story = ""
 
     /// Uma folha por vez para o app inteiro. Trocar o valor troca a folha.
     enum Sheet: Identifiable, Equatable {
@@ -41,6 +45,7 @@ struct RotinaApp: App {
         #if DEBUG
         DemoData.seedIfAsked()
         #endif
+        _ = FolderSync.shared // já de olho: uma mudança pela Ilha, pela Siri ou por um aviso também conta
     }
 
     var body: some Scene {
@@ -58,13 +63,17 @@ struct RotinaApp: App {
         }
         .backgroundTask(.appRefresh(Self.refreshID)) {
             await scheduleRefresh()
+            // Os lembretes primeiro: a nuvem pode demorar mais que o tempo que o iOS dá.
             await Store.shared.refresh().value
+            await FolderSync.shared.sync()
+            await Store.shared.settle()
         }
     }
 
     private func open(_ url: URL) {
         switch url.host() {
         case "foco": Router.shared.sheet = .focus
+        case "tarefas": Router.shared.tab = .tarefas
         case "atalho": FocusMode.shared.answered(url.lastPathComponent)
         case "iniciar":
             // Da Ilha, quando a atividade liga o Foco: só com o app aberto o iOS deixa chamar o atalho.
@@ -87,6 +96,7 @@ struct RotinaApp: App {
 }
 
 struct RootView: View {
+    @Environment(\.scenePhase) private var phase
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
 
@@ -94,6 +104,7 @@ struct RootView: View {
         Group { if store.data.onboarded, !router.reviewing { tabs } else { OnboardingView(data: store.data) } }
             .tint(.prumo)
             .modifier(FocusAlerts(isTop: router.sheet == nil))
+            .task(id: phase) { if phase == .active { await FolderSync.shared.watch() } }
             #if DEBUG
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-uiDark") ? .dark : nil)
             #endif

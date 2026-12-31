@@ -1,6 +1,6 @@
 # Instalar no iPhone pelo Windows com o xtool
 
-Alternativa ao AltStore, que desde 25/12/2026 falha no login com o erro **-20970**. O [xtool](https://github.com/xtool-org/xtool) é gratuito e de código aberto, e a versão 1.27.0 traz uma [correção para esse erro](https://github.com/xtool-org/xtool/pull/569).
+É o caminho recomendado no Windows 11, porque o AltStore falha no login com o erro **-20970** desde 25/12/2026. O [xtool](https://github.com/xtool-org/xtool) é gratuito e de código aberto, e a versão 1.27.0 traz uma [correção para esse erro](https://github.com/xtool-org/xtool/pull/569).
 
 O xtool só vai **instalar o `Prumo.ipa` pronto**. Não é preciso baixar o Xcode nem montar o projeto no PC.
 

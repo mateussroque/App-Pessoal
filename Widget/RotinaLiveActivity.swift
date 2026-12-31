@@ -19,7 +19,7 @@ struct RotinaLiveActivity: Widget {
                     Image(systemName: s.category.symbol).font(.title2).foregroundStyle(s.category.tint).padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(s: s, stale: stale).font(.title3.bold()).foregroundStyle(s.category.tint).frame(maxWidth: 80, alignment: .trailing)
+                    Countdown(s: s, stale: stale).font(.title3.bold()).foregroundStyle(s.category.tint).frame(maxWidth: 92, alignment: .trailing)
                         .padding(.trailing, 10).padding(.top, 2) // o canto da Ilha corta o que encosta nele
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -61,7 +61,7 @@ extension RotinaActivity.ContentState {
         case .session:
             if pausedRemaining != nil { return "Pausado" }
             if restEnd != nil { return stale ? "Próxima série" : "Descanso" }
-            return stale || end <= .now ? "Tempo concluído" : joined("Até \(end.hhmm)")
+            return stale || end <= .now ? "Tempo concluído" : step ?? joined("Até \(end.hhmm)")
         // Textos que continuam verdadeiros mesmo horas depois, sem o app rodar.
         case .current: return stale ? "Terminou às \(end.hhmm). Conseguiu?" : also == nil ? "Agora, até \(end.hhmm)" : joined("Até \(end.hhmm)")
         case .upcoming: return stale ? "Começou às \(start.hhmm)" : also == nil ? "Próximo, às \(start.hhmm)" : joined("Às \(start.hhmm)")
@@ -83,7 +83,7 @@ private struct Countdown: View {
             Text(clockText(p)).monospacedDigit()
         } else if let target, target > .now {
             Text(timerInterval: Date.now...target, countsDown: true, showsHours: true)
-                .monospacedDigit().multilineTextAlignment(.trailing)
+                .monospacedDigit().multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.7)
         } else {
             Image(systemName: "checkmark")
         }

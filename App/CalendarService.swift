@@ -24,10 +24,11 @@ final class CalendarService {
 
     func load(_ day: DayKey, _ clock: DayClock, enabled: Bool) {
         guard enabled, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { events = []; return }
-        let start = clock.midnight(day)
-        let end = clock.calendar.date(byAdding: .day, value: 1, to: start)!
-        events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
-            .filter { $0.status != .canceled }
+        // O dia vai das 04:00 às 04:00; um evento de dia inteiro vale pela data.
+        let date = clock.midnight(day)
+        let start = clock.date(day, minute: DayClock.cutoffMinute), end = clock.date(clock.adding(1, to: day), minute: DayClock.cutoffMinute)
+        events = store.events(matching: store.predicateForEvents(withStart: date, end: end, calendars: nil))
+            .filter { $0.status != .canceled && ($0.isAllDay ? $0.startDate <= date && $0.endDate > date : $0.startDate < end && $0.endDate > start) }
             .map { Event(id: "\($0.calendarItemIdentifier)-\($0.startDate.timeIntervalSince1970)", title: $0.title ?? "Sem título",
                          start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay, color: Color(cgColor: $0.calendar.cgColor)) }
     }
