@@ -35,8 +35,14 @@ final class FlowTests: XCTestCase {
         if let e = find(["Fim do foco"]) { e.tap() } else { at(0.4, 0.2) }
         sleep(4); shot("fim")
         search("Definir Foco"); shot("busca-foco")
-        if let e = find(["Definir Foco", "Definir modo Foco", "Definir foco"]) { e.tap() } else { at(0.4, 0.2) }
-        sleep(4); shot("foco")
+        // Teclado fora do caminho antes de tocar no resultado.
+        if app.keyboards.buttons["Search"].exists { app.keyboards.buttons["Search"].tap() } else if app.keyboards.buttons["Buscar"].exists { app.keyboards.buttons["Buscar"].tap() }
+        sleep(3); shot("sem-teclado")
+        at(0.5, 0.257)
+        sleep(6); shot("foco")
+        if app.searchFields.firstMatch.exists, !app.staticTexts["Fim do foco"].exists { at(0.3, 0.257); sleep(8); shot("foco-2") }
+        sleep(15); shot("foco-depois")
+        for t in app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'perturb' OR label CONTAINS[c] 'até' OR label CONTAINS[c] 'ativ' OR label CONTAINS[c] 'lig'")).allElementsBoundByIndex.prefix(12) { print("SONDA> peça \(t.elementType.rawValue) [\(t.label)] \(t.frame)") }
         if let e = find(["Desativar", "Desligar", "Desativado"]) { e.tap(); sleep(3); shot("ligar") }
         if let e = find(["Ativar", "Ligar", "Ativado"]) { e.tap(); sleep(3); shot("ligado") }
         if let e = find(["Desativado", "Desligado", "Desativar", "Ser Desativado"]) { e.tap(); sleep(3); shot("ate") }

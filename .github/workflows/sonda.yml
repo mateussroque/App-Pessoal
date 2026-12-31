@@ -4,8 +4,14 @@ on:
     branches: ["claude/**"]
 permissions: { contents: read }
 jobs:
+  nomes:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 sonda/nomes.py
   iphone:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
