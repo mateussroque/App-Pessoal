@@ -76,6 +76,16 @@ class TelasTest {
         shot("mensagem-timer") { s, r -> treino(s, r); r.say(s.water()) }
         shot("mensagem-tarefa") { _, r -> r.say("Tarefa concluída.") {} }
     }
+    private fun syncing(home: File, on: Boolean): (Store, Router) -> Unit = { s, r ->
+        val sync = Sync(File(home, "sincronia.json"), s, "PC") { DiskFolder(it) }
+        DesktopHost.sync = sync
+        if (on) kotlinx.coroutines.runBlocking {
+            File(home, "Prumo").mkdirs()
+            File(home, "Prumo/prumo-A.json").writeText(SyncFile("A", "iPhone", s.data).toJson())
+            sync.start(home.path, emptyList(), keep = false)
+        }
+        r.sheet = Sheet.Settings(SettingsPage.SYNC)
+    }
     @Test fun folhas() {
         at(14 * 60 + 10)
         shot("bloco") { s, r -> r.sheet = Sheet.Block(s.data.blocks.first { it.title == "Treino" }.id, s.today) }
@@ -89,6 +99,10 @@ class TelasTest {
             shot("windows-foco") { s, r -> s.apply { _, _ -> copy(quiet = mapOf("trabalho" to QuietRule())) }; r.sheet = Sheet.Settings(SettingsPage.QUIET) }
             shot("windows-timer") { s, r -> s.apply { now, clock -> copy(quiet = mapOf("trabalho" to QuietRule())).startSession("Trabalho", Category.TRABALHO, 50, now, clock) }; r.focus(true) }
         } finally { DesktopHost.quiet = null }
+        val home = File.createTempFile("nuvem", "").apply { delete(); mkdirs() }
+        shot("sincronizar", prepare = syncing(home, on = false))
+        shot("sincronizando", prepare = syncing(home, on = true))
+        DesktopHost.sync = null
         shot("editor") { s, r -> r.cover = Cover.EditBlock(s.data.blocks.first { it.title == "Treino" }, 2) }
         shot("editor-tarefa") { s, r -> r.cover = Cover.EditTask(s.data.tasks.first()) }
     }

@@ -36,6 +36,8 @@ import app.pessoal.rotina.ui.PrumoApp
 import app.pessoal.rotina.ui.PrumoTheme
 import app.pessoal.rotina.ui.Router
 import app.pessoal.rotina.ui.Store
+import app.pessoal.rotina.ui.Sync
+import app.pessoal.rotina.ui.DiskFolder
 import app.pessoal.rotina.ui.Voice
 import java.awt.FileDialog
 import java.awt.Frame
@@ -46,6 +48,8 @@ import java.nio.channels.FileLock
 import java.time.Duration
 import java.time.Instant
 import javax.imageio.ImageIO
+import javax.swing.JFileChooser
+import javax.swing.UIManager
 import kotlin.system.exitProcess
 import kotlinx.coroutines.delay
 
@@ -75,6 +79,16 @@ object DesktopHost : Host {
     override val notificationsOn = true
     override val calendar: CalendarSource? = null
     override var quiet: DesktopQuiet? = null
+    override var sync: Sync? = null
+    override val cloudFolders: List<Pair<String, String>> by lazy {
+        val home = System.getProperty("user.home")
+        listOf("iCloud Drive" to "$home/iCloudDrive", "OneDrive" to (System.getenv("OneDrive") ?: "$home/OneDrive"), "Google Drive" to "G:/Meu Drive", "Google Drive" to "G:/My Drive")
+            .filter { File(it.second).isDirectory }
+    }
+    override fun pickFolder(picked: (String) -> Unit) {
+        val chooser = JFileChooser(System.getProperty("user.home")).apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY; dialogTitle = "Pasta para sincronizar" }
+        if (chooser.showDialog(null, "Usar esta pasta") == JFileChooser.APPROVE_OPTION) picked(chooser.selectedFile.path)
+    }
     override val voice: Voice? = null
     override val voiceTip = "Para falar em vez de digitar, clique no texto e aperte Win + H: é o ditado do Windows."
     override suspend fun askNotifications() = Unit
@@ -135,6 +149,9 @@ fun main() {
     }
     val store = Store(File(folder, "rotina.json"), effects)
     val router = Router()
+    val sync = Sync(File(folder, "sincronia.json"), store, System.getenv("COMPUTERNAME") ?: "Computador") { DiskFolder(it) }
+    DesktopHost.sync = sync
+    UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) // só aparece na janela de escolher pasta
     val icon = ImageIO.read(DesktopHost.javaClass.getResource("/icon.png")).toPainter()
 
     application {
@@ -147,7 +164,7 @@ fun main() {
                 delay(500)
             }
         }
-        LaunchedEffect(Unit) { store.refresh() }
+        LaunchedEffect(Unit) { store.refresh(); sync.watch() }
         LaunchedEffect(effects.wake) {
             // O computador pode dormir no meio: confere o relógio de minuto em minuto.
             while (Instant.now() < effects.wake) delay(Duration.between(Instant.now(), effects.wake).toMillis().coerceIn(50, 60_000))

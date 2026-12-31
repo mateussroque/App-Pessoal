@@ -16,11 +16,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.pessoal.rotina.core.toJson
 import app.pessoal.rotina.ui.CalendarEvent
 import app.pessoal.rotina.ui.CalendarSource
@@ -40,6 +44,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 val androidFonts = Fonts(
@@ -60,11 +65,20 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
         if (uri != null) prumo.router.backup = runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrDefault("")
     }
 
+    private var picked: (String) -> Unit = {}
+    private val pick = registerForActivityResult(OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            picked(uri.toString())
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         drawEdgeToEdge()
         // Girar a tela recria a janela com o mesmo pedido: só vale na primeira vez.
         if (savedInstanceState == null) follow(intent)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { prumo.sync.watch() } }
         val still = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         setContent { PrumoTheme(androidFonts, reduceMotion = still) { PrumoApp(prumo.store, prumo.router, this) } }
     }
@@ -128,6 +142,8 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
     override val device = "celular"
     override val calendar: CalendarSource get() = this
     override val quiet: QuietControl? get() = if (Build.VERSION.SDK_INT >= 29) prumo.quiet else null
+    override val sync get() = prumo.sync
+    override fun pickFolder(picked: (String) -> Unit) { this.picked = picked; pick.launch(null) }
     override val voice = AndroidVoice(this) { ask(Manifest.permission.RECORD_AUDIO) }
     override val notificationsOn: Boolean get() = prumo.notifier.allowed
 

@@ -1,0 +1,130 @@
+package app.pessoal.rotina.core
+
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class SyncTest {
+    private val clock = DayClock(ZoneId.of("America/Sao_Paulo"))
+    private val day = "2026-12-28"
+    private fun at(hour: Int, minute: Int = 0): Instant = clock.date(day, hour * 60 + minute)
+    private fun block(title: String, start: Int = 540) = RoutineBlock(title = title, category = Category.TRABALHO, startMinute = start, durationMinutes = 60)
+
+    /** Um aparelho com o próprio arquivo, como na vida real. */
+    private inner class Device(val id: String, data: AppData, start: Boolean = false) {
+        var file = SyncFile(id, id, data, if (start) markAll(data, id, at(8)) else emptyMap())
+        val data get() = file.data
+        fun change(now: Instant, edit: AppData.() -> AppData) {
+            val new = data.edit().refreshPlan(now, clock)
+            file = file.copy(data = new, marks = mark(data, new, file.marks, id, now))
+        }
+        fun read(other: SyncFile, now: Instant) { file = merge(file, syncFileFromJson(other.toJson())); change(now) { this } }
+    }
+
+    private fun AppData.shared() = SyncFile("", "", this).let { copy(session = null, quiet = emptyMap(), settings = settings.copy(leftHanded = false),
+        blocks = blocks.sortedBy { it.id }, tasks = tasks.sortedBy { it.id }, activities = activities.sortedBy { it.id },
+        days = days.mapValues { (_, d) -> d.copy(plannedIDs = d.plannedIDs.sorted()) }) }
+
+    @Test fun `mudanças em aparelhos diferentes se somam`() {
+        val work = block("Trabalho"); val lunch = block("Almoço", 750)
+        val phone = Device("FONE", AppData(onboarded = true, blocks = listOf(work, lunch)).refreshPlan(at(8), clock), start = true)
+        val pc = Device("PC", AppData()).apply { file = join(file, phone.file, keep = false, now = at(8)) }
+        assertEquals(phone.data.shared(), pc.data.shared())
+
+        phone.change(at(9)) { addWater(250, at(9), clock).setStatus(work.id, BlockStatus.DONE, day) }
+        pc.change(at(9, 1)) { addWater(300, at(9, 1), clock).addTask("Relatório", day, at(9, 1)).copy(settings = settings.copy(leftHanded = true, wakeMinute = 360)) }
+        pc.change(at(9, 2)) { copy(blocks = blocks.filter { it.id != lunch.id }) }
+        phone.read(pc.file, at(9, 3)); pc.read(phone.file, at(9, 3)); phone.read(pc.file, at(9, 4))
+        assertEquals(phone.data.shared(), pc.data.shared())
+        assertEquals(550, phone.data.log(day).waterMl)
+        assertEquals(listOf("Trabalho"), phone.data.blocks.map { it.title })
+        assertEquals(BlockStatus.DONE, pc.data.status(work.id, day))
+        assertEquals(360, phone.data.settings.wakeMinute)
+        assertTrue(pc.data.settings.leftHanded && !phone.data.settings.leftHanded, "a mão usada é de cada aparelho")
+    }
+
+    @Test fun `na mesma parte vale a mudança mais recente, e apagar também é mudança`() {
+        val work = block("Trabalho")
+        val phone = Device("FONE", AppData(onboarded = true, blocks = listOf(work)), start = true)
+        val pc = Device("PC", AppData()).apply { file = join(file, phone.file, keep = false, now = at(8)) }
+        phone.change(at(9)) { copy(blocks = blocks.map { it.copy(startMinute = 600) }) }
+        pc.change(at(10)) { copy(blocks = blocks.map { it.copy(startMinute = 660) }) }
+        val before = phone.file
+        phone.read(pc.file, at(11)); pc.read(before, at(11))
+        assertEquals(listOf(660, 660), listOf(phone, pc).map { it.data.blocks.single().startMinute })
+        phone.change(at(12)) { copy(blocks = emptyList()) }
+        pc.read(phone.file, at(12))
+        assertEquals(emptyList(), pc.data.blocks)
+        pc.read(before, at(13)) // um arquivo velho não ressuscita o que foi apagado
+        assertEquals(emptyList(), pc.data.blocks)
+    }
+
+    @Test fun `entrar juntando não duplica o que tem o mesmo nome`() {
+        val phone = Device("FONE", AppData(onboarded = true, blocks = listOf(block("Trabalho", 540), block("Yoga", 400))), start = true)
+        val pc = Device("PC", AppData(onboarded = true, blocks = listOf(block("trabalho", 480), block("Violão", 1200)))).apply { file = join(file, phone.file, keep = true, now = at(8)) }
+        phone.read(pc.file, at(9)); pc.read(phone.file, at(9))
+        assertEquals(listOf("Trabalho 540", "Violão 1200", "Yoga 400"), phone.data.blocks.map { "${it.title} ${it.startMinute}" }.sorted())
+        assertEquals(phone.data.shared(), pc.data.shared())
+    }
+
+    @Test fun `três aparelhos sempre terminam iguais`() {
+        val random = Random(11)
+        repeat(60) {
+            val first = AppData(onboarded = true, blocks = List(4) { block("B$it", 480 + it * 90) })
+            val all = listOf(Device("A", first, start = true), Device("B", AppData()), Device("C", AppData()))
+            all.drop(1).forEach { d -> d.file = join(d.file, all[0].file, keep = false, now = at(8)) }
+            var minute = 0
+            repeat(60) {
+                val d = all[random.nextInt(3)]
+                minute += random.nextInt(3)
+                // Relógios que não batem.
+                val now = at(9, minute % 60).plusSeconds(minute / 60 * 3600L + d.id[0].code * 40L)
+                val id = d.data.blocks.randomOrNull(random)?.id
+                when (random.nextInt(9)) {
+                    0 -> d.change(now) { addWater(250, now, clock) }
+                    1 -> d.change(now) { undoWater(now, clock) }
+                    2 -> d.change(now) { addTask("T$minute", day, now) }
+                    3 -> d.change(now) { tasks.randomOrNull(random)?.let { setTask(it.id, it.doneAt == null, now) } ?: this }
+                    4 -> if (id != null) d.change(now) { setStatus(id, BlockStatus.entries.random(random).takeIf { random.nextBoolean() }, day) }
+                    5 -> d.change(now) { copy(blocks = if (random.nextInt(4) > 0) blocks + block("N$minute", random.nextInt(1440)) else blocks.drop(1)) }
+                    6 -> if (id != null) d.change(now) { copy(blocks = blocks.map { if (it.id == id) it.copy(startMinute = random.nextInt(1440)) else it }) }
+                    else -> d.read(all.random(random).file, now)
+                }
+            }
+            repeat(3) { for (d in all) for (o in all) if (o !== d) d.read(o.file, at(20)) }
+            assertEquals(all[0].data.shared(), all[1].data.shared())
+            assertEquals(all[0].data.shared(), all[2].data.shared())
+            // Todos iguais: ler de novo não muda nem uma marca, senão os aparelhos ficariam escrevendo para sempre.
+            val quiet = all.map { it.file.marks }
+            for (d in all) for (o in all) if (o !== d) d.read(o.file, at(21))
+            assertEquals(quiet, all.map { it.file.marks })
+        }
+    }
+
+    /** O iPhone lê este arquivo e precisa chegar ao mesmo resultado. */
+    @Test fun `caso em comum com o iPhone`() {
+        val parts = File("../../Core/Tests/RotinaCoreTests/sincronia.json").readLines().filter { it.isNotBlank() }
+        val (a, b, both) = parts.map(::syncFileFromJson)
+        assertEquals(both.copy(marks = emptyMap()), merge(a, b).copy(marks = emptyMap()))
+        assertEquals(both.marks, merge(a, b).marks)
+    }
+
+    /** Refaz o arquivo acima: SINCRONIA=1 ./gradlew :core:test --tests '*SyncTest*' */
+    @Test fun gera() {
+        if (System.getenv("SINCRONIA") == null) return
+        val violin = Category("VIOLAO", "Violão", "musica", "menta")
+        val work = block("Trabalho"); val lunch = block("Almoço", 750); val play = block("Violão", 1200).copy(category = violin, steps = listOf("Escalas", "Música"))
+        val phone = Device("FONE0001", AppData(onboarded = true, blocks = listOf(work, lunch, play), activities = listOf(violin)).refreshPlan(at(8), clock), start = true)
+        val pc = Device("PC000001", AppData(settings = Settings(leftHanded = true))).apply { file = join(file, phone.file, keep = false, now = at(8)) }
+        phone.change(at(9)) { addWater(250, at(9), clock).setStatus(work.id, BlockStatus.DONE, day).toggleStep(play.id, 1, day) }
+        phone.change(at(10)) { startSession("Foco", Category.ESTUDO, 25, at(10), clock) }
+        phone.change(at(10, 25)) { endSession(true, at(10, 25), clock) }
+        pc.change(at(9, 1)) { addWater(300, at(9, 1), clock).addTask("Relatório", day, at(9, 1)).copy(blocks = blocks.filter { it.id != lunch.id }) }
+        pc.change(at(9, 30)) { postpone(play.id, 60, day, at(9, 30), clock) }
+        File("../../Core/Tests/RotinaCoreTests/sincronia.json").writeText(listOf(phone.file, pc.file, merge(phone.file, pc.file)).joinToString("\n") { it.toJson() } + "\n")
+    }
+}

@@ -46,6 +46,9 @@ class Store(private val file: File, private val effects: Effects, private val no
     var problem by mutableStateOf<String?>(null)
         private set
 
+    /** Cada mudança, para a sincronização saber o que mudou e quando. */
+    var onChange: ((old: AppData, new: AppData, now: Instant) -> Unit)? = null
+
     val clock: DayClock get() = DayClock()
     val today: DayKey get() = clock.key(now())
     /** Precisão de milésimo, a mesma do arquivo. */
@@ -67,8 +70,10 @@ class Store(private val file: File, private val effects: Effects, private val no
         effects.deliver(data, clock, now)
         val next = data.closeForgottenSession(now, clock).change(now, clock).refreshPlan(now, clock)
         if (next != data) {
+            val old = data
             data = next
             save()
+            onChange?.invoke(old, next, now)
         }
         effects.sync(data, clock, now)
     }

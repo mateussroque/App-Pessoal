@@ -30,8 +30,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.pessoal.rotina.core.durationText
+import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.SyncFile
 import app.pessoal.rotina.core.GOOD_DAY
 import app.pessoal.rotina.core.Settings
 import app.pessoal.rotina.core.litros
@@ -66,14 +68,16 @@ fun SummaryScreen(inner: PaddingValues) {
         var activities by remember { mutableStateOf(false) }
         if (activities) ActivitiesDialog(null, onDismiss = { activities = false })
         Section("Ajustes") {
-            val rows = if (host.quiet != null) 8 else 7
+            val rows = 7 + (if (host.quiet != null) 1 else 0) + (if (host.sync != null) 1 else 0)
             @Composable fun link(i: Int, icon: ImageVector, text: String, open: () -> Unit) = NavCell(icon, text, null, i, rows, open)
             link(0, Icons.Tasks, "Rever minha rotina") { router.reviewing = true }
             link(1, Icons.Drop, "Horários e água") { router.sheet = Sheet.Settings(SettingsPage.HOURS) }
             link(2, Icons.activity("estrela"), "Minhas atividades") { activities = true }
             link(3, Icons.Bell, "Avisos") { router.sheet = Sheet.Settings(SettingsPage.ALERTS) }
             if (host.quiet != null) link(4, Icons.Quiet, "Foco por atividade") { router.sheet = Sheet.Settings(SettingsPage.QUIET) }
-            link(rows - 3, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa") { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+            val end = rows - if (host.sync != null) 1 else 0
+            link(end - 3, Icons.Settings, if (host.calendar != null) "Notificação fixa e agenda" else "Notificação fixa") { router.sheet = Sheet.Settings(SettingsPage.INTEGRATIONS) }
+            if (host.sync != null) link(rows - 3, Icons.Sync, "Sincronizar aparelhos") { router.sheet = Sheet.Settings(SettingsPage.SYNC) }
             link(rows - 2, Icons.Backup, "Backup") { router.sheet = Sheet.Settings(SettingsPage.BACKUP) }
             Cell(rows - 1, rows, onClick = { store.set { copy(leftHanded = !leftHanded) } }, clickLabel = "Trocar") {
                 Icon(Icons.Hand, null, tint = colors.primary)
@@ -178,14 +182,60 @@ fun SettingsSheet(page: SettingsPage) {
                     }
                 }
             }
+            SettingsPage.SYNC -> {
+                SheetTitle("Sincronizar aparelhos")
+                host.sync?.let { SyncSettings(it) }
+            }
             SettingsPage.BACKUP -> {
                 SheetTitle("Backup")
-                Section(footer = "Seus dados ficam só neste ${host.device}. Apagar o app apaga tudo; guarde um backup de vez em quando. O arquivo também abre no Prumo do iPhone.") {
+                Section(footer = "${if (host.sync?.isOn == true) "" else "Seus dados ficam só neste ${host.device}. "}Apagar o app apaga tudo; guarde um backup de vez em quando. O arquivo também abre no Prumo do iPhone.") {
                     Cell(0, 2, onClick = { host.saveBackup(store, router) }) { Icon(Icons.Upload, null, tint = colors.primary); Text("Salvar backup", style = type.bodyLarge) }
                     Cell(1, 2, onClick = { host.openBackup(router) }) { Icon(Icons.Download, null, tint = colors.primary); Text("Restaurar backup", style = type.bodyLarge) }
                 }
             }
         }
+    }
+}
+
+/** Uma pasta da própria pessoa faz a ponte: cada aparelho escreve o seu arquivo e lê os dos outros. */
+@Composable
+private fun SyncSettings(sync: Sync) {
+    val host = LocalHost.current
+    val store = LocalStore.current
+    val scope = rememberCoroutineScope()
+    var choice by remember { mutableStateOf<Pair<String, List<SyncFile>>?>(null) }
+    fun chosen(folder: String) {
+        scope.launch {
+            val found = sync.look(folder) ?: return@launch
+            // Só pergunta quando há duas rotinas para escolher.
+            if (store.data.onboarded && found.any { it.data.onboarded }) choice = folder to found else sync.start(folder, found, keep = false)
+        }
+    }
+    if (!sync.isOn) {
+        Section("Onde", "Escolha a mesma pasta em todos os aparelhos, no iCloud Drive, OneDrive ou outra nuvem sua. O Prumo cria nela uma pasta \u201cPrumo\u201d. Não há servidor nem conta do Prumo: os arquivos ficam na sua nuvem.") {
+            val places = host.cloudFolders
+            places.forEachIndexed { i, (name, path) -> NavCell(Icons.Cloud, "Usar o $name", null, i, places.size + 1) { chosen(path) } }
+            NavCell(Icons.Folder, if (places.isEmpty()) "Escolher a pasta" else "Outra pasta", null, places.size, places.size + 1) { host.pickFolder(::chosen) }
+        }
+    } else {
+        Section {
+            Cell(0, 2) {
+                Icon(if (sync.problem == null) Icons.Sync else Icons.Cloud, null, tint = if (sync.problem == null) colors.primary else colors.error)
+                Texts(if (sync.problem != null) "Sem sincronizar agora" else sync.last?.let { "Em dia às ${hhmm(store.clock.minute(it))}" } ?: "Sincronizando",
+                    if (sync.others.isEmpty()) "Nenhum outro aparelho por enquanto" else "Com ${sync.others.joinToString(", ")}")
+            }
+            Cell(1, 2, onClick = { scope.launch { sync.stop() } }) { Text("Parar de sincronizar", style = type.bodyLarge, color = colors.error) }
+        }
+        Text("As mudanças levam o tempo da sua nuvem, em geral menos de um minuto. O timer em andamento e os avisos continuam sendo de cada aparelho.",
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = type.bodySmall, color = colors.onSurfaceVariant)
+    }
+    sync.problem?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = type.bodyMedium, color = colors.error) }
+    choice?.let { (folder, found) ->
+        fun join(keep: Boolean) { scope.launch { sync.start(folder, found, keep) } }
+        OptionsDialog("Já existe uma rotina nessa pasta", "Ela veio de ${found.map { it.name }.distinct().joinToString(", ")}. O que fazer com a deste ${host.device}?", listOf(
+            "Usar a da pasta" to { join(false) },
+            "Juntar as duas" to { join(true) },
+        )) { choice = null }
     }
 }
 

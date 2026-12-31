@@ -25,7 +25,7 @@ import kotlinx.serialization.json.put
 // O arquivo é o mesmo do app do iPhone, para um backup feito em um abrir no outro.
 // Por isso as três formas abaixo, que são as do JSONEncoder do Swift.
 
-private val json = Json {
+internal val json = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
     explicitNulls = false

@@ -87,6 +87,11 @@ interface Host {
     val calendar: CalendarSource?
     /** null = este sistema não deixa um app silenciar o aparelho. */
     val quiet: QuietControl?
+    /** null = sem sincronização, como nas telas de demonstração. */
+    val sync: Sync? get() = null
+    /** Pastas de nuvem já presentes neste aparelho: nome → caminho. */
+    val cloudFolders: List<Pair<String, String>> get() = emptyList()
+    fun pickFolder(picked: (String) -> Unit) = Unit
     /** null = o ditado deste sistema fica fora do app; [voiceTip] diz onde. */
     val voice: Voice?
     val voiceTip: String? get() = null
@@ -126,7 +131,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selected: ImageVect
     SUMMARY("Resumo", Icons.Summary, Icons.SummaryFill),
 }
 
-enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, BACKUP }
+enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, SYNC, BACKUP }
 
 /** Folha curta, por cima da tela. */
 sealed interface Sheet {
