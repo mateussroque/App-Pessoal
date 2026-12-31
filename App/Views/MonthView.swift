@@ -44,7 +44,8 @@ struct MonthView: View {
         let good = days.filter { (store.data.score($0) ?? 0) >= AppData.goodDay }.count
         return Section {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
-                ForEach(days.prefix(7), id: \.self) { Text(RoutineView.short(clock.weekday($0))).font(.caption2).foregroundStyle(.secondary) }
+                // Identificado pela posição: com o dia nos dois, a grade acha que são o mesmo item e some com a primeira semana.
+                ForEach(0..<7, id: \.self) { Text(RoutineView.short(clock.weekday(days[$0]))).font(.caption2).foregroundStyle(.secondary) }
                 ForEach(days, id: \.self) { day in
                     let score = store.data.score(day)
                     Button { past = day } label: { DayCell(day: day, score: score, off: store.data.log(day).off) }

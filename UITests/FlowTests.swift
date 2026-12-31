@@ -304,6 +304,8 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Seu ritmo"].waitForExistence(timeout: 5))
         sleep(1)
         shot("31b-quatro-semanas")
+        let days = app.buttons.matching(NSPredicate(format: "label CONTAINS 'por cento' OR label CONTAINS 'sem registro' OR label CONTAINS 'folga'"))
+        XCTAssertGreaterThanOrEqual(days.count, 28, "as quatro semanas inteiras")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'por cento'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Água"].waitForExistence(timeout: 5))
         sleep(1)
