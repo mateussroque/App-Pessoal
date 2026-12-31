@@ -5,6 +5,7 @@ import SwiftUI
 struct MonthView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
+    @State private var past: DayKey?
 
     var body: some View {
         let clock = store.clock, now = Date()
@@ -31,6 +32,7 @@ struct MonthView: View {
                 } header: { Text("Seu ritmo") } footer: { Text("O que menos aconteceu vem primeiro. Toque para mudar o horário ou os dias.") }
             }
         }
+        .navigationDestination(item: $past) { PastView(day: $0) }
         .navigationTitle("4 semanas")
         .navigationBarTitleDisplayMode(.inline)
         .nowBarInset()
@@ -43,11 +45,15 @@ struct MonthView: View {
         return Section {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
                 ForEach(days.prefix(7), id: \.self) { Text(RoutineView.short(clock.weekday($0))).font(.caption2).foregroundStyle(.secondary) }
-                ForEach(days, id: \.self) { DayCell(day: $0, score: store.data.score($0), off: store.data.log($0).off) }
+                ForEach(days, id: \.self) { day in
+                    let score = store.data.score(day)
+                    Button { past = day } label: { DayCell(day: day, score: score, off: store.data.log(day).off) }
+                        .buttonStyle(.plain).disabled(score == nil)
+                }
             }
             .padding(.vertical, 6)
         } header: { Text(good == 1 ? "1 dia bom" : "\(good) dias bons") }
-          footer: { Text("Quanto mais forte a cor, mais do dia você cumpriu. Verde é dia bom; a lua é folga.") }
+          footer: { Text("Quanto mais forte a cor, mais do dia você cumpriu. Verde é dia bom; a lua é folga. Toque em um dia para ver ou corrigir.") }
     }
 
     @ViewBuilder private func focus(_ now: Date) -> some View {

@@ -304,6 +304,10 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Seu ritmo"].waitForExistence(timeout: 5))
         sleep(1)
         shot("31b-quatro-semanas")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'por cento'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Água"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("31c-dia-passado")
         app.terminate()
         app.launchArguments = ["-uiReset", "-uiDemo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launch()

@@ -53,6 +53,7 @@ class TelasTest {
         at(14 * 60 + 10)
         shot("tarefas") { _, r -> r.tab = Tab.TASKS }
         shot("rotina") { _, r -> r.tab = Tab.ROUTINE }
+        shot("dia-passado") { s, r -> r.sheet = Sheet.Past(s.clock.adding(-1, s.today)) }
         shot("resumo") { _, r -> r.tab = Tab.SUMMARY }
         shot("resumo-escuro", dark = true) { _, r -> r.tab = Tab.SUMMARY }
     }

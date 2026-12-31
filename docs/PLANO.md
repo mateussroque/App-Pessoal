@@ -36,7 +36,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 | **Hoje** | O que está acontecendo, o que vem depois e o que ficou em aberto. O fio de prumo no topo pende quando algo ficou para trás. |
 | **Tarefas** | Lista por prazo. O **+** abre com o teclado pronto. |
 | **Rotina** | O dia em ordem, com os espaços livres e o que acontece junto. Toque num espaço livre para preencher. |
-| **Resumo** | Últimos 7 dias, tempo de foco, as últimas 4 semanas e ajustes. As 4 semanas mostram quanto de cada bloco você cumpre, e a hora em que costuma começar quando ela foge da marcada. |
+| **Resumo** | Últimos 7 dias, tempo de foco, as últimas 4 semanas e ajustes. As 4 semanas mostram quanto de cada bloco você cumpre, e a hora em que costuma começar quando ela foge da marcada. Toque em um dia para ver o que aconteceu e marcar o que esqueceu. |
 
 - **Barra "agora":** fica em todas as abas, acima delas. Mostra o bloco atual ou o timer, com iniciar, pausar e somar água.
 - **Timer:** abre como uma folha. Arraste para baixo e ele continua na barra e na Ilha.
@@ -64,7 +64,6 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - **Carga:** em exercícios com séries, como "Supino 4x10", o botão ao lado mostra a última carga. Toque para ajustar a de hoje. O histórico segue o nome do exercício, mesmo que as séries mudem.
 - O timer do bloco dura pelo menos a soma dos passos com tempo.
 - **Concluir** marca o bloco como feito. **Encerrar (X)** guarda só o tempo.
-
 - Bloco com mais de 2 h (o expediente) usa rodadas de 50 min. Concluir uma rodada não conclui o bloco; ele fecha quando você marca, ou numa rodada que termine depois do fim.
 
 **Atividades**

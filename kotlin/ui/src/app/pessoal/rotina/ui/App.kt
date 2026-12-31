@@ -141,6 +141,7 @@ sealed interface Sheet {
     data class Block(val id: UUID, val day: DayKey) : Sheet
     data object NewTask : Sheet
     data class Settings(val page: SettingsPage) : Sheet
+    data class Past(val day: DayKey) : Sheet
 }
 
 /** Tela cheia, por cima de tudo. */
@@ -306,6 +307,7 @@ private fun SheetHost(sheet: Sheet, onGone: () -> Unit) {
             is Sheet.Block -> BlockSheet(sheet.id, sheet.day)
             Sheet.NewTask -> QuickTask()
             is Sheet.Settings -> SettingsSheet(sheet.page)
+            is Sheet.Past -> PastSheet(sheet.day)
         }
     }
 }

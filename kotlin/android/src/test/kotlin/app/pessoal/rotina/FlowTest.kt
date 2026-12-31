@@ -25,6 +25,10 @@ import android.net.Uri
 import androidx.test.core.app.ActivityScenario
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.Category
+import app.pessoal.rotina.core.DayLog
+import app.pessoal.rotina.core.score
+import app.pessoal.rotina.ui.shortWeekday
+import androidx.compose.ui.test.hasContentDescription
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.QuietRule
 import app.pessoal.rotina.core.WorkTask
@@ -94,6 +98,22 @@ class FlowTest {
                 assertEquals(20 * 60 + 30, data.log(today).moves[data.blocks[2].id])
             }
         } finally { TimeZone.setDefault(old) }
+    }
+
+    @Test fun `corrigir ontem`() {
+        val study = RoutineBlock(title = "Estudo", category = Category.ESTUDO, startMinute = 600, durationMinutes = 60)
+        app.store.apply { now, clock -> AppData(onboarded = true, blocks = listOf(study), days = mapOf(clock.adding(-1, clock.key(now)) to DayLog(plannedIDs = listOf(study.id), waterGoalMl = 500))) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val yesterday = app.store.clock.adding(-1, app.store.today)
+            ui.onNode(hasText("Resumo") and hasClickAction()).tap()
+            ui.onNode(hasContentDescription(": 0 por cento", substring = true) and !hasContentDescription(shortWeekday(app.store.clock.weekday(app.store.today)), substring = true)).tap()
+            button("Estudo").tap()
+            button("Somar um copo").tap()
+            button("Somar um copo").tap()
+            text("100% do dia, um dia bom").assertIsDisplayed()
+            shot("ontem")
+            assertEquals(1.0, data.score(yesterday)!!, 0.0)
+        }
     }
 
     @Test fun `tarefas atrasadas`() {

@@ -16,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -26,8 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.pessoal.rotina.core.durationText
 import app.pessoal.rotina.core.hhmm
@@ -111,7 +111,7 @@ private fun Week() {
                     val off = data.log(day).off
                     val name = shortWeekday(store.clock.weekday(day))
                     val text = "$name: ${score?.let { "${(it * 100).toInt()} por cento" } ?: if (off) "folga" else "sem registro"}"
-                    Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = text }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).pastDay(day, score != null, text), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                         Box(Modifier.size(36.dp), Alignment.Center) {
                             Ring(score?.toFloat() ?: 0f, if (isGood) accents.good else colors.primary, Modifier.size(36.dp), 5.dp)
                             if (off) Icon(Icons.NightFill, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
@@ -245,7 +245,7 @@ private fun SyncSettings(sync: Sync) {
 }
 
 @Composable
-private fun SheetTitle(text: String) = Text(text, Modifier.padding(start = 4.dp), style = type.headlineMedium)
+fun SheetTitle(text: String) = Text(text, Modifier.padding(start = 4.dp), style = type.headlineMedium)
 
 /** Arquivo escolhido: confirma antes de substituir os dados. */
 @Composable
