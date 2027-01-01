@@ -339,7 +339,10 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Continuar"].waitForExistence(timeout: 5))
         sleep(1)
         shot("95-pausa")
-        app.buttons["Continuar"].tap()
+        // A barra atrás da folha também tem um "Continuar".
+        let resume = app.buttons.matching(identifier: "Continuar").allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(resume)
+        resume?.tap()
         XCTAssertTrue(app.buttons["Pausar"].waitForExistence(timeout: 5))
 
         // A cópia de ontem ainda não tinha a pausa: voltar para ela, e desfazer.
@@ -348,7 +351,7 @@ final class FlowTests: XCTestCase {
         let backup = app.buttons["Backup"]
         for _ in 0..<5 where !backup.exists || backup.frame.maxY > app.tabBars.firstMatch.frame.minY - 80 { app.swipeUp(velocity: .slow); sleep(1) }
         backup.tap()
-        let copies = app.buttons.matching(NSPredicate(format: "label CONTAINS ' de '"))
+        let copies = app.buttons.matching(NSPredicate(format: "label MATCHES '(Segunda|Terça|Quarta|Quinta|Sexta|Sábado|Domingo).* de .*'"))
         XCTAssertTrue(copies.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(copies.count, 2)
         shot("96-copias")
@@ -378,7 +381,9 @@ final class FlowTests: XCTestCase {
         sleep(1)
         shot("31b-quatro-semanas")
         let days = app.buttons.matching(NSPredicate(format: "label CONTAINS 'por cento' OR label CONTAINS 'sem registro' OR label CONTAINS 'folga'"))
-        XCTAssertGreaterThanOrEqual(days.count, 28, "as quatro semanas inteiras")
+        // Hoje e os dias sem registro não abrem nada, então não são botões; mas todos aparecem e são lidos.
+        let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '[0-9]{2}: .*'")).allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(Set(shown).count, 28, "as quatro semanas inteiras")
         // Treina sempre 70 min depois do marcado: aceitar a hora de sempre, e desfazer
         let accept = app.buttons["Mudar Treino para 19:10"]
         for _ in 0..<5 where !accept.exists || !accept.isHittable { app.swipeUp(velocity: .slow); sleep(1) }
@@ -486,7 +491,7 @@ final class FlowTests: XCTestCase {
         sleep(1)
         shot("58-novidades")
         app.buttons["Continuar"].tap()
-        app.tabBars.buttons["Hoje"].tap()
+        openTab("Hoje")
         let snack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lanche'")).firstMatch
         XCTAssertTrue(snack.waitForExistence(timeout: 10))
         snack.tap()
