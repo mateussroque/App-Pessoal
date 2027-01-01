@@ -15,7 +15,7 @@ data class PlannedNotification(
     /** Chega sem som. */
     val quiet: Boolean = false,
 ) {
-    enum class Kind { BLOCK, MEAL, CHECK, FOLLOW_UP, WATER, TASK, MORNING, EVENING, SESSION_END, REST_END, STEP_END, PAUSED }
+    enum class Kind { BLOCK, MEAL, CHECK, FOLLOW_UP, WATER, TASK, MORNING, EVENING, SESSION_END, ROUND_END, REST_END, STEP_END, PAUSED }
 
     val id: String get() = "$kind|${target ?: "-"}|${date.epochSecond}"
 }
@@ -172,8 +172,9 @@ object ReminderPlanner {
         }
         if (s.pausedAt != null) return listOf(PlannedNotification(PlannedNotification.Kind.PAUSED, s.pausedAt.plusMinutes(15),
             "${s.title} está em pausa", "Continue de onde parou ou conclua.", s.blockID, today, s.startedAt))
-        val end = PlannedNotification(PlannedNotification.Kind.SESSION_END, s.endDate, "${s.title}: tempo concluído",
-            "Conclua ou continue por mais 5 minutos.", s.blockID, today, s.startedAt)
+        val training = s.category == Category.TREINO
+        val end = PlannedNotification(if (training) PlannedNotification.Kind.SESSION_END else PlannedNotification.Kind.ROUND_END, s.endDate, "${s.title}: tempo concluído",
+            if (training) "Conclua ou continue por mais 5 minutos." else "Conclua, faça uma pausa ou continue.", s.blockID, today, s.startedAt)
         val rest = s.restEndsAt?.takeIf { it < s.endDate }?.let {
             PlannedNotification(PlannedNotification.Kind.REST_END, it, "Descanso acabou", "Próxima série.", null, today, s.startedAt)
         }

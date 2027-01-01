@@ -198,7 +198,7 @@ class CoreTest {
         fun today(now: Instant) = plan(d, now).filter { it.day == day }
         assertEquals(listOf(at(9, 50), at(11)), today(at(9)).map { it.date })
         d = d.startSession(a, at(9, 30), clock)
-        assertEquals(listOf(Kind.SESSION_END), today(at(9, 31)).map { it.kind })
+        assertEquals(listOf(Kind.ROUND_END), today(at(9, 31)).map { it.kind })
         d = d.endSession(true, at(10), clock)
         assertTrue(today(at(10, 1)).isEmpty())
     }
@@ -243,7 +243,7 @@ class CoreTest {
 
     @Test fun `pausa esquecida avisa uma vez`() {
         var d = base.startSession("Foco", Category.ESTUDO, 25, at(10), clock).startRest(60, at(10, 1))
-        assertEquals(listOf(Kind.REST_END, Kind.SESSION_END), plan(d, at(10, 1)).map { it.kind })
+        assertEquals(listOf(Kind.REST_END, Kind.ROUND_END), plan(d, at(10, 1)).map { it.kind })
         d = d.togglePause(at(10, 5))
         val n = plan(d, at(10, 6))
         assertEquals(listOf(Kind.PAUSED), n.map { it.kind })

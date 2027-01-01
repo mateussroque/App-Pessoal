@@ -65,7 +65,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - Descansar perto do fim do treino soma 5 min.
 - **Passo com tempo:** "Alongar 5 min" ganha contagem própria. Quando acaba, o passo se marca sozinho, avisa e passa ao próximo. Um passo sem tempo espera o toque. O passo da vez aparece também na notificação fixa do Android. Na Ilha aparece só o passo que espera o toque: o que tem tempo próprio acabaria sem ela saber. Séries, como "3x30s", não contam tempo.
 - **Carga:** em exercícios com séries, como "Supino 4x10", o botão ao lado mostra a última carga. Toque para ajustar a de hoje. O histórico segue o nome do exercício, mesmo que as séries mudem.
-- **Rodadas com pausa:** quando o tempo acaba, toque em Pausa. São 5 min de descanso e depois mais uma rodada do mesmo tamanho, no mesmo timer. A pausa não conta como foco. No treino, o lugar dela é do Descanso.
+- **Rodadas com pausa:** quando o tempo acaba, toque em Pausa, no timer ou no próprio aviso. São 5 min de descanso e depois mais uma rodada do mesmo tamanho, no mesmo timer. A pausa não conta como foco. No treino, o lugar dela é do Descanso.
 - O timer do bloco dura pelo menos a soma dos passos com tempo.
 - **Concluir** marca o bloco como feito. **Encerrar (X)** guarda só o tempo.
 - Bloco com mais de 2 h (o expediente) usa rodadas de 50 min. Concluir uma rodada não conclui o bloco; ele fecha quando você marca, ou numa rodada que termine depois do fim.

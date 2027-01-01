@@ -139,7 +139,7 @@ final class CoreTests: XCTestCase {
         }
         XCTAssertEqual(today(at(9)).map(\.date), [at(9, 50), at(11)])
         d.startSession(block: a, at(9, 30), clock)
-        XCTAssertEqual(today(at(9, 31)).map(\.kind), [.sessionEnd])
+        XCTAssertEqual(today(at(9, 31)).map(\.kind), [.roundEnd])
         d.endSession(completed: true, at(10), clock)
         XCTAssertTrue(today(at(10, 1)).isEmpty)
     }
@@ -211,7 +211,7 @@ final class CoreTests: XCTestCase {
         var d = base()
         d.startSession(title: "Foco", category: .estudo, minutes: 25, at(10), clock)
         d.startRest(seconds: 60, at(10, 1))
-        XCTAssertEqual(ReminderPlanner.plan(d, clock, now: at(10, 1)).map(\.kind), [.restEnd, .sessionEnd, .renew])
+        XCTAssertEqual(ReminderPlanner.plan(d, clock, now: at(10, 1)).map(\.kind), [.restEnd, .roundEnd, .renew])
         d.togglePause(at(10, 5))
         let n = ReminderPlanner.plan(d, clock, now: at(10, 6)).filter { $0.kind != .renew }
         XCTAssertEqual(n.map(\.kind), [.paused])

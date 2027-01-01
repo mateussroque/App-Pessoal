@@ -2,7 +2,7 @@ import Foundation
 
 public struct PlannedNotification: Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case block, meal, check, followUp, water, task, morning, evening, sessionEnd, restEnd, stepEnd, paused, signature, renew
+        case block, meal, check, followUp, water, task, morning, evening, sessionEnd, roundEnd, restEnd, stepEnd, paused, signature, renew
     }
     public var kind: Kind
     public var date: Date
@@ -214,8 +214,8 @@ public enum ReminderPlanner {
                           body: "Continue de onde parou ou conclua.", target: s.blockID, day: today, session: s.startedAt)]
         }
         var out: [PlannedNotification] = [
-            .init(kind: .sessionEnd, date: s.endDate, title: "\(s.title): tempo concluído",
-                  body: "Conclua ou continue por mais 5 minutos.", target: s.blockID, day: today, session: s.startedAt),
+            .init(kind: s.category == .treino ? .sessionEnd : .roundEnd, date: s.endDate, title: "\(s.title): tempo concluído",
+                  body: s.category == .treino ? "Conclua ou continue por mais 5 minutos." : "Conclua, faça uma pausa ou continue.", target: s.blockID, day: today, session: s.startedAt),
         ]
         if let r = s.restEndsAt, r < s.endDate {
             out.append(.init(kind: .restEnd, date: r, title: "Descanso acabou", body: "Próxima série.", target: nil, day: today, session: s.startedAt))

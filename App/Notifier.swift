@@ -15,6 +15,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         static let snooze = "snooze"
         static let water = "water"
         static let extend = "extend"
+        static let pause = "pause"
         static let finish = "finish"
         static let resume = "resume"
         static let later = "later"
@@ -39,6 +40,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             category(.water, [act(Action.water, "Bebi um copo", "drop.fill")]),
             category(.task, [done, snooze]),
             category(.sessionEnd, [act(Action.finish, "Concluir", "checkmark"), act(Action.extend, "Mais 5 min", "plus")]),
+            category(.roundEnd, [act(Action.finish, "Concluir", "checkmark"), act(Action.pause, "Pausa de \(AppData.breakMinutes) min", "cup.and.saucer"), act(Action.extend, "Mais 5 min", "plus")]),
             category(.paused, [act(Action.resume, "Continuar", "play.fill"), act(Action.finish, "Concluir", "checkmark")]),
         ])
     }
@@ -128,6 +130,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         switch action {
         case Action.water: _ = await Actions.logWater(nil)
         case Action.extend: await Actions.session(.extend, started: session)
+        case Action.pause: await Actions.session(.pauseRound, started: session)
         case Action.resume: await Actions.session(.resume, started: session)
         case Action.finish:
             // Já começou outra sessão: conclui o bloco do aviso, não o atual.
@@ -147,7 +150,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             }
         case UNNotificationDefaultActionIdentifier:
             switch kind {
-            case .sessionEnd, .restEnd, .stepEnd, .paused: Router.shared.show(.focus)
+            case .sessionEnd, .roundEnd, .restEnd, .stepEnd, .paused: Router.shared.show(.focus)
             case .task: Router.shared.tab = .tarefas
             case .signature: Router.shared.tab = .resumo
             case .block, .meal, .check, .followUp:

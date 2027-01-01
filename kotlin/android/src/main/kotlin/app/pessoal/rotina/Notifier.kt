@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import app.pessoal.rotina.ui.Now
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.BlockStatus
+import app.pessoal.rotina.core.BREAK_MINUTES
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.DayClock
 import app.pessoal.rotina.core.PlannedNotification
@@ -29,7 +30,7 @@ import java.util.UUID
 enum class Act(val label: String) {
     START("Iniciar timer"), DONE("Feito"), LATER("Adiar 30 min"), SNOOZE("Lembrar em 10 min"),
     OFF_PLAN("Fora do plano"), SKIP("Pular hoje"), WATER("Bebi um copo"),
-    FINISH("Concluir"), EXTEND("Mais 5 min"), PAUSE("Pausar"), RESUME("Continuar"), REST("Descanso"),
+    FINISH("Concluir"), EXTEND("Mais 5 min"), PAUSE("Pausar"), RESUME("Continuar"), REST("Descanso"), BREAK("Pausa de $BREAK_MINUTES min"),
 }
 
 class Notifier(private val context: Context) {
@@ -67,17 +68,18 @@ class Notifier(private val context: Context) {
             Kind.WATER -> listOf(Act.WATER)
             Kind.TASK -> listOf(Act.DONE, Act.SNOOZE)
             Kind.SESSION_END -> listOf(Act.FINISH, Act.EXTEND)
+            Kind.ROUND_END -> listOf(Act.FINISH, Act.BREAK, Act.EXTEND)
             Kind.PAUSED -> listOf(Act.RESUME, Act.FINISH)
             Kind.MORNING, Kind.EVENING, Kind.REST_END, Kind.STEP_END -> emptyList()
         }
         val channel = when {
             n.quiet -> QUIET
             n.kind == Kind.WATER -> WATER
-            n.kind == Kind.SESSION_END || n.kind == Kind.REST_END || n.kind == Kind.STEP_END -> TIMER
+            n.kind in setOf(Kind.SESSION_END, Kind.ROUND_END, Kind.REST_END, Kind.STEP_END) -> TIMER
             else -> ROUTINE
         }
         val open = when (n.kind) {
-            Kind.SESSION_END, Kind.REST_END, Kind.STEP_END, Kind.PAUSED -> "foco"
+            Kind.SESSION_END, Kind.ROUND_END, Kind.REST_END, Kind.STEP_END, Kind.PAUSED -> "foco"
             Kind.TASK -> "tarefas"
             Kind.BLOCK, Kind.MEAL, Kind.CHECK, Kind.FOLLOW_UP -> "bloco/${n.day}/${n.target}"
             else -> "hoje"
@@ -128,7 +130,7 @@ class Notifier(private val context: Context) {
             // No meio do treino, um toque errado não pode encerrar tudo.
             Now.Mode.RUNNING -> if (state.category == Category.TREINO) listOf(Act.REST, Act.PAUSE, Act.WATER) else listOf(Act.PAUSE, Act.FINISH, Act.WATER)
             Now.Mode.PAUSED -> listOf(Act.RESUME, Act.FINISH, Act.WATER)
-            Now.Mode.OVER -> listOf(Act.FINISH, Act.EXTEND)
+            Now.Mode.OVER -> if (state.category == Category.TREINO) listOf(Act.FINISH, Act.EXTEND) else listOf(Act.FINISH, Act.BREAK, Act.EXTEND)
             Now.Mode.CURRENT -> listOf(if (timed) Act.START else Act.DONE, Act.WATER)
             else -> if (timed) listOf(Act.START, Act.WATER) else listOf(Act.WATER)
         }
@@ -196,6 +198,7 @@ class ActionReceiver : BroadcastReceiver() {
             Act.FINISH -> if (!store.session(SessionAction.FINISH, session) && target != null) store.complete(target, day = day)
             Act.EXTEND -> store.session(SessionAction.EXTEND, session)
             Act.RESUME -> store.session(SessionAction.RESUME, session)
+            Act.BREAK -> store.session(SessionAction.BREAK, session)
             Act.REST -> store.session(SessionAction.REST, session)
             Act.PAUSE -> if (store.data.session?.isPaused == false) store.session(SessionAction.TOGGLE_PAUSE, session)
             Act.DONE -> target?.let { store.complete(it, day = day) }

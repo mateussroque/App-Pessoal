@@ -24,6 +24,7 @@ import app.pessoal.rotina.core.Settings
 import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.postpone
+import app.pessoal.rotina.core.startSession
 import app.pessoal.rotina.core.status
 import app.pessoal.rotina.core.tasksForToday
 import app.pessoal.rotina.ui.SessionAction
@@ -144,6 +145,18 @@ class AndroidTest {
         n.press("Descanso")
         assertNotNull(store.data.session!!.restEndsAt)
         shown("agora")!!.press("Pausar")
+        assertEquals(listOf("Continuar", "Concluir", "Bebi um copo"), shown("agora")!!.actions.map { it.title.toString() })
+    }
+
+    @Test fun `fim da rodada oferece pausa`() {
+        store.apply { now, clock -> AppData(onboarded = true, settings = calm).startSession("Inglês", Category.ESTUDO, 25, now.minusSeconds(1560), clock) }
+        app.getSharedPreferences("avisos", Context.MODE_PRIVATE).edit().putLong("ultima", System.currentTimeMillis() - 300_000).commit()
+        app.sendBroadcast(Intent(app, WakeReceiver::class.java))
+        ShadowLooper.idleMainLooper()
+        val n = shown("timer")!!
+        assertEquals(listOf("Concluir", "Pausa de 5 min", "Mais 5 min"), n.actions.map { it.title.toString() })
+        n.press("Pausa de 5 min")
+        assertNotNull(store.data.session!!.breakEndsAt)
         assertEquals(listOf("Continuar", "Concluir", "Bebi um copo"), shown("agora")!!.actions.map { it.title.toString() })
     }
 
