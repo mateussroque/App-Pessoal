@@ -71,19 +71,39 @@ struct SummaryView: View {
     }
 
     private var time: some View {
-        Section("Tempo de foco na semana") {
-            let now = Date()
-            // As de fábrica sempre; as criadas, quando já têm tempo.
-            ForEach([RotinaCore.Category.estudo, .treino, .trabalho] + store.data.activities.filter { store.data.minutes($0, lastDays: 7, now, store.clock) > 0 }) { c in
-                let m = store.data.minutes(c, lastDays: 7, now, store.clock)
-                HStack(spacing: 12) {
-                    CategoryIcon(category: c)
-                    Text(c.label)
-                    Spacer()
-                    Text(durationText(m)).foregroundStyle(.secondary).monospacedDigit()
+        let now = Date()
+        // As de fábrica sempre; as criadas, quando já têm tempo ou objetivo.
+        let list = [RotinaCore.Category.estudo, .treino, .trabalho]
+            + store.data.activities.filter { store.data.goals[$0.id] != nil || store.data.weekMinutes($0, now, store.clock) > 0 }
+        return Section {
+            ForEach(list) { c in goal(c, store.data.weekMinutes(c, now, store.clock)) }
+        } header: { Text("Foco nesta semana") } footer: { Text("Toque em uma atividade para escolher um objetivo. A semana vai de segunda a domingo.") }
+    }
+
+    private func goal(_ c: RotinaCore.Category, _ minutes: Int) -> some View {
+        let goal = store.data.goals[c.id] ?? 0
+        return Menu {
+            Picker("Objetivo por semana", selection: Binding(get: { goal }, set: { v in store.apply { d, _, _ in d.setGoal(v, for: c) } })) {
+                Text("Sem objetivo").tag(0)
+                ForEach(Set(goalOptions + (goal > 0 ? [goal] : [])).sorted(), id: \.self) { Text("\(durationText($0)) por semana").tag($0) }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                CategoryIcon(category: c)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(c.label)
+                        Spacer()
+                        if goal > 0, minutes >= goal { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Objetivo cumprido") }
+                        Text(goalText(minutes, goal)).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    if goal > 0 { ProgressView(value: min(1, Double(minutes) / Double(goal))).tint(c.tint).accessibilityHidden(true) }
                 }
             }
+            .frame(minHeight: 44).contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Escolher um objetivo por semana")
     }
 
     private var hoursAndWater: some View {

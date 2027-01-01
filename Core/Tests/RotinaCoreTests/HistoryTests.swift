@@ -39,6 +39,27 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(d.score(day), 1)
     }
 
+    func testWeeklyGoal() throws {
+        // 2026-12-28 é segunda.
+        var d = AppData()
+        func study(_ offset: Int, _ minutes: Int) {
+            let key = clock.adding(offset, to: day)
+            d.days[key, default: DayLog()].sessions.append(SessionRecord(title: "Estudo", category: .estudo, minutes: minutes, at: clock.date(key, minute: 600)))
+        }
+        study(-1, 100); study(0, 30); study(2, 45); study(2, 15)
+        func week(_ offset: Int) -> Int { d.weekMinutes(.estudo, clock.date(clock.adding(offset, to: day), minute: 720), clock) }
+        XCTAssertEqual([week(-1), week(0), week(2), week(6), week(7)], [100, 30, 90, 90, 0], "de segunda a domingo")
+        d.setGoal(600, for: .estudo)
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d)).goals, ["estudo": 600])
+        var phone = SyncFile(device: "FONE", name: "", data: AppData()), pc = SyncFile(device: "PC", name: "", data: AppData())
+        phone.change(to: d, clock.date(day, minute: 600))
+        pc.merge(phone)
+        XCTAssertEqual(pc.data.goals, ["estudo": 600])
+        d = pc.data; d.setGoal(0, for: .estudo)
+        pc.change(to: d, clock.date(day, minute: 660)); phone.merge(pc)
+        XCTAssertEqual(phone.data.goals, [:])
+    }
+
     func testDayNote() throws {
         var d = AppData()
         d.setNote("  ", on: day)

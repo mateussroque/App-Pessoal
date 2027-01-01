@@ -77,6 +77,7 @@ enum DemoData {
                     if at <= now { d.addWater(250, at, clock) }
                 }
             }
+            d.setGoal(300, for: .estudo); d.setGoal(180, for: .treino)
             d.setNote("Treino mais leve, joelho incomodando. Estudo rendeu.", on: clock.adding(-1, to: today))
             d.setNote("Reunião atrasou tudo, mas almocei na hora.", on: clock.adding(-4, to: today))
             tasks(&d, now, clock)

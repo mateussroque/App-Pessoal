@@ -25,6 +25,8 @@ Achou um problema? [Abra uma issue](https://github.com/mateussroque/App-Pessoal/
 - **Seu ritmo:** quatro semanas em uma tela, com o que você cumpre e o horário em que costuma começar
 - **Esqueceu de marcar?** Abra o dia que passou, corrija, e a sequência se refaz
 - **Tarefas:** com data, horário e repetição, tudo no próprio texto: "Pagar aluguel todo dia 5"
+- **Objetivo da semana:** quantas horas você quer de estudo, treino ou qualquer atividade, com o progresso à vista
+- **Nota do dia:** uma linha sobre como foi, guardada no histórico
 - **Foco:** timer com pausa, descanso entre séries, carga de cada exercício e passos com tempo próprio
 - **Silêncio:** ao iniciar o timer, liga o Foco do iPhone ou o Não Perturbe do Android e do Windows, nas atividades que você escolher
 - **Sempre à vista:** contagem ao vivo e botões na Ilha Dinâmica do iPhone ou na notificação fixa do Android, sem abrir o app

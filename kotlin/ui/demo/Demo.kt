@@ -28,6 +28,7 @@ fun demoDay(now: Instant, clock: DayClock): AppData {
             if (at <= now) d = d.addWater(250, at, clock)
         }
     }
+    d = d.setGoal(300, Category.ESTUDO).setGoal(180, Category.TREINO)
     d = d.setNote("Treino mais leve, joelho incomodando. Estudo rendeu.", clock.adding(-1, today)).setNote("Reunião atrasou tudo, mas almocei na hora.", clock.adding(-4, today))
     d = d.addTask("Enviar relatório semanal", today, now).addTask("Responder e-mails pendentes", today, now)
         .addTask("Organizar apresentação", clock.adding(1, today), now)

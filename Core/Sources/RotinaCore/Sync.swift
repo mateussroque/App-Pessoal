@@ -138,6 +138,7 @@ private extension AppData {
         for b in blocks { out["bloco:\(b.id.uuidString)"] = .block(b) }
         for t in tasks { out["tarefa:\(t.id.uuidString)"] = .task(t) }
         for a in activities { out["atividade:\(a.id)"] = .activity(a) }
+        for (id, v) in goals { out["objetivo:\(id)"] = .int(v) }
         for (day, log) in only ?? days {
             let p = "dia:\(day):"
             // A ordem do plano não importa: sem isto, dois aparelhos ficariam trocando a mesma lista.
@@ -163,7 +164,7 @@ private extension AppData {
         settings.wakeMinute = int("acordar", settings.wakeMinute); settings.sleepMinute = int("dormir", settings.sleepMinute)
         settings.waterGoalMl = int("meta", settings.waterGoalMl); settings.cupMl = int("copo", settings.cupMl)
         settings.waterEveryMinutes = int("intervalo", settings.waterEveryMinutes); settings.restSeconds = int("descanso", settings.restSeconds)
-        blocks = []; tasks = []; activities = []; days = [:]
+        blocks = []; tasks = []; activities = []; days = [:]; goals = [:]
         for (key, part) in parts {
             let path = key.split(separator: ":", maxSplits: 3).map(String.init)
             switch part {
@@ -172,6 +173,7 @@ private extension AppData {
             case .activity(let a): activities.append(a)
             default: break
             }
+            if path[0] == "objetivo", case .int(let v) = part { goals[path[1]] = v }
             guard path[0] == "dia" else { continue }
             var log = days[path[1]] ?? DayLog()
             let id = path.count > 3 ? UUID(uuidString: path[3]) : nil

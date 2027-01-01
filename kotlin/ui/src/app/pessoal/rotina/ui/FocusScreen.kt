@@ -76,7 +76,9 @@ import app.pessoal.rotina.core.lastLoad
 import app.pessoal.rotina.core.LOAD_STEP
 import app.pessoal.rotina.core.MAX_LOAD
 import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.goalText
 import app.pessoal.rotina.core.setLoad
+import app.pessoal.rotina.core.weekMinutes
 import app.pessoal.rotina.core.startRest
 import app.pessoal.rotina.core.startSession
 import app.pessoal.rotina.core.stepClock
@@ -103,6 +105,9 @@ fun ColumnScope.FocusSetup() {
     }) {
         Text("Foco livre", style = type.headlineMedium)
         ActivityCell(category, onlyTimed = true) { category = it }
+        store.data.goals[category.id]?.let { goal ->
+            Text("${goalText(store.data.weekMinutes(category, store.time(), store.clock), goal)} nesta semana", Modifier.padding(horizontal = 16.dp), style = type.bodyMedium, color = colors.onSurfaceVariant)
+        }
         StepperCell(::durationText, minutes, 5..180, 5) { minutes = it }
         Choice(listOf(15, 25, 50, 90), minutes, { "$it min" }) { minutes = it }
     }

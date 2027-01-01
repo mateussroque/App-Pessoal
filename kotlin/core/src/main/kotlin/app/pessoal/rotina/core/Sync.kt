@@ -27,6 +27,7 @@ private fun AppData.parts(days: Map<DayKey, DayLog> = this.days): Map<String, An
     blocks.forEach { put("bloco:${it.id.key}", it) }
     tasks.forEach { put("tarefa:${it.id.key}", it) }
     activities.forEach { put("atividade:${it.id}", it) }
+    goals.forEach { (id, v) -> put("objetivo:$id", v) }
     days.forEach { (day, log) ->
         // A ordem do plano não importa: sem isto, dois aparelhos ficariam trocando a mesma lista.
         put("dia:$day:plano", log.plannedIDs.toSet() to log.waterGoalMl)
@@ -85,6 +86,7 @@ private fun build(parts: Map<String, Any>, mine: AppData): AppData {
         blocks = list<RoutineBlock>("bloco").sortedWith(compareBy({ blockOrder[it.id] ?: Int.MAX_VALUE }, { DayClock.order(it.startMinute) }, { it.id.key })),
         tasks = list<WorkTask>("tarefa").sortedWith(compareBy({ taskOrder[it.id] ?: Int.MAX_VALUE }, { it.createdAt }, { it.id.key })),
         activities = list<Category>("atividade").sortedWith(compareBy({ activityOrder[it.id] ?: Int.MAX_VALUE }, { it.id })),
+        goals = parts.filterKeys { it.startsWith("objetivo:") }.map { (k, v) -> k.removePrefix("objetivo:") to v as Int }.toMap(),
         days = days.mapValues { (_, d) -> d.copy(water = d.water.sortedBy { it.at }, sessions = d.sessions.sortedBy { it.at }) },
     )
 }

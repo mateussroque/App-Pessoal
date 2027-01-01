@@ -29,6 +29,9 @@ private struct FocusSetup: View {
                 }
                 .pickerStyle(.menu)
             }
+            if let goal = store.data.goals[category.id] {
+                Text("\(goalText(store.data.weekMinutes(category, Date(), store.clock), goal)) nesta semana").font(.subheadline).foregroundStyle(.secondary)
+            }
             Picker("Duração", selection: $minutes) {
                 ForEach(Array(stride(from: 5, through: 180, by: 5)), id: \.self) { Text("\($0) min").tag($0) }
             }

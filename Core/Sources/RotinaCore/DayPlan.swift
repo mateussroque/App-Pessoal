@@ -6,6 +6,12 @@ public func durationText(_ m: Int) -> String {
     return m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
 }
 
+/// "3 h de 10 h"; sem objetivo, só "3 h".
+public func goalText(_ minutes: Int, _ goal: Int) -> String { goal > 0 ? "\(durationText(minutes)) de \(durationText(goal))" : durationText(minutes) }
+
+/// Objetivos por semana oferecidos, em minutos.
+public let goalOptions = [1, 2, 3, 4, 5, 7, 10, 15, 20, 30, 40].map { $0 * 60 }
+
 /// O dia em ordem, com os espaços livres e o que acontece dentro de outra coisa.
 public enum DaySlot: Equatable, Sendable {
     /// `during`: o que já estava acontecendo quando este começa ("Trabalho", no caso do almoço).

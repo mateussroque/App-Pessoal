@@ -277,9 +277,9 @@ class FlowTest {
             // Rever a rotina: tirar uma atividade não mexe nas outras
             text("Resumo").tap()
             val before = data
-            text("Rever minha rotina").performScrollTo().tap()
+            text("Mão que uso").performScrollTo(); text("Rever minha rotina").tap()
             button("Fechar").tap()
-            text("Rever minha rotina").performScrollTo().tap()
+            text("Mão que uso").performScrollTo(); text("Rever minha rotina").tap()
             text("Pet").performScrollTo().tap()
             text("Continuar").tap()
             text("Continuar").tap()

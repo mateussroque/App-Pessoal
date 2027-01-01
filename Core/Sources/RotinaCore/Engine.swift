@@ -305,6 +305,7 @@ public extension AppData {
     mutating func deleteActivity(_ id: String) {
         activities.removeAll { $0.id == id }
         quiet[id] = nil
+        goals[id] = nil
     }
 
     // MARK: Silêncio
@@ -346,6 +347,14 @@ public extension AppData {
                 .filter { $0.category.id == category.id }.reduce(0) { $0 + $1.minutes }
         }
     }
+
+    /// Foco desde segunda-feira: é o que conta para o objetivo da semana.
+    func weekMinutes(_ category: Category, _ now: Date, _ clock: DayClock) -> Int {
+        minutes(category, lastDays: (clock.weekday(clock.key(for: now)) + 5) % 7 + 1, now, clock)
+    }
+
+    /// Zero tira o objetivo.
+    mutating func setGoal(_ minutes: Int, for category: Category) { goals[category.id] = minutes > 0 ? minutes : nil }
 }
 
 public enum Starter {

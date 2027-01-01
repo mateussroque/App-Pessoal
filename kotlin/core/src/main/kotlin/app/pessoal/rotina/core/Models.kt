@@ -202,4 +202,6 @@ data class AppData(
     val activities: List<Category> = emptyList(),
     /** Atividades que silenciam o aparelho enquanto o timer corre (id da atividade → regra). */
     val quiet: Map<String, QuietRule> = emptyMap(),
+    /** Minutos de foco que a pessoa quer por semana em cada atividade (id da atividade → minutos). */
+    val goals: Map<String, Int> = emptyMap(),
 )

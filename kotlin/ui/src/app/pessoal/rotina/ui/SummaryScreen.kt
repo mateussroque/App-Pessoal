@@ -39,7 +39,10 @@ import app.pessoal.rotina.core.GOOD_DAY
 import app.pessoal.rotina.core.Settings
 import app.pessoal.rotina.core.litros
 import app.pessoal.rotina.core.log
-import app.pessoal.rotina.core.minutes
+import app.pessoal.rotina.core.goalOptions
+import app.pessoal.rotina.core.goalText
+import app.pessoal.rotina.core.setGoal
+import app.pessoal.rotina.core.weekMinutes
 import app.pessoal.rotina.core.score
 import app.pessoal.rotina.core.streak
 import app.pessoal.rotina.core.toJson
@@ -55,17 +58,12 @@ fun SummaryScreen(inner: PaddingValues) {
     Page("Resumo", inner) {
         Week()
         Section { NavCell(Icons.Rhythm, "Ver as últimas 4 semanas", null, 0, 1) { router.sheet = Sheet.Settings(SettingsPage.MONTH) } }
-        Section("Tempo de foco na semana") {
-            val now = Instant.now()
-            // As de fábrica sempre; as criadas, quando já têm tempo.
-            val shown = listOf(Category.ESTUDO, Category.TREINO, Category.TRABALHO) + store.data.activities.filter { store.data.minutes(it, 7, now, store.clock) > 0 }
-            shown.forEachIndexed { i, c ->
-                Cell(i, shown.size) {
-                    CategoryIcon(c)
-                    Text(c.label, Modifier.weight(1f), style = type.titleMedium)
-                    Text(durationText(store.data.minutes(c, 7, now, store.clock)), style = type.bodyLarge, color = colors.onSurfaceVariant)
-                }
-            }
+        Section("Foco nesta semana", footer = "Toque em uma atividade para escolher um objetivo. A semana vai de segunda a domingo.") {
+            val now = store.time()
+            // As de fábrica sempre; as criadas, quando já têm tempo ou objetivo.
+            val shown = listOf(Category.ESTUDO, Category.TREINO, Category.TRABALHO) +
+                store.data.activities.filter { it.id in store.data.goals || store.data.weekMinutes(it, now, store.clock) > 0 }
+            shown.forEachIndexed { i, c -> GoalCell(c, store.data.weekMinutes(c, now, store.clock), i, shown.size) }
         }
         var activities by remember { mutableStateOf(false) }
         if (activities) ActivitiesDialog(null, onDismiss = { activities = false })
@@ -89,6 +87,27 @@ fun SummaryScreen(inner: PaddingValues) {
             }
         }
     }
+}
+
+@Composable
+private fun GoalCell(c: Category, minutes: Int, index: Int, count: Int) {
+    val store = LocalStore.current
+    val goal = store.data.goals[c.id] ?: 0
+    var choosing by remember { mutableStateOf(false) }
+    Cell(index, count, onClick = { choosing = true }, clickLabel = "Escolher um objetivo") {
+        CategoryIcon(c)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(c.label, Modifier.weight(1f), style = type.titleMedium)
+                if (goal in 1..minutes) Icon(Icons.CheckCircle, "Objetivo cumprido", Modifier.size(20.dp), tint = accents.good)
+                Text(goalText(minutes, goal), style = type.bodyLarge.tabular(), color = colors.onSurfaceVariant)
+            }
+            if (goal > 0) ProgressLine(minutes.toFloat() / goal, accents.of(c))
+        }
+    }
+    if (choosing) OptionsDialog("${c.label}: objetivo por semana", null,
+        (goalOptions + goal).filter { it > 0 }.distinct().sorted().map { m -> durationText(m) to { store.apply { _, _ -> setGoal(m, c) } } } +
+            if (goal > 0) listOf("Sem objetivo" to { store.apply { _, _ -> setGoal(0, c) } }) else emptyList()) { choosing = false }
 }
 
 @Composable

@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -125,9 +126,7 @@ fun MonthPage() {
                         Text(r.block.title, Modifier.weight(1f), style = type.titleMedium)
                         Text("${r.done} de ${r.planned}", style = type.bodyLarge.tabular(), color = colors.onSurfaceVariant)
                     }
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(accents.of(r.block.category).copy(alpha = .2f))) {
-                        Box(Modifier.fillMaxWidth(r.done.toFloat() / r.planned).height(6.dp).clip(CircleShape).background(accents.of(r.block.category)))
-                    }
+                    ProgressLine(r.done.toFloat() / r.planned, accents.of(r.block.category))
                     r.usual?.let { usual ->
                         Text("Marcado às ${hhmm(r.block.startMinute)}, você costuma começar às ${hhmm(usual)}", style = type.bodyMedium, color = colors.tertiary)
                         // Aceita a hora de sempre, em todos os dias do bloco.
@@ -156,4 +155,10 @@ fun MonthPage() {
         }
         if (notes.size > shown) Cell(count - 1, count, onClick = { shown += 30 }) { Text("Mostrar mais", style = type.bodyLarge, color = colors.primary) }
     }
+}
+
+/** Quanto já foi, em uma linha fina. */
+@Composable
+internal fun ProgressLine(value: Float, color: Color) = Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(color.copy(alpha = .2f))) {
+    Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(6.dp).clip(CircleShape).background(color))
 }

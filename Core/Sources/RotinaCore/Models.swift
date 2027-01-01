@@ -268,6 +268,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var activities: [Category] = []
     /// Atividades que silenciam o aparelho enquanto o timer corre (id da atividade → regra).
     public var quiet: [String: QuietRule] = [:]
+    /// Minutos de foco que a pessoa quer por semana em cada atividade (id da atividade → minutos).
+    public var goals: [String: Int] = [:]
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -281,5 +283,6 @@ public struct AppData: Codable, Equatable, Sendable {
         session = try c.decodeIfPresent(ActiveSession.self, forKey: .session)
         activities = try c.decodeIfPresent([Category].self, forKey: .activities) ?? []
         quiet = try c.decodeIfPresent([String: QuietRule].self, forKey: .quiet) ?? [:]
+        goals = try c.decodeIfPresent([String: Int].self, forKey: .goals) ?? [:]
     }
 }

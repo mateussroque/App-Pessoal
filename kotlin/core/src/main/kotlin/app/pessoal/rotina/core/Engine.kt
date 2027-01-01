@@ -258,7 +258,7 @@ fun AppData.saveActivity(a: Category): AppData = if (a.isBuiltIn) this else copy
 )
 
 /** Sai da lista de escolha. Os blocos que a usam continuam como estão. */
-fun AppData.deleteActivity(id: String): AppData = copy(activities = activities.filter { it.id != id }, quiet = quiet - id)
+fun AppData.deleteActivity(id: String): AppData = copy(activities = activities.filter { it.id != id }, quiet = quiet - id, goals = goals - id)
 
 // endregion
 // region Silêncio
@@ -301,6 +301,12 @@ fun AppData.minutes(category: Category, lastDays: Int, now: Instant, clock: DayC
         log(clock.adding(-i, today)).sessions.filter { it.category.id == category.id }.sumOf { it.minutes }
     }
 }
+
+/** Foco desde segunda-feira: é o que conta para o objetivo da semana. */
+fun AppData.weekMinutes(category: Category, now: Instant, clock: DayClock): Int = minutes(category, (clock.weekday(clock.key(now)) + 5) % 7 + 1, now, clock)
+
+/** Zero tira o objetivo. */
+fun AppData.setGoal(minutes: Int, category: Category): AppData = copy(goals = if (minutes > 0) goals + (category.id to minutes) else goals - category.id)
 
 // endregion
 

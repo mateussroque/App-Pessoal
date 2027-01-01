@@ -28,6 +28,23 @@ class HistoricoTest {
         assertEquals(1.0, d.setStatus(run.id, BlockStatus.DONE, day).score(day))
     }
 
+    @Test fun `objetivo da semana`() {
+        // 2026-12-28 é segunda.
+        fun AppData.study(offset: Int, minutes: Int) = clock.adding(offset, day).let { key ->
+            copy(days = days + (key to log(key).let { it.copy(sessions = it.sessions + SessionRecord("Estudo", Category.ESTUDO, minutes, clock.date(key, 600))) }))
+        }
+        var d = AppData().study(-1, 100).study(0, 30).study(2, 45).study(2, 15)
+        assertEquals(listOf(100, 30, 90, 90, 0), listOf(-1, 0, 2, 6, 7).map { d.weekMinutes(Category.ESTUDO, clock.date(clock.adding(it, day), 720), clock) }, "de segunda a domingo")
+        d = d.setGoal(600, Category.ESTUDO)
+        assertEquals(mapOf("estudo" to 600), appDataFromJson(d.toJson()).goals)
+        fun SyncFile.change(new: AppData, hour: Int) = copy(data = new, marks = mark(data, new, marks, device, clock.date(day, hour * 60)))
+        val phone = SyncFile("FONE", "", AppData()).change(d, 10)
+        var pc = merge(SyncFile("PC", "", AppData()), phone)
+        assertEquals(mapOf("estudo" to 600), pc.data.goals)
+        pc = pc.change(pc.data.setGoal(0, Category.ESTUDO), 11)
+        assertEquals(emptyMap(), merge(phone, pc).data.goals)
+    }
+
     @Test fun `nota do dia`() {
         val next = clock.adding(1, day)
         assertTrue(AppData().setNote("  ", day).days.isEmpty(), "sem texto, nada a guardar")

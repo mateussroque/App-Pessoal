@@ -54,6 +54,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 **Progresso**
 - Cada bloco vale 1 ponto e a água vale 1, proporcional à meta.
 - Refeição fora do plano vale meio ponto. Pulado vale zero.
+- **Objetivo da semana:** em Resumo › Foco nesta semana, toque na atividade e escolha quantas horas quer fazer. Conta o tempo do timer, de segunda a domingo. Não muda os pontos do dia.
 - Dia bom é 70% ou mais. A sequência conta dias bons seguidos, e o dia de hoje não a quebra antes de acabar.
 
 **Sessões**
