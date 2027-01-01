@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
             if (prumo.store.data.onboarded && !prumo.router.editing) { prumo.router.cover = null; prumo.router.sheet = Sheet.Settings(SettingsPage.QUIET) }
             return
         }
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_PROCESS_TEXT) return shared(intent)
         val path = intent.data?.takeIf { it.scheme == "prumo" }?.pathSegments ?: return
         if (flags(intent) || !prumo.store.data.onboarded) return
         val router = prumo.router
@@ -136,6 +137,20 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
             "nova-tarefa" -> { router.tab = Tab.TASKS; router.sheet = Sheet.NewTask }
             "bloco" -> if (path[1] == store.today) router.sheet = Sheet.Block(UUID.fromString(path[2]), path[1])
         }
+    }
+
+    /** Texto vindo de outro app: abre a tarefa nova já escrita, para a pessoa conferir e adicionar. */
+    private fun shared(intent: Intent) {
+        val router = prumo.router
+        if (flags(intent) || !prumo.store.data.onboarded) return
+        if (router.editing) return router.say("Salve ou feche a edição e compartilhe de novo.")
+        val text = (intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString().orEmpty()
+        val draft = taskText(intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty(), text)
+        if (draft.isEmpty()) return
+        router.cover = null
+        router.tab = Tab.TASKS
+        router.draft = draft
+        router.sheet = Sheet.NewTask
     }
 
     /** Reaberto pela lista de apps recentes: o pedido antigo não vale mais. */
@@ -195,4 +210,14 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
     }
 
     // endregion
+}
+
+private val bullet = Regex("^(?:[-*•–]|\\d{1,2}[.)]|\\[[ xX]?])\\s+")
+
+/** Uma linha só, como o campo pede. Uma lista curta, uma coisa por linha, vira "título: item, item". */
+internal fun taskText(subject: String, text: String): String {
+    val lines = (if (subject.isNotBlank() && !text.startsWith(subject)) "$subject\n$text" else text)
+        .lines().map { it.trim().replace(bullet, "") }.filter { it.isNotEmpty() }
+    val list = lines.size >= 3 && lines.all { it.length <= 60 && "://" !in it }
+    return (if (list) lines[0].trimEnd(':') + ": " + lines.drop(1).joinToString(", ") else lines.joinToString(" ")).take(500)
 }

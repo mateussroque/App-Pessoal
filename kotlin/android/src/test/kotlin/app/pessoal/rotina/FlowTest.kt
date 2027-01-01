@@ -234,6 +234,19 @@ class FlowTest {
         }
     }
 
+    @Test fun `texto de outro app vira tarefa`() {
+        app.store.apply { _, _ -> AppData(onboarded = true) }
+        val send = Intent(Intent.ACTION_SEND, null, app, MainActivity::class.java).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Mercado:\n- leite\n- pão\n- ovos\n")
+        ActivityScenario.launch<MainActivity>(send).use {
+            text("3 itens").assertIsDisplayed()
+            shot("compartilhar")
+            text("Adicionar").tap()
+            assertEquals("Mercado" to listOf("Leite", "Pão", "Ovos"), data.tasks.single().let { t -> t.title to t.items!!.map { it.text } })
+        }
+        assertEquals("Artigo https://exemplo.com/a", taskText("Artigo", "https://exemplo.com/a"))
+        assertEquals("Ligar para o banco amanhã", taskText("", "Ligar para\n o banco amanhã"))
+    }
+
     @Test fun `primeiro dia de uso`() = afternoon {
         shadowOf(app as Application).grantPermissions("android.permission.POST_NOTIFICATIONS")
         shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(true)

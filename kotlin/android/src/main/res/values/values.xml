@@ -8,6 +8,7 @@
     <string name="widget_tasks_about">Conclua em um toque</string>
     <string name="widget_week">Minha semana</string>
     <string name="widget_week_about">Os últimos 7 dias e os objetivos de foco</string>
+    <string name="share_task">Criar tarefa no Prumo</string>
     <string name="tile_water">Beber água</string>
     <string name="tile_timer">Timer do Prumo</string>
     <string name="shortcut_water">Registrar água</string>

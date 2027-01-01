@@ -25,7 +25,7 @@ private class News(val icon: ImageVector, val color: Color, val title: String, v
 fun NewsPage() {
     val host = LocalHost.current
     val router = LocalRouter.current
-    val items = listOf(
+    val items = listOfNotNull(
         News(Icons.Tasks, colors.primary, "Tarefas com itens", "Escreva “Mercado: leite, pão e ovos” e marque um por um. Cada tarefa também tem anotações e o próprio timer."),
         News(Icons.Pause, colors.secondary, "Foco em rodadas", "Quando o tempo acabar, toque em Pausa: 5 min de descanso e mais uma rodada igual."),
         News(Icons.Event, accents.streak, "Feriados", "O aviso chega na véspera. Em Hoje, um toque tira o trabalho do dia."),
@@ -33,6 +33,7 @@ fun NewsPage() {
         News(Icons.Edit, colors.tertiary, "Nota do dia", "À noite, em Hoje, conte como foi. As notas ficam em Resumo, nas últimas 4 semanas."),
         if (host.shortcuts.isNotEmpty()) News(Icons.Add, accents.water, "De qualquer programa", "Ligue em Resumo › No computador: Ctrl + Alt + P abre uma tarefa nova. Com o app fechado, o timer fica numa janelinha.")
         else News(Icons.Drop, accents.water, "Configurações rápidas", "Água e timer sem abrir o app. Puxe a tela para baixo, toque em editar e adicione os botões do Prumo."),
+        if (host.shortcuts.isEmpty()) News(Icons.Add, colors.primary, "Tarefa de qualquer app", "Selecione um texto ou toque em Compartilhar e escolha Criar tarefa no Prumo.") else null,
     )
     SheetTitle("Novidades")
     Column(Modifier.padding(horizontal = 4.dp, vertical = 24.dp), Arrangement.spacedBy(24.dp)) {
