@@ -32,6 +32,7 @@ private fun AppData.parts(days: Map<DayKey, DayLog> = this.days): Map<String, An
         // A ordem do plano não importa: sem isto, dois aparelhos ficariam trocando a mesma lista.
         put("dia:$day:plano", log.plannedIDs.toSet() to log.waterGoalMl)
         if (log.off) put("dia:$day:folga", true)
+        log.removed.forEach { put("dia:$day:fora:${it.key}", true) }
         if (log.note.isNotEmpty()) put("dia:$day:nota", log.note)
         log.status.forEach { put("dia:$day:feito:${it.key.key}", it.value) }
         log.stepsDone.forEach { put("dia:$day:passos:${it.key.key}", it.value) }
@@ -65,6 +66,7 @@ private fun build(parts: Map<String, Any>, mine: AppData): AppData {
                 log.copy(plannedIDs = ids.sortedWith(compareBy({ order[it] ?: Int.MAX_VALUE }, { it.key })), waterGoalMl = goal)
             }
             "folga" -> log.copy(off = true)
+            "fora" -> log.copy(removed = log.removed + id())
             "nota" -> log.copy(note = value as String)
             "feito" -> log.copy(status = log.status + (id() to value as BlockStatus))
             "passos" -> log.copy(stepsDone = log.stepsDone + (id() to value as Set<Int>))

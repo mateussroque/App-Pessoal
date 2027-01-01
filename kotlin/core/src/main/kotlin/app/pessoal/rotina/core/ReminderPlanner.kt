@@ -96,7 +96,7 @@ object ReminderPlanner {
         val first = blocks.firstOrNull()?.let { "Primeiro: ${it.title}, ${hhmm(it.startMinute)}." } ?: "Dia livre."
         val out = mutableListOf(PlannedNotification(PlannedNotification.Kind.MORNING,
             clock.date(key, data.settings.wakeMinute), "Bom dia! Seu dia está pronto",
-            (if (blocks.isEmpty() && tasks == 0) "" else amount(blocks.size, tasks) + ". ") + first + lastWeek(data, clock, key, isToday), null, key))
+            (if (blocks.isEmpty() && tasks == 0) "" else amount(blocks.size, tasks) + ". ") + first + holiday(key)?.let { " Hoje é feriado: $it." }.orEmpty() + lastWeek(data, clock, key, isToday), null, key))
         val pending = blocks.count { data.status(it.id, key) == null }
         if (!isToday || pending > 0 || tasks > 0) {
             val body = (if (isToday) "Ainda em aberto: ${amount(pending, tasks)}." else "Marque o que ficou em aberto.") + tomorrow(data, clock, key)
@@ -129,7 +129,8 @@ object ReminderPlanner {
     private fun tomorrow(data: AppData, clock: DayClock, key: DayKey): String {
         val next = clock.adding(1, key)
         if (data.log(next).off) return " Amanhã é folga."
-        return data.blocksOn(next, clock).firstOrNull()?.let { " Amanhã começa às ${hhmm(it.startMinute)}: ${it.title}." }.orEmpty()
+        return holiday(next)?.let { " Amanhã é feriado: $it." }.orEmpty() +
+            data.blocksOn(next, clock).firstOrNull()?.let { " Amanhã começa às ${hhmm(it.startMinute)}: ${it.title}." }.orEmpty()
     }
 
     /** O intervalo conta a partir do último copo; bater a meta silencia o resto do dia. */

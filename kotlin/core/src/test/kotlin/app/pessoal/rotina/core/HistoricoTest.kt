@@ -64,6 +64,30 @@ class HistoricoTest {
         assertEquals(listOf("1 de 1", "0 de 1"), d.tasks.map { it.itemsText }, "a próxima vez começa do zero")
     }
 
+    @Test fun `feriado sem trabalho`() {
+        assertEquals(listOf("Carnaval", "Carnaval", "Sexta-feira Santa", "Corpus Christi", "Carnaval", "Sexta-feira Santa", "Corpus Christi", "Natal", null),
+            listOf("2026-02-16", "2026-02-17", "2026-04-03", "2026-06-04", "2027-02-09", "2027-03-26", "2027-05-27", "2026-12-25", "2026-12-24").map(::holiday))
+        val all = (1..7).toSet()
+        val work = RoutineBlock(title = "Trabalho", category = Category.TRABALHO, startMinute = 540, durationMinutes = 480, weekdays = all)
+        val gym = RoutineBlock(title = "Treino", category = Category.TREINO, startMinute = 1100, durationMinutes = 60, weekdays = all)
+        val eve = "2026-12-24"; val xmas = "2026-12-25"
+        val before = AppData(onboarded = true, blocks = listOf(work, gym))
+        fun AppData.said(kind: PlannedNotification.Kind, day: DayKey) = ReminderPlanner.plan(this, clock, clock.date(eve, 300)).firstOrNull { it.kind == kind && it.day == day }?.body
+        assertEquals(null, before.holidayOffer(eve, clock))
+        assertEquals(HolidayOffer("Natal", listOf(work.id), false), before.holidayOffer(xmas, clock))
+        assertEquals("Ainda em aberto: 2 blocos. Amanhã é feriado: Natal. Amanhã começa às 09:00: Trabalho.", before.said(PlannedNotification.Kind.EVENING, eve))
+        val d = before.setRemoved(listOf(work.id), true, xmas)
+        assertEquals(listOf("Treino"), d.blocksOn(xmas, clock).map { it.title })
+        assertEquals(2, d.blocksOn(eve, clock).size, "a rotina da semana não muda")
+        assertEquals(true, d.holidayOffer(xmas, clock)?.removed)
+        assertEquals("1 bloco. Primeiro: Treino, 18:20. Hoje é feriado: Natal.", d.said(PlannedNotification.Kind.MORNING, xmas))
+        assertEquals(d, appDataFromJson(d.toJson()))
+        val pc = SyncFile("PC", "", before)
+        val phone = SyncFile("FONE", "", d, mark(before, d, emptyMap(), "FONE", clock.date(eve, 1200)))
+        assertEquals(setOf(work.id), merge(pc, phone).data.log(xmas).removed)
+        assertEquals(2, d.setRemoved(listOf(work.id), false, xmas).blocksOn(xmas, clock).size)
+    }
+
     @Test fun `nota do dia`() {
         val next = clock.adding(1, day)
         assertTrue(AppData().setNote("  ", day).days.isEmpty(), "sem texto, nada a guardar")

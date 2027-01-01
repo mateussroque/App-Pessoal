@@ -39,6 +39,38 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(d.score(day), 1)
     }
 
+    func testHolidayWithoutWork() throws {
+        XCTAssertEqual(["2026-02-16", "2026-02-17", "2026-04-03", "2026-06-04", "2027-02-09", "2027-03-26", "2027-05-27", "2026-12-25", "2026-12-24"].map { holiday($0, clock) },
+                       ["Carnaval", "Carnaval", "Sexta-feira Santa", "Corpus Christi", "Carnaval", "Sexta-feira Santa", "Corpus Christi", "Natal", nil])
+        let all: Set<Int> = [1, 2, 3, 4, 5, 6, 7]
+        let work = RoutineBlock(title: "Trabalho", category: .trabalho, weekdays: all, startMinute: 540, durationMinutes: 480)
+        let gym = RoutineBlock(title: "Treino", category: .treino, weekdays: all, startMinute: 1100, durationMinutes: 60)
+        let eve = "2026-12-24", xmas = "2026-12-25"
+        var d = AppData()
+        d.onboarded = true
+        d.blocks = [work, gym]
+        func said(_ kind: PlannedNotification.Kind, _ day: DayKey) -> String? { ReminderPlanner.plan(d, clock, now: clock.date(eve, minute: 300)).first { $0.kind == kind && $0.day == day }?.body }
+        XCTAssertNil(d.holidayOffer(on: eve, clock))
+        XCTAssertEqual(d.holidayOffer(on: xmas, clock), HolidayOffer(name: "Natal", blocks: [work.id], removed: false))
+        XCTAssertEqual(said(.evening, eve), "Ainda em aberto: 2 blocos. Amanhã é feriado: Natal. Amanhã começa às 09:00: Trabalho.")
+        let before = d
+        d.setRemoved([work.id], true, on: xmas)
+        XCTAssertEqual(d.blocks(on: xmas, clock).map(\.title), ["Treino"])
+        XCTAssertEqual(d.blocks(on: eve, clock).count, 2, "a rotina da semana não muda")
+        XCTAssertEqual(d.holidayOffer(on: xmas, clock)?.removed, true)
+        XCTAssertEqual(said(.morning, xmas), "1 bloco. Primeiro: Treino, 18:20. Hoje é feriado: Natal.")
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d)), d)
+        var phone = SyncFile(device: "FONE", name: "", data: before)
+        let pc = phone
+        phone.change(to: d, clock.date(eve, minute: 1200))
+        var other = pc
+        other.merge(phone)
+        XCTAssertEqual(other.data.log(xmas).removed, [work.id])
+        XCTAssertFalse(other.data.log(xmas).off)
+        d.setRemoved([work.id], false, on: xmas)
+        XCTAssertEqual(d.blocks(on: xmas, clock).count, 2)
+    }
+
     func testWeeklyGoal() throws {
         // 2026-12-28 é segunda.
         var d = AppData()

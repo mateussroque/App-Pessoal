@@ -18,7 +18,7 @@ fun AppData.blocksOn(key: DayKey, clock: DayClock): List<RoutineBlock> {
     return blocks
         .map { b -> log?.moves?.get(b.id)?.let { b.copy(startMinute = it) } ?: b }
         .filter { b ->
-            b.isActive && weekday in b.weekdays &&
+            b.isActive && weekday in b.weekdays && log?.removed?.contains(b.id) != true &&
                 (b.createdAt == null || clock.date(key, b.startMinute).plusMinutes(b.durationMinutes) > b.createdAt)
         }
         // No mesmo horário, o mais curto por último: é ele que ganha o destaque (o café, não o expediente).

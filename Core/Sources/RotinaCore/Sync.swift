@@ -144,6 +144,7 @@ private extension AppData {
             // A ordem do plano não importa: sem isto, dois aparelhos ficariam trocando a mesma lista.
             out[p + "plano"] = .plan(Set(log.plannedIDs), log.waterGoalMl)
             if log.off { out[p + "folga"] = .yes }
+            for id in log.removed { out[p + "fora:\(id.uuidString)"] = .yes }
             if !log.note.isEmpty { out[p + "nota"] = .text(log.note) }
             for (id, v) in log.status { out[p + "feito:\(id.uuidString)"] = .status(v) }
             for (id, v) in log.stepsDone { out[p + "passos:\(id.uuidString)"] = .steps(v) }
@@ -182,7 +183,7 @@ private extension AppData {
                 let order = Self.order(mine.days[path[1]]?.plannedIDs ?? [])
                 log.plannedIDs = ids.sorted { (order[$0] ?? .max, $0.uuidString) < (order[$1] ?? .max, $1.uuidString) }
                 log.waterGoalMl = goal
-            case .yes: log.off = true
+            case .yes: if path[2] == "folga" { log.off = true } else if path[2] == "fora", let id { log.removed.insert(id) }
             case .text(let v): log.note = v
             case .status(let v): if let id { log.status[id] = v }
             case .steps(let v): if let id { log.stepsDone[id] = v }

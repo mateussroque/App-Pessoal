@@ -31,8 +31,12 @@ import androidx.compose.ui.unit.dp
 import app.pessoal.rotina.core.APP_NAME
 import app.pessoal.rotina.core.BlockStatus
 import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.blocksOn
+import app.pessoal.rotina.core.HolidayOffer
+import app.pessoal.rotina.core.holidayOffer
+import app.pessoal.rotina.core.setRemoved
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.litros
 import app.pessoal.rotina.core.log
@@ -121,6 +125,7 @@ fun TodayScreen(inner: PaddingValues) {
     Page(null, inner) {
         Header(now, groups.missed.size + overdue, blocks)
         Notices()
+        data.holidayOffer(today, clock)?.let { Section { HolidayCell(it, today) } }
         list("Agora", groups.current)
         if (groups.missed.isNotEmpty()) {
             val fits = data.fitMissed(now, clock, events.filter { !it.allDay }.mapNotNull { clock.busy(it.start, it.end, today) })
@@ -271,16 +276,35 @@ private fun Tomorrow() {
     val day = store.clock.adding(1, store.today)
     val blocks = store.data.blocksOn(day, store.clock).filter { store.data.status(it.id, day) == null }
     val tasks = store.data.tasks.filter { it.doneAt == null && it.dueDay == day }.sortedWith(taskOrder)
-    val count = blocks.size + tasks.size
+    val offer = store.data.holidayOffer(day, store.clock)
+    val first = if (offer == null) 0 else 1
+    val count = first + blocks.size + tasks.size
     if (count > 0) Section("Amanhã") {
+        if (offer != null) HolidayCell(offer, day, count)
         blocks.forEachIndexed { i, b ->
-            Cell(i, count, onClick = { router.sheet = Sheet.Block(b.id, day) }) {
+            Cell(first + i, count, onClick = { router.sheet = Sheet.Block(b.id, day) }) {
                 CategoryIcon(b.category)
                 Text(b.title, Modifier.weight(1f), style = type.titleMedium)
                 Text(hhmm(b.startMinute), style = type.bodyLarge, color = colors.onSurfaceVariant)
             }
         }
-        tasks.forEachIndexed { i, t -> TaskRow(t, blocks.size + i, count, showsDay = false) }
+        tasks.forEachIndexed { i, t -> TaskRow(t, first + blocks.size + i, count, showsDay = false) }
+    }
+}
+
+/** No feriado, um toque tira o trabalho daquele dia. */
+@Composable
+private fun HolidayCell(offer: HolidayOffer, day: DayKey, count: Int = 1) {
+    val store = LocalStore.current
+    val router = LocalRouter.current
+    val whose = if (day == store.today) "de hoje" else "de amanhã"
+    fun set(out: Boolean) = store.apply { _, _ -> setRemoved(offer.blocks, out, day) }
+    Cell(0, count, onClick = {
+        set(!offer.removed)
+        router.say(if (offer.removed) "O trabalho voltou." else "Trabalho $whose retirado.") { set(offer.removed) }
+    }) {
+        Icon(if (offer.removed) Icons.Undo else Icons.Event, null, tint = colors.primary)
+        Text(if (offer.removed) "Voltar com o trabalho $whose" else "${offer.name}: tirar o trabalho $whose", style = type.bodyLarge)
     }
 }
 

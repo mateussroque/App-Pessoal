@@ -16,6 +16,10 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -32,6 +36,7 @@ import androidx.compose.ui.test.hasContentDescription
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.QuietRule
 import app.pessoal.rotina.core.WorkTask
+import app.pessoal.rotina.core.holiday
 import app.pessoal.rotina.core.itemsText
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.setLoad
@@ -140,6 +145,21 @@ class FlowTest {
             text("Desfazer").tap()
             assertEquals(listOf(600, null), data.tasks.map { it.dueMinute })
             text("Atrasadas").assertIsDisplayed()
+        }
+    }
+
+    /** Só existe o que tocar quando hoje ou amanhã é feriado; a regra é testada no núcleo. */
+    @Test fun `feriado sem trabalho`() = afternoon {
+        val work = RoutineBlock(title = "Expediente", category = Category.TRABALHO, startMinute = 23 * 60, durationMinutes = 30)
+        app.store.apply { _, _ -> AppData(onboarded = true, blocks = listOf(work)) }
+        val name = holiday(app.store.today)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            if (name == null) { ui.onNodeWithText("tirar o trabalho de hoje", substring = true).assertDoesNotExist(); return@use }
+            text("$name: tirar o trabalho de hoje").tap()
+            assertEquals(setOf(work.id), data.log(app.store.today).removed)
+            shot("feriado")
+            text("Desfazer").tap()
+            assertEquals(emptySet<Any>(), data.log(app.store.today).removed)
         }
     }
 
@@ -271,7 +291,9 @@ class FlowTest {
 
             // Foco livre: pausar, continuar e concluir
             text("Hoje").tap()
-            ui.onAllNodesWithText("Foco livre")[0].performScrollTo().tap()
+            // Até o fim da tela: o botão pode estar atrás da barra, conforme o que o dia mostra (um feriado, por exemplo).
+            repeat(3) { ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Tirar folga"))).performTouchInput { swipeUp(centerY, top + 1) }; ui.waitForIdle() }
+            ui.onAllNodesWithText("Foco livre")[0].tap()
             text("50 min").tap()
             text("Iniciar").tap()
             assertEquals(3000.0, data.session!!.plannedSeconds, 0.0)

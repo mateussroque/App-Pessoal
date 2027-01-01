@@ -20,6 +20,7 @@ struct TodayView: View {
                 List {
                     Section { header(now, missed: groups.missed.count + overdue) }
                     notices
+                    if let offer = store.data.holidayOffer(on: store.today, store.clock) { Section { holidayRow(offer, store.today) } }
                     section("Agora", groups.now)
                     missed(groups.missed, now)
                     section("A seguir", groups.next)
@@ -302,8 +303,10 @@ struct TodayView: View {
         let key = store.clock.adding(1, to: store.today)
         let list = store.data.blocks(on: key, store.clock).filter { store.data.status($0.id, on: key) == nil }
         let due = store.data.tasks.filter { $0.doneAt == nil && $0.dueDay == key }.sorted(by: AppData.taskOrder)
-        if !list.isEmpty || !due.isEmpty {
+        let offer = store.data.holidayOffer(on: key, store.clock)
+        if !list.isEmpty || !due.isEmpty || offer != nil {
             Section("Amanhã") {
+                if let offer { holidayRow(offer, key) }
                 ForEach(list) { b in
                     Button { router.sheet = .block(b.id, key) } label: {
                         HStack(spacing: 12) {
@@ -319,6 +322,17 @@ struct TodayView: View {
                 }
                 ForEach(due) { TaskRow(task: $0, showsDay: false) }
             }
+        }
+    }
+
+    /// No feriado, um toque tira o trabalho daquele dia.
+    private func holidayRow(_ offer: HolidayOffer, _ day: DayKey) -> some View {
+        let when = day == store.today ? "de hoje" : "de amanhã"
+        func set(_ out: Bool) { store.apply { d, _, _ in d.setRemoved(offer.blocks, out, on: day) } }
+        return Button(offer.removed ? "Voltar com o trabalho \(when)" : "\(offer.name): tirar o trabalho \(when)",
+                      systemImage: offer.removed ? "arrow.uturn.backward" : "party.popper") {
+            set(!offer.removed)
+            router.offerUndo(offer.removed ? "O trabalho voltou" : "Trabalho \(when) retirado") { set(offer.removed) }
         }
     }
 

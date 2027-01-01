@@ -47,6 +47,7 @@ Pesquisa feita em dezembro de 2026, por páginas da App Store e análises public
 11. **Objetivo de foco por semana,** um por atividade, e a nota do dia nas suas palavras.
 12. **Timer em uma tarefa,** com as anotações e os itens dela à vista.
 13. **Lista em uma frase:** "Mercado: leite, pão e ovos" vira uma tarefa com três itens para marcar.
+14. **Feriados:** o app avisa na véspera e tira o trabalho do dia com um toque.
 
 ## Outras fontes
 

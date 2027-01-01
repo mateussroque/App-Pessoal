@@ -122,6 +122,7 @@ public enum ReminderPlanner {
             .init(kind: .morning, date: clock.date(key, minute: data.settings.wakeMinute), title: "Bom dia! Seu dia está pronto",
                   body: (blocks.isEmpty && tasks == 0 ? "" : amount(blocks.count, tasks) + ". ")
                       + (blocks.first.map { "Primeiro: \($0.title), \(hhmm($0.startMinute))." } ?? "Dia livre.")
+                      + (holiday(key, clock).map { " Hoje é feriado: \($0)." } ?? "")
                       + lastWeek(data, clock, key, isToday: isToday),
                   target: nil, day: key),
         ]
@@ -163,7 +164,8 @@ public enum ReminderPlanner {
     private static func tomorrow(_ data: AppData, _ clock: DayClock, _ key: DayKey) -> String {
         let next = clock.adding(1, to: key)
         if data.log(next).off { return " Amanhã é folga." }
-        return data.blocks(on: next, clock).first.map { " Amanhã começa às \(hhmm($0.startMinute)): \($0.title)." } ?? ""
+        return (holiday(next, clock).map { " Amanhã é feriado: \($0)." } ?? "")
+            + (data.blocks(on: next, clock).first.map { " Amanhã começa às \(hhmm($0.startMinute)): \($0.title)." } ?? "")
     }
 
     /// O intervalo conta a partir do último copo; bater a meta silencia o resto do dia.

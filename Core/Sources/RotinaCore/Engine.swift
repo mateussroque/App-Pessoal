@@ -22,7 +22,7 @@ public extension AppData {
             b.startMinute = m
             return b
         }.filter { b in
-            guard b.isActive, b.weekdays.contains(wd) else { return false }
+            guard b.isActive, b.weekdays.contains(wd), log?.removed.contains(b.id) != true else { return false }
             guard let created = b.createdAt else { return true }
             return clock.date(key, minute: b.startMinute).addingTimeInterval(Double(b.durationMinutes) * 60) > created
         }

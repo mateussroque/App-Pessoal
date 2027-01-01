@@ -129,6 +129,8 @@ data class DayLog(
     val loads: Map<String, Int> = emptyMap(),
     /** O que a pessoa escreveu sobre o dia. Vazio = nada. */
     val note: String = "",
+    /** Blocos que não acontecem neste dia, como o trabalho no feriado. Não contam nem avisam. */
+    val removed: Set<UUID> = emptySet(),
 ) {
     val waterMl: Int get() = water.sumOf { it.ml }
 }

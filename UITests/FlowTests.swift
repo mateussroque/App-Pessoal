@@ -429,6 +429,16 @@ final class FlowTests: XCTestCase {
         app.launch()
         let snack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lanche'")).firstMatch
         XCTAssertTrue(snack.waitForExistence(timeout: 10))
+        // Só aparece em feriado; a regra é testada no Core.
+        let holiday = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'tirar o trabalho de hoje'")).firstMatch
+        if holiday.exists {
+            holiday.tap()
+            let back = app.buttons["Voltar com o trabalho de hoje"]
+            XCTAssertTrue(back.waitForExistence(timeout: 5))
+            shot("59-feriado")
+            back.tap()
+            XCTAssertTrue(holiday.waitForExistence(timeout: 5))
+        }
         snack.tap()
         XCTAssertTrue(app.buttons["+30 min"].waitForExistence(timeout: 5))
         sleep(1)
