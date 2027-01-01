@@ -44,6 +44,10 @@ targets:
         NSSpeechRecognitionUsageDescription: "Para transformar a sua fala em rotina, dentro do iPhone. A voz não sai dele."
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [rotina.refresh]
+        UIApplicationShortcutItems:
+          - { UIApplicationShortcutItemType: tarefa, UIApplicationShortcutItemTitle: Nova tarefa, UIApplicationShortcutItemIconSymbolName: plus.circle }
+          - { UIApplicationShortcutItemType: foco, UIApplicationShortcutItemTitle: Iniciar foco, UIApplicationShortcutItemIconSymbolName: timer }
+          - { UIApplicationShortcutItemType: agua, UIApplicationShortcutItemTitle: Beber água, UIApplicationShortcutItemIconSymbolName: drop.fill }
         CFBundleURLTypes:
           - CFBundleURLName: rotina
             CFBundleURLSchemes: [rotinapessoal]

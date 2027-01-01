@@ -535,6 +535,17 @@ final class FlowTests: XCTestCase {
         shot("52-marcado-pela-notificacao")
         let count = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1 de 1'")).firstMatch
         XCTAssertTrue(count.waitForExistence(timeout: 5), "marcar na notificação deveria valer no app")
+
+        // Segurar o ícone do app
+        XCUIDevice.shared.press(.home)
+        let icon = springboard.icons["Prumo"]
+        XCTAssertTrue(icon.waitForExistence(timeout: 5))
+        icon.press(forDuration: 1.5)
+        let add = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nova tarefa'")).firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 8), "segurar o ícone deveria oferecer Nova tarefa")
+        shot("53-icone")
+        add.tap()
+        XCTAssertTrue(app.textFields["O que precisa ser feito?"].waitForExistence(timeout: 10))
     }
 
     /// Fuso em que agora é a hora pedida (sinal invertido, como manda o padrão Etc/GMT).

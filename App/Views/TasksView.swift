@@ -4,7 +4,6 @@ import SwiftUI
 struct TasksView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
-    @State private var adding = false
 
     var body: some View {
         let today = store.today
@@ -28,14 +27,13 @@ struct TasksView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 HStack(spacing: 0) {
                     if !store.data.settings.leftHanded { UndoPill().layoutPriority(1) }
-                    AddButton(label: "Nova tarefa") { adding = true }
+                    AddButton(label: "Nova tarefa") { router.sheet = .newTask }
                     if store.data.settings.leftHanded { UndoPill().layoutPriority(1) }
                 }
                 .padding(.horizontal, 20).padding(.bottom, 12)
             }
             .nowBarInset()
         }
-        .sheet(isPresented: $adding) { QuickTask() }
     }
 
     @ViewBuilder private func late(_ list: [WorkTask]) -> some View {
@@ -60,7 +58,7 @@ struct TasksView: View {
 }
 
 /// Folha curta com o teclado já aberto. Retorno adiciona e deixa pronta para a próxima.
-private struct QuickTask: View {
+struct QuickTask: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""

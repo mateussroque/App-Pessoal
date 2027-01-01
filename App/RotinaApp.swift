@@ -37,6 +37,7 @@ final class Router {
         /// Como ligar o Foco do iPhone nesta atividade.
         case quiet(RotinaCore.Category)
         case news
+        case newTask
         var id: String {
             switch self {
             case .focus: "foco"
@@ -45,6 +46,7 @@ final class Router {
             case .edit(let b, let wd): "editar-\(b.id)-\(wd)"
             case .quiet(let a): "silencio-\(a.id)"
             case .news: "novidades"
+            case .newTask: "nova-tarefa"
             }
         }
     }
@@ -53,6 +55,7 @@ final class Router {
 
 @main
 struct RotinaApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @Environment(\.scenePhase) private var phase
     private static let refreshID = "rotina.refresh"
 
@@ -146,6 +149,7 @@ struct RootView: View {
                     case .edit(let b, let wd): BlockEditor(block: b, weekday: wd)
                     case .quiet(let a): NavigationStack { QuietGuide(activity: a) }
                     case .news: NewsView()
+                    case .newTask: QuickTask()
                     }
                 }
                 .modifier(FocusAlerts(isTop: true))
