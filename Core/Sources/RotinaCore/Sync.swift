@@ -99,7 +99,7 @@ public extension AppData {
 
 /// Uma parte independente dos dados.
 private enum Part: Equatable {
-    case yes, int(Int), block(RoutineBlock), task(WorkTask), activity(Category), plan(Set<UUID>, Int)
+    case yes, int(Int), text(String), block(RoutineBlock), task(WorkTask), activity(Category), plan(Set<UUID>, Int)
     case status(BlockStatus), steps(Set<Int>), snooze(Date), water(WaterEntry), session(SessionRecord)
 
     /// Datas com precisão de milésimo, a mesma do Android e do Windows.
@@ -107,6 +107,7 @@ private enum Part: Equatable {
         switch (a, b) {
         case (.yes, .yes): true
         case (.int(let x), .int(let y)): x == y
+        case (.text(let x), .text(let y)): x == y
         case (.block(let x), .block(let y)): x == y || x.rounded == y.rounded
         case (.task(let x), .task(let y)): x == y || x.rounded == y.rounded
         case (.activity(let x), .activity(let y)): x == y
@@ -142,6 +143,7 @@ private extension AppData {
             // A ordem do plano não importa: sem isto, dois aparelhos ficariam trocando a mesma lista.
             out[p + "plano"] = .plan(Set(log.plannedIDs), log.waterGoalMl)
             if log.off { out[p + "folga"] = .yes }
+            if !log.note.isEmpty { out[p + "nota"] = .text(log.note) }
             for (id, v) in log.status { out[p + "feito:\(id.uuidString)"] = .status(v) }
             for (id, v) in log.stepsDone { out[p + "passos:\(id.uuidString)"] = .steps(v) }
             for (id, v) in log.snoozes { out[p + "adiado:\(id.uuidString)"] = .snooze(v) }
@@ -179,6 +181,7 @@ private extension AppData {
                 log.plannedIDs = ids.sorted { (order[$0] ?? .max, $0.uuidString) < (order[$1] ?? .max, $1.uuidString) }
                 log.waterGoalMl = goal
             case .yes: log.off = true
+            case .text(let v): log.note = v
             case .status(let v): if let id { log.status[id] = v }
             case .steps(let v): if let id { log.stepsDone[id] = v }
             case .snooze(let v): if let id { log.snoozes[id] = v }

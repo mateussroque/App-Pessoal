@@ -162,6 +162,8 @@ public struct DayLog: Codable, Equatable, Sendable {
     public var off = false
     /// Carga usada em cada exercício, em gramas.
     public var loads: [String: Int] = [:]
+    /// O que a pessoa escreveu sobre o dia. Vazio = nada.
+    public var note = ""
 
     public var waterMl: Int { water.reduce(0) { $0 + $1.ml } }
     public init() {}
@@ -178,6 +180,7 @@ public struct DayLog: Codable, Equatable, Sendable {
         moves = try c.decodeIfPresent([UUID: Int].self, forKey: .moves) ?? [:]
         off = try c.decodeIfPresent(Bool.self, forKey: .off) ?? false
         loads = try c.decodeIfPresent([String: Int].self, forKey: .loads) ?? [:]
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
     }
 }
 

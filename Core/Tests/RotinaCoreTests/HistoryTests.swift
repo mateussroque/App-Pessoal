@@ -38,4 +38,28 @@ final class HistoryTests: XCTestCase {
         d.addForgottenWater(250, on: day, clock)
         XCTAssertEqual(d.score(day), 1)
     }
+
+    func testDayNote() throws {
+        var d = AppData()
+        d.setNote("  ", on: day)
+        XCTAssertTrue(d.days.isEmpty, "sem texto, nada a guardar")
+        d.setNote(" Rendeu bem.\n", on: day)
+        d.setNote("Cansado", on: clock.adding(1, to: day))
+        XCTAssertEqual(d.log(day).note, "Rendeu bem.")
+        XCTAssertNil(d.score(day), "nota não é registro da rotina")
+        XCTAssertEqual(d.notes(before: clock.adding(2, to: day)), [clock.adding(1, to: day), day])
+        XCTAssertEqual(d.notes(before: clock.adding(1, to: day)), [day])
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d)).log(day).note, "Rendeu bem.")
+        // Cada aparelho escreveu em um dia; depois um deles apaga.
+        var phone = SyncFile(device: "FONE", name: "", data: AppData()), pc = SyncFile(device: "PC", name: "", data: AppData())
+        func write(_ f: inout SyncFile, _ text: String, _ key: DayKey, _ hour: Int) { var n = f.data; n.setNote(text, on: key); f.change(to: n, clock.date(day, minute: hour * 60)) }
+        write(&phone, "Rendeu bem.", day, 20)
+        write(&pc, "Cansado", clock.adding(1, to: day), 21)
+        phone.merge(pc); pc.merge(phone)
+        XCTAssertEqual(pc.data.log(day).note, "Rendeu bem.")
+        XCTAssertEqual(phone.data.log(clock.adding(1, to: day)).note, "Cansado")
+        write(&pc, "", day, 22)
+        phone.merge(pc)
+        XCTAssertEqual(phone.data.log(day).note, "")
+    }
 }

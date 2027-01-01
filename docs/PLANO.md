@@ -48,6 +48,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 **Dia**
 - O dia vira às 04:00. O que você fizer à 01:00 conta para o dia anterior.
+- **Nota do dia:** duas horas antes de dormir, o Hoje pergunta "Como foi o dia?". É opcional e não conta pontos. As notas ficam no fim das 4 semanas, e dá para escrever ou mudar a de um dia que passou.
 - Mudar a rotina vale de hoje em diante; o histórico não é reescrito. Para corrigir um dia que passou, toque nele no Resumo. Um bloco apagado depois aparece como "Bloco apagado" e ainda pode ser marcado.
 
 **Progresso**

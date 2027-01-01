@@ -123,6 +123,8 @@ data class DayLog(
     val off: Boolean = false,
     /** Carga usada em cada exercício, em gramas. */
     val loads: Map<String, Int> = emptyMap(),
+    /** O que a pessoa escreveu sobre o dia. Vazio = nada. */
+    val note: String = "",
 ) {
     val waterMl: Int get() = water.sumOf { it.ml }
 }

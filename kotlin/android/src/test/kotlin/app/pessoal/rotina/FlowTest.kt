@@ -70,11 +70,15 @@ class FlowTest {
         file.outputStream().use { ui.onNode(isRoot()).captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun `quando o dia atrasa`() {
-        // Duas da tarde, qualquer que seja a hora do teste.
+    /** Duas da tarde, qualquer que seja a hora do teste. */
+    private fun afternoon(test: () -> Unit) {
         val old = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone("GMT%+d".format(14 - Instant.now().atZone(ZoneOffset.UTC).hour)))
-        try {
+        try { test() } finally { TimeZone.setDefault(old) }
+    }
+
+    @Test fun `quando o dia atrasa`() {
+        afternoon {
             fun block(title: String, hour: Int, c: Category) = RoutineBlock(title = title, category = c, startMinute = hour * 60, durationMinutes = 60)
             app.store.apply { _, _ -> AppData(onboarded = true, blocks = listOf(block("Estudo", 8, Category.ESTUDO), block("Treino", 18, Category.TREINO), block("Jantar", 19, Category.REFEICAO))) }
             ActivityScenario.launch(MainActivity::class.java).use {
@@ -97,7 +101,7 @@ class FlowTest {
                 text("+1 h").tap()
                 assertEquals(20 * 60 + 30, data.log(today).moves[data.blocks[2].id])
             }
-        } finally { TimeZone.setDefault(old) }
+        }
     }
 
     @Test fun `corrigir ontem`() {
@@ -113,6 +117,11 @@ class FlowTest {
             text("100% do dia, um dia bom").assertIsDisplayed()
             shot("ontem")
             assertEquals(1.0, data.score(yesterday)!!, 0.0)
+            text("Escrever sobre este dia").performScrollTo().tap()
+            ui.onNode(hasSetTextAction()).performTextInput("Rendeu bem")
+            text("Pronto").tap()
+            assertEquals("Rendeu bem", data.log(yesterday).note)
+            text("Rendeu bem").assertIsDisplayed()
         }
     }
 
@@ -151,7 +160,7 @@ class FlowTest {
         }
     }
 
-    @Test fun `primeiro dia de uso`() {
+    @Test fun `primeiro dia de uso`() = afternoon {
         shadowOf(app as Application).grantPermissions("android.permission.POST_NOTIFICATIONS")
         shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(true)
         ActivityScenario.launch(MainActivity::class.java).use {

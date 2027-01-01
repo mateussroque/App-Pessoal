@@ -20,6 +20,7 @@ struct PastView: View {
                     }
                 }
             } header: { Text(result) } footer: { Text("Esqueceu de marcar? Toque no círculo. O dia e a sequência são refeitos.") }
+            Section("Nota") { NoteRow(day: day, hint: "Escrever sobre este dia") }
         }
         .navigationTitle(store.clock.midnight(day).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
         .navigationBarTitleDisplayMode(.inline)
@@ -28,7 +29,7 @@ struct PastView: View {
     }
 
     private var result: String {
-        let score = store.data.score(day) ?? 0
+        guard let score = store.data.score(day) else { return store.data.log(day).off ? "Folga" : "Sem registro" }
         let percent = "\(Int(score * 100))% do dia"
         return score >= AppData.goodDay ? percent + ", um dia bom" : percent
     }
@@ -71,5 +72,53 @@ struct PastView: View {
                     onDecrement: log.water.isEmpty ? nil : { store.apply { d, _, _ in d.removeWater(on: day) } })
                 .labelsHidden()
         }
+    }
+}
+
+/// Como foi o dia, nas palavras da pessoa. Tocar abre para escrever.
+struct NoteRow: View {
+    @Environment(Store.self) private var store
+    var day: DayKey
+    var hint: String
+    @State private var writing = false
+
+    var body: some View {
+        let note = store.data.log(day).note
+        Button { writing = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "square.and.pencil").foregroundStyle(.tint).frame(width: 34).accessibilityHidden(true)
+                Text(note.isEmpty ? hint : note).foregroundStyle(.primary)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(note.isEmpty ? "" : "Abre para editar")
+        .sheet(isPresented: $writing) { NoteSheet(day: day, text: note) }
+    }
+}
+
+/// Salva ao fechar, de qualquer jeito: pelo botão ou puxando a folha.
+private struct NoteSheet: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var day: DayKey
+    @State var text: String
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Como foi o dia?").font(.headline).frame(maxWidth: .infinity).padding(.top, 24)
+            TextField("O que deu certo, o que atrapalhou", text: $text, axis: .vertical)
+                .font(.title3).lineLimit(3...8).focused($typing)
+            Spacer(minLength: 0)
+            Button { dismiss() } label: { WideLabel(text: "Pronto") }.primaryAction()
+        }
+        .padding(.horizontal, 20).padding(.bottom, 12)
+        .onAppear { typing = true }
+        .onDisappear { store.apply { d, _, _ in d.setNote(text, on: day) } }
+        .presentationDetents([.medium, .large])
+        .solidSheet()
+        .presentationDragIndicator(.visible)
     }
 }

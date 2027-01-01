@@ -6,6 +6,7 @@ struct MonthView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
     @State private var past: DayKey?
+    @State private var shown = 10
 
     var body: some View {
         let clock = store.clock, now = Date()
@@ -34,12 +35,36 @@ struct MonthView: View {
                     }
                 } header: { Text("Seu ritmo") } footer: { Text("O que menos aconteceu vem primeiro. Toque para mudar o horário ou os dias.") }
             }
+            notes
         }
         .navigationDestination(item: $past) { PastView(day: $0) }
         .navigationTitle("4 semanas")
         .navigationBarTitleDisplayMode(.inline)
         .undoInset()
         .nowBarInset()
+    }
+
+    /// Todas as notas, mesmo as de antes das quatro semanas.
+    @ViewBuilder private var notes: some View {
+        let list = store.data.notes(before: store.today)
+        if !list.isEmpty {
+            Section("Notas") {
+                ForEach(list.prefix(shown), id: \.self) { day in
+                    Button { past = day } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(store.clock.midnight(day).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst)
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            Text(store.data.log(day).note).lineLimit(3)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Ver o dia")
+                }
+                if list.count > shown { Button("Mostrar mais") { shown += 30 } }
+            }
+        }
     }
 
     private var month: some View {

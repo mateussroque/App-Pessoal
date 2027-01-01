@@ -25,6 +25,7 @@ struct TodayView: View {
                     section("A seguir", groups.next)
                     section("Dia todo", groups.allDay)
                     tasks
+                    if now >= windDown || !store.data.log(store.today).note.isEmpty { Section("Seu dia") { NoteRow(day: store.today, hint: "Como foi o dia?") } }
                     if (groups.now.isEmpty && groups.next.isEmpty) || now >= windDown { tomorrow }
                     if !groups.done.isEmpty {
                         Section {

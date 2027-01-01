@@ -17,6 +17,10 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pessoal.rotina.core.DayKey
 import app.pessoal.rotina.core.GOOD_DAY
@@ -36,9 +41,11 @@ import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.kgText
 import app.pessoal.rotina.core.loadProgress
 import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.notes
 import app.pessoal.rotina.core.rhythm
 import app.pessoal.rotina.core.saveBlock
 import app.pessoal.rotina.core.score
+import java.time.LocalDate
 
 /** Um quadrinho do histórico: com registro, abre o dia. */
 @Composable
@@ -133,4 +140,20 @@ fun MonthPage() {
             }
         }
     } else Text("Com três dias de uso, aparece aqui o que você mais cumpre e o que pede um ajuste.", Modifier.padding(16.dp), style = type.bodyLarge, color = colors.onSurfaceVariant)
+
+    // Todas as notas, mesmo as de antes das quatro semanas.
+    val notes = data.notes(store.today)
+    var shown by remember { mutableIntStateOf(10) }
+    if (notes.isNotEmpty()) Section("Notas") {
+        val count = minOf(shown, notes.size) + if (notes.size > shown) 1 else 0
+        notes.take(shown).forEachIndexed { i, day ->
+            Cell(i, count, onClick = { router.sheet = Sheet.Past(day) }, clickLabel = "Ver o dia") {
+                Column(Modifier.weight(1f)) {
+                    Text(LocalDate.parse(day).text("EEEE, d 'de' MMM").replaceFirstChar { it.uppercaseChar() }, style = type.bodyMedium, color = colors.onSurfaceVariant)
+                    Text(data.log(day).note, style = type.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (notes.size > shown) Cell(count - 1, count, onClick = { shown += 30 }) { Text("Mostrar mais", style = type.bodyLarge, color = colors.primary) }
+    }
 }

@@ -135,6 +135,7 @@ fun TodayScreen(inner: PaddingValues) {
         if (tasks.isNotEmpty()) Section("Tarefas") { tasks.forEachIndexed { i, t -> key(t.id) { TaskRow(t, i, tasks.size) } } }
         // Duas horas antes de dormir, o amanhã já aparece para ser preparado.
         val windDown = clock.date(today, data.settings.sleepMinute).minusSeconds(7200)
+        if (now >= windDown || data.log(today).note.isNotEmpty()) Section("Seu dia") { NoteCell(today, "Como foi o dia?") }
         if (groups.current.isEmpty() && groups.next.isEmpty() || now >= windDown) Tomorrow()
         if (groups.done.isNotEmpty()) Resolved(groups.done, events)
         Section {

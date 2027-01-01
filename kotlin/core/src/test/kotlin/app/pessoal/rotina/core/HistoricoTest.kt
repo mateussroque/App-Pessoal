@@ -27,4 +27,24 @@ class HistoricoTest {
         assertEquals(listOf("Estudo", "Bloco apagado"), d.pastBlocks(day).map { it.title }, "ainda conta no dia, então ainda dá para marcar")
         assertEquals(1.0, d.setStatus(run.id, BlockStatus.DONE, day).score(day))
     }
+
+    @Test fun `nota do dia`() {
+        val next = clock.adding(1, day)
+        assertTrue(AppData().setNote("  ", day).days.isEmpty(), "sem texto, nada a guardar")
+        val d = AppData().setNote(" Rendeu bem.\n", day).setNote("Cansado", next)
+        assertEquals("Rendeu bem.", d.log(day).note)
+        assertEquals(null, d.score(day), "nota não é registro da rotina")
+        assertEquals(listOf(next, day), d.notes(clock.adding(2, day)))
+        assertEquals(listOf(day), d.notes(next))
+        assertEquals("Rendeu bem.", appDataFromJson(d.toJson()).log(day).note)
+        // Cada aparelho escreveu em um dia; depois um deles apaga.
+        fun SyncFile.write(text: String, key: DayKey, hour: Int) = data.setNote(text, key).let { copy(data = it, marks = mark(data, it, marks, device, clock.date(day, hour * 60))) }
+        var phone = SyncFile("FONE", "", AppData()).write("Rendeu bem.", day, 20)
+        var pc = SyncFile("PC", "", AppData()).write("Cansado", next, 21)
+        phone = merge(phone, pc); pc = merge(pc, phone)
+        assertEquals("Rendeu bem.", pc.data.log(day).note)
+        assertEquals("Cansado", phone.data.log(next).note)
+        pc = pc.write("", day, 22)
+        assertEquals("", merge(phone, pc).data.log(day).note)
+    }
 }

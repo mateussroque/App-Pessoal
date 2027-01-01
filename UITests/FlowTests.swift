@@ -371,6 +371,16 @@ final class FlowTests: XCTestCase {
                 app.swipeUp()
                 sleep(1)
                 shot("46-dia-22h-rolado")
+                let ask = app.buttons["Como foi o dia?"]
+                for _ in 0..<3 where !ask.isHittable { app.swipeDown(velocity: .slow) }
+                ask.tap()
+                let note = app.textFields["O que deu certo, o que atrapalhou"].exists ? app.textFields["O que deu certo, o que atrapalhou"] : app.textViews.firstMatch
+                XCTAssertTrue(note.waitForExistence(timeout: 5))
+                note.tap()
+                note.typeText("Rendeu bem")
+                shot("46b-nota")
+                app.buttons["Pronto"].tap()
+                XCTAssertTrue(app.buttons["Rendeu bem"].waitForExistence(timeout: 5), "a nota aparece no lugar da pergunta")
                 app.swipeDown() // a barra de abas encolhe ao rolar e volta ao subir
                 sleep(1)
                 app.tabBars.buttons["Resumo"].tap()

@@ -27,4 +27,13 @@ public extension AppData {
     }
 
     mutating func removeWater(on key: DayKey) { _ = days[key]?.water.popLast() }
+
+    /// Como foi o dia, nas palavras da pessoa. Texto vazio apaga.
+    mutating func setNote(_ text: String, on key: DayKey) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if log(key).note != text { days[key, default: DayLog()].note = text }
+    }
+
+    /// Os dias com nota antes de `key`, do mais recente para o mais antigo.
+    func notes(before key: DayKey) -> [DayKey] { days.filter { $0.key < key && !$0.value.note.isEmpty }.keys.sorted(by: >) }
 }
