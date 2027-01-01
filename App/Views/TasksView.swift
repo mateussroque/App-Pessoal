@@ -153,6 +153,8 @@ struct TaskRow: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
     @State private var editing = false
+    /// O editor fechou pedindo o timer: uma folha só abre depois que a outra some.
+    @State private var timing = false
     var task: WorkTask
     /// Falso quando o título da seção já diz o dia.
     var showsDay = true
@@ -167,6 +169,7 @@ struct TaskRow: View {
                             .foregroundStyle(task.doneAt == nil ? .primary : .secondary)
                     }
                     if let detail { Text(detail).font(.subheadline).foregroundStyle(overdue ? .red : .secondary) }
+                    if let note = task.note { Text(note).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(.rect)
@@ -193,7 +196,12 @@ struct TaskRow: View {
                 }.tint(.orange)
             }
         }
-        .sheet(isPresented: $editing) { TaskEditor(task: task) }
+        .swipeActions(edge: .leading) {
+            if task.doneAt == nil { Button("Timer", systemImage: "timer") { router.sheet = .task(task.id) }.tint(.prumo) }
+        }
+        .sheet(isPresented: $editing, onDismiss: {
+            if timing { timing = false; router.sheet = .task(task.id) }
+        }) { TaskEditor(task: task, timing: $timing) }
     }
 
     private var overdue: Bool { task.doneAt == nil && (task.dueDay ?? "9999") < store.today }
@@ -229,10 +237,12 @@ struct TaskEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var task: WorkTask
+    @Binding private var timing: Bool
     private let original: WorkTask
 
-    init(task: WorkTask) {
+    init(task: WorkTask, timing: Binding<Bool>) {
         original = task
+        _timing = timing
         _task = State(initialValue: task)
     }
 
@@ -240,6 +250,7 @@ struct TaskEditor: View {
         let clock = store.clock
         Form {
             TextField("Tarefa", text: $task.title, axis: .vertical)
+            TextField("Anotações", text: Binding(get: { task.note ?? "" }, set: { task.note = $0.isEmpty ? nil : $0 }), axis: .vertical).lineLimit(1...6)
             Toggle("Importante", isOn: $task.important)
             Toggle("Com data", isOn: Binding(
                 get: { task.dueDay != nil },
@@ -260,16 +271,18 @@ struct TaskEditor: View {
                     }))
                 if let m = task.dueMinute { MinutePicker(title: "Horário", minute: Binding(get: { m }, set: { task.dueMinute = $0 })) }
             }
+            if original.doneAt == nil {
+                Button("Iniciar timer", systemImage: "timer") {
+                    save()
+                    timing = true
+                    dismiss()
+                }
+                .disabled(title.isEmpty)
+            }
         }
         .bottomActions {
-            SaveBar(dirty: task != original, canSave: !task.title.trimmingCharacters(in: .whitespaces).isEmpty) {
-                store.apply { d, _, _ in
-                    guard let i = d.tasks.firstIndex(where: { $0.id == task.id }) else { return }
-                    // Concluir em outro aparelho, nesse meio-tempo, continua valendo.
-                    let done = d.tasks[i].doneAt
-                    d.tasks[i] = task
-                    d.tasks[i].doneAt = done
-                }
+            SaveBar(dirty: task != original, canSave: !title.isEmpty) {
+                save()
                 dismiss()
             }
         }
@@ -277,5 +290,17 @@ struct TaskEditor: View {
         .presentationDetents([.medium, .large])
         .solidSheet()
         .presentationDragIndicator(.visible)
+    }
+
+    private var title: String { task.title.trimmingCharacters(in: .whitespaces) }
+
+    private func save() {
+        store.apply { d, _, _ in
+            guard let i = d.tasks.firstIndex(where: { $0.id == task.id }) else { return }
+            // Concluir em outro aparelho, nesse meio-tempo, continua valendo.
+            let done = d.tasks[i].doneAt
+            d.tasks[i] = task
+            d.tasks[i].doneAt = done
+        }
     }
 }

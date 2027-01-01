@@ -93,6 +93,8 @@ data class WorkTask(
     val repeats: TaskRepeat? = null,
     val doneAt: Instant? = null,
     val createdAt: Instant,
+    /** Anotações livres: endereço, telefone, o que não esquecer. */
+    val note: String? = null,
 )
 
 @Serializable
@@ -159,6 +161,8 @@ data class ActiveSession(
     val restEndsAt: Instant? = null,
     /** Quanto o timer marcava quando o passo da vez começou. */
     val stepFrom: Double? = null,
+    /** A tarefa em que a pessoa está trabalhando. O fim do tempo não a conclui: pode faltar mais uma rodada. */
+    val taskID: UUID? = null,
 ) {
     /** Fim previsto se a sessão estiver correndo. */
     val endDate: Instant get() = startedAt.plusSec(plannedSeconds + pausedSeconds)

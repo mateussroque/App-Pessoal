@@ -45,6 +45,18 @@ class HistoricoTest {
         assertEquals(emptyMap(), merge(phone, pc).data.goals)
     }
 
+    @Test fun `timer de uma tarefa`() {
+        fun at(m: Int) = clock.date(day, 600 + m)
+        val task = WorkTask(title = "Relatório", dueDay = day, repeats = TaskRepeat(setOf(2)), createdAt = at(0), note = "Pedir os números")
+        var d = AppData(onboarded = true, tasks = listOf(task)).startSession(task, Category.TRABALHO, 25, at(0), clock)
+        assertEquals(task.id, d.session?.taskID)
+        assertEquals(d, appDataFromJson(d.toJson()))
+        d = d.endSession(true, at(25), clock)
+        assertEquals(listOf("Relatório 25"), d.log(day).sessions.map { "${it.title} ${it.minutes}" })
+        assertEquals(null, d.tasks[0].doneAt, "pode faltar mais uma rodada")
+        assertEquals(listOf("Pedir os números", "Pedir os números"), d.setTask(task.id, true, at(30), clock).tasks.map { it.note }, "a próxima vez leva as anotações")
+    }
+
     @Test fun `nota do dia`() {
         val next = clock.adding(1, day)
         assertTrue(AppData().setNote("  ", day).days.isEmpty(), "sem texto, nada a guardar")

@@ -77,7 +77,9 @@ import app.pessoal.rotina.core.LOAD_STEP
 import app.pessoal.rotina.core.MAX_LOAD
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.goalText
+import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.setLoad
+import app.pessoal.rotina.core.setTask
 import app.pessoal.rotina.core.weekMinutes
 import app.pessoal.rotina.core.startRest
 import app.pessoal.rotina.core.startSession
@@ -92,18 +94,18 @@ import kotlinx.coroutines.launch
 
 /** Escolher tipo e tempo, sem rolar: as durações mais usadas em um toque e o ajuste fino ao lado. */
 @Composable
-fun ColumnScope.FocusSetup() {
+fun ColumnScope.FocusSetup(task: WorkTask?) {
     val store = LocalStore.current
     val router = LocalRouter.current
-    var category by remember { mutableStateOf(Category.ESTUDO) }
+    var category by remember { mutableStateOf(if (task == null) Category.ESTUDO else Category.TRABALHO) }
     var minutes by remember { mutableIntStateOf(25) }
     SheetBody(16.dp, {
         MainButton("Iniciar", Modifier.fillMaxWidth(), Icons.Play) {
-            store.apply { now, clock -> startSession(category.label, category, minutes, now, clock) }
+            store.apply { now, clock -> if (task != null) startSession(task, category, minutes, now, clock) else startSession(category.label, category, minutes, now, clock) }
             router.focus(true)
         }
     }) {
-        Text("Foco livre", style = type.headlineMedium)
+        Text(task?.title ?: "Foco livre", style = type.headlineMedium)
         ActivityCell(category, onlyTimed = true) { category = it }
         store.data.goals[category.id]?.let { goal ->
             Text("${goalText(store.data.weekMinutes(category, store.time(), store.clock), goal)} nesta semana", Modifier.padding(horizontal = 16.dp), style = type.bodyMedium, color = colors.onSurfaceVariant)
@@ -138,6 +140,15 @@ fun FocusScreen(onClose: () -> Unit) {
                 QuietChip(s, over)
                 Dial(s, now, rest, over, dial)
                 Steps(s, now)
+                store.data.tasks.firstOrNull { it.id == s.taskID }?.let { t ->
+                    Section(modifier = Modifier.widthIn(max = 560.dp).padding(bottom = 16.dp)) {
+                        val done = t.doneAt != null
+                        fun toggle() = store.apply { now, clock -> setTask(t.id, !done, now, clock) }
+                        Cell(onClick = ::toggle, clickLabel = "Marcar") {
+                            Handed(target = { Check(t.title, done, colors.primary, onToggle = ::toggle) }) { Texts(if (done) "Tarefa concluída" else "Marcar a tarefa como feita", t.note, muted = done) }
+                        }
+                    }
+                }
             }
             Controls(s, over, ending = s.remaining(now) <= 300, onClose)
         }

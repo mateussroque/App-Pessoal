@@ -30,6 +30,8 @@ final class Router {
     enum Sheet: Identifiable, Equatable {
         /// Timer: em andamento, mostra a sessão; parado, a escolha de foco livre.
         case focus
+        /// Escolher atividade e tempo para trabalhar em uma tarefa.
+        case task(UUID)
         case block(UUID, DayKey)
         case edit(RoutineBlock, weekday: Int)
         /// Como ligar o Foco do iPhone nesta atividade.
@@ -37,6 +39,7 @@ final class Router {
         var id: String {
             switch self {
             case .focus: "foco"
+            case .task(let id): "tarefa-\(id)"
             case .block(let id, let day): "bloco-\(id)-\(day)"
             case .edit(let b, let wd): "editar-\(b.id)-\(wd)"
             case .quiet(let a): "silencio-\(a.id)"
@@ -135,6 +138,7 @@ struct RootView: View {
                 Group {
                     switch sheet {
                     case .focus: FocusSheet()
+                    case .task(let id): FocusSheet(task: id)
                     case .block(let id, let day): BlockSheet(id: id, day: day)
                     case .edit(let b, let wd): BlockEditor(block: b, weekday: wd)
                     case .quiet(let a): NavigationStack { QuietGuide(activity: a) }

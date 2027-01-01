@@ -142,6 +142,26 @@ class FlowTest {
         }
     }
 
+    @Test fun `timer de uma tarefa`() {
+        app.store.apply { now, clock -> AppData(onboarded = true, tasks = listOf(WorkTask(title = "Relatório", dueDay = clock.key(now), createdAt = now))) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ui.onNode(hasText("Tarefas") and hasClickAction()).tap()
+            text("Relatório").tap()
+            ui.onNode(hasText("Anotações") and hasSetTextAction()).performTextInput("Pedir os números")
+            text("Iniciar timer").performScrollTo().tap()
+            text("50 min").tap()
+            shot("tarefa-tempo")
+            text("Iniciar").tap()
+            assertEquals(data.tasks.single().id, data.session!!.taskID)
+            assertEquals(Category.TRABALHO, data.session!!.category)
+            text("Pedir os números").performScrollTo().assertIsDisplayed()
+            button("Relatório").tap()
+            shot("tarefa-timer")
+            assertNotNull(data.tasks.single().doneAt)
+            assertNotNull(data.session)
+        }
+    }
+
     @Test fun `carga do treino`() {
         val block = RoutineBlock(title = "Treino", category = Category.TREINO, startMinute = 0, durationMinutes = 60, steps = listOf("Aquecer 5 min", "Supino 4x10"))
         app.store.apply { now, clock ->

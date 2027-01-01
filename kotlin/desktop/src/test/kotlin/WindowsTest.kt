@@ -35,7 +35,7 @@ class WindowsTest {
         val before = store.data.log(store.today).waterMl
         assertTrue(shortcut(Key.B, store, router)); assertEquals(before + store.data.settings.cupMl, store.data.log(store.today).waterMl)
         assertFalse(shortcut(Key.Spacebar, store, router), "sem timer, o espaço não faz nada")
-        assertTrue(shortcut(Key.T, store, router)); assertEquals(Sheet.FocusSetup, router.sheet)
+        assertTrue(shortcut(Key.T, store, router)); assertEquals(Sheet.FocusSetup(), router.sheet)
         store.start(store.data.blocks.first { it.category.hasTimer })
         assertTrue(shortcut(Key.Spacebar, store, router)); assertTrue(store.data.session!!.isPaused)
         assertTrue(shortcut(Key.T, store, router)); assertEquals(Cover.Focus, router.cover)

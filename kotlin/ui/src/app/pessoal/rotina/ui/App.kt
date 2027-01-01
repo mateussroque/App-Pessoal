@@ -149,7 +149,8 @@ enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, SYNC, BACKUP, MONT
 
 /** Folha curta, por cima da tela. */
 sealed interface Sheet {
-    data object FocusSetup : Sheet
+    /** Foco livre ou, com [task], o tempo para trabalhar nela. */
+    data class FocusSetup(val task: WorkTask? = null) : Sheet
     data class Block(val id: UUID, val day: DayKey) : Sheet
     data object NewTask : Sheet
     data class Settings(val page: SettingsPage) : Sheet
@@ -190,7 +191,7 @@ class Router {
 
     /** Timer em andamento vai para a tela cheia; sem timer, escolhe um foco. */
     fun focus(running: Boolean) {
-        if (running) { sheet = null; cover = Cover.Focus } else { cover = null; sheet = Sheet.FocusSetup }
+        if (running) { sheet = null; cover = Cover.Focus } else { cover = null; sheet = Sheet.FocusSetup() }
     }
 }
 
@@ -315,7 +316,7 @@ private fun SheetHost(sheet: Sheet, onGone: () -> Unit) {
     LaunchedEffect(router.sheet) { if (router.sheet != sheet) { state.hide(); onGone() } }
     ModalBottomSheet({ if (router.sheet == sheet) router.sheet = null }, sheetState = state, containerColor = colors.surfaceContainerHigh, sheetMaxWidth = 560.dp) {
         when (sheet) {
-            Sheet.FocusSetup -> FocusSetup()
+            is Sheet.FocusSetup -> FocusSetup(sheet.task)
             is Sheet.Block -> BlockSheet(sheet.id, sheet.day)
             Sheet.NewTask -> QuickTask()
             is Sheet.Settings -> SettingsSheet(sheet.page)

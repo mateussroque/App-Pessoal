@@ -37,6 +37,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.DayClock
@@ -134,7 +135,10 @@ fun TaskRow(task: WorkTask, index: Int, count: Int, showsDay: Boolean = true) {
             }
         }) {
             if (task.important) Icon(Icons.Important, "Importante", tint = colors.error)
-            Texts(task.title, detail, muted = done, detailColor = if (overdue) colors.error else colors.onSurfaceVariant)
+            Column(Modifier.weight(1f)) {
+                Row { Texts(task.title, detail, muted = done, detailColor = if (overdue) colors.error else colors.onSurfaceVariant) }
+                task.note?.let { Text(it, style = type.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
         }
     }
 }
@@ -225,7 +229,9 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
     fun save(t: WorkTask) = store.apply { _, _ -> copy(tasks = tasks.map { if (it.id == t.id) t.copy(doneAt = it.doneAt) else it }) } // concluir em outro aparelho, nesse meio-tempo, continua valendo
     EditorFrame("Editar tarefa", task != original, task.title.isNotBlank(), onClose, { save(task.copy(title = task.title.trim())); onClose() }) {
         Section {
-            OutlinedTextField(task.title, { task = task.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Tarefa") }, shape = segment(0, 1),
+            OutlinedTextField(task.title, { task = task.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Tarefa") }, shape = segment(0, 2),
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
+            OutlinedTextField(task.note.orEmpty(), { v -> task = task.copy(note = v.ifEmpty { null }) }, Modifier.fillMaxWidth(), label = { Text("Anotações") }, maxLines = 6, shape = segment(1, 2),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
         }
         Section { SwitchCell("Importante", task.important) { task = task.copy(important = it) } }
@@ -244,6 +250,17 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
                     }
                 }
                 task.dueMinute?.let { m -> TimeCell("Horário", m, 4, rows) { task = task.copy(dueMinute = it) }; PastWarning(day, m) }
+            }
+        }
+        if (original.doneAt == null) Section {
+            Cell(onClick = {
+                val t = task.copy(title = task.title.trim().ifEmpty { original.title })
+                save(t)
+                onClose()
+                router.sheet = Sheet.FocusSetup(t)
+            }) {
+                Icon(Icons.Timer, null, tint = colors.primary)
+                Text("Iniciar timer", style = type.bodyLarge)
             }
         }
         Section {

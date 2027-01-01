@@ -183,6 +183,9 @@ fun AppData.startSession(
 fun AppData.startSession(block: RoutineBlock, now: Instant, clock: DayClock): AppData =
     startSession(block.title, block.category, block.focusMinutes, now, clock, block.id).let { d -> d.copy(session = d.session!!.copy(plannedSeconds = block.timerSeconds)) }
 
+fun AppData.startSession(task: WorkTask, category: Category, minutes: Int, now: Instant, clock: DayClock): AppData =
+    startSession(task.title, category, minutes, now, clock).let { d -> d.copy(session = d.session!!.copy(taskID = task.id)) }
+
 /**
  * Um botão só, fora do app: pausa ou continua o que está valendo, conclui o que já acabou
  * ou começa o bloco de agora. Sem nada na hora, começa 25 min de estudo.

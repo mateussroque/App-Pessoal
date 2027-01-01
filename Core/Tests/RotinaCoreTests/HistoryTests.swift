@@ -60,6 +60,23 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(phone.data.goals, [:])
     }
 
+    func testTimerOnATask() throws {
+        func at(_ m: Int) -> Date { clock.date(day, minute: 600 + m) }
+        var task = WorkTask(title: "Relatório", dueDay: day, repeats: TaskRepeat(days: [2]), createdAt: at(0))
+        task.note = "Pedir os números"
+        var d = AppData()
+        d.onboarded = true
+        d.tasks = [task]
+        d.startSession(task: task, category: .trabalho, minutes: 25, at(0), clock)
+        XCTAssertEqual(d.session?.taskID, task.id)
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d)), d)
+        d.endSession(completed: true, at(25), clock)
+        XCTAssertEqual(d.log(day).sessions.map { "\($0.title) \($0.minutes)" }, ["Relatório 25"])
+        XCTAssertNil(d.tasks[0].doneAt, "pode faltar mais uma rodada")
+        d.setTask(task.id, done: true, at(30), clock)
+        XCTAssertEqual(d.tasks.map(\.note), ["Pedir os números", "Pedir os números"], "a próxima vez leva as anotações")
+    }
+
     func testDayNote() throws {
         var d = AppData()
         d.setNote("  ", on: day)

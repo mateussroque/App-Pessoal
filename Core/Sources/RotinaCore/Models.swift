@@ -122,6 +122,8 @@ public struct WorkTask: Codable, Identifiable, Equatable, Sendable {
     public var repeats: TaskRepeat?
     public var doneAt: Date?
     public var createdAt: Date
+    /// Anotações livres: endereço, telefone, o que não esquecer.
+    public var note: String?
 
     public init(id: UUID = UUID(), title: String, important: Bool = false, dueDay: DayKey? = nil,
                 dueMinute: Int? = nil, repeats: TaskRepeat? = nil, doneAt: Date? = nil, createdAt: Date) {
@@ -230,6 +232,8 @@ public struct ActiveSession: Codable, Equatable, Sendable {
     public var restEndsAt: Date?
     /// Quanto o timer marcava quando o passo da vez começou.
     public var stepFrom: Double?
+    /// A tarefa em que a pessoa está trabalhando. O fim do tempo não a conclui: pode faltar mais uma rodada.
+    public var taskID: UUID?
 
     /// Fim previsto se a sessão estiver correndo.
     public var endDate: Date { startedAt.addingTimeInterval(plannedSeconds + pausedSeconds) }

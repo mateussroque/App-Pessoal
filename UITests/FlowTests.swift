@@ -139,6 +139,21 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Repetir"].waitForExistence(timeout: 5) || app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Repetir'")).firstMatch.exists)
         sleep(1)
         shot("07f-tarefa-repete")
+
+        // Anotar algo nela e começar o timer ali mesmo
+        app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Anotações'")).firstMatch.tap()
+        app.typeText("Código de barras no e-mail")
+        let start = app.buttons["Iniciar timer"]
+        for _ in 0..<3 where !(start.exists && start.isHittable) { app.swipeUp(velocity: .slow) }
+        start.tap()
+        XCTAssertTrue(app.buttons["Iniciar"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Pagar aluguel"].exists, "o timer já sabe qual é a tarefa")
+        shot("07g-tarefa-tempo")
+        app.buttons["Iniciar"].tap()
+        XCTAssertTrue(app.buttons["Pausar"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Código de barras'")).firstMatch.exists, "as anotações ficam à vista")
+        sleep(1)
+        shot("07h-tarefa-timer")
     }
 
     func testDailyFlow() {

@@ -219,6 +219,11 @@ public extension AppData {
         session?.plannedSeconds = block.timerSeconds
     }
 
+    mutating func startSession(task: WorkTask, category: Category, minutes: Int, _ now: Date, _ clock: DayClock) {
+        startSession(title: task.title, category: category, minutes: minutes, now, clock)
+        session?.taskID = task.id
+    }
+
     /// Um botão só, fora do app: pausa ou continua o que está valendo, conclui o que já acabou
     /// ou começa o bloco de agora. Sem nada na hora, começa 25 min de estudo.
     mutating func quickTimer(_ now: Date, _ clock: DayClock) {

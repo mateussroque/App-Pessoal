@@ -4,25 +4,34 @@ import SwiftUI
 struct FocusSheet: View {
     @Environment(Store.self) private var store
     @State private var detent = PresentationDetent.medium
+    /// A tarefa escolhida. Um timer de outra coisa só termina quando este começar.
+    var task: UUID?
 
     var body: some View {
+        let running = store.data.session.flatMap { task == nil || $0.taskID == task ? $0 : nil }
         Group {
-            if let s = store.data.session { RunningView(session: s) } else { FocusSetup() }
+            if let running { RunningView(session: running) } else { FocusSetup(task: store.data.tasks.first { $0.id == task }) }
         }
-        .presentationDetents(store.data.session == nil ? [.medium] : [.large], selection: $detent)
+        .presentationDetents(running == nil ? [.medium] : [.large], selection: $detent)
         .presentationDragIndicator(.visible)
-        .onChange(of: store.data.session == nil, initial: true) { _, idle in detent = idle ? .medium : .large }
+        .onChange(of: running == nil, initial: true) { _, idle in detent = idle ? .medium : .large }
     }
 }
 
 private struct FocusSetup: View {
     @Environment(Store.self) private var store
-    @State private var category = RotinaCore.Category.estudo
+    @State private var category: RotinaCore.Category
     @State private var minutes = 25
+    private let task: WorkTask?
+
+    init(task: WorkTask?) {
+        self.task = task
+        _category = State(initialValue: task == nil ? .estudo : .trabalho)
+    }
 
     var body: some View {
         VStack(spacing: 20) {
-            Text("Foco livre").font(.headline).padding(.top, 24)
+            Text(task?.title ?? "Foco livre").font(.headline).lineLimit(2).multilineTextAlignment(.center).padding(.top, 24)
             LabeledContent("Atividade") {
                 Picker("Atividade", selection: $category) {
                     ForEach(store.data.allActivities.filter(\.hasTimer)) { Label($0.label, systemImage: $0.symbol).tag($0) }
@@ -39,7 +48,9 @@ private struct FocusSetup: View {
             .frame(maxHeight: .infinity)
             Button {
                 let c = category, m = minutes
-                store.apply { d, now, clock in d.startSession(title: c.label, category: c, minutes: m, now, clock) }
+                store.apply { d, now, clock in
+                    if let task { d.startSession(task: task, category: c, minutes: m, now, clock) } else { d.startSession(title: c.label, category: c, minutes: m, now, clock) }
+                }
                 FocusMode.shared.follow()
             } label: { WideLabel(text: "Iniciar", icon: "play.fill") }
                 .primaryAction()
@@ -76,6 +87,7 @@ private struct RunningView: View {
                     .padding(.top, 36)
                     dial(now, over: over, rest: rest)
                     steps(now, over: over)
+                    if let task = store.data.tasks.first(where: { $0.id == session.taskID }) { TaskRow(task: task, showsDay: false) }
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 20)
             }
