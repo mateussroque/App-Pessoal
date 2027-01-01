@@ -550,7 +550,7 @@ final class FlowTests: XCTestCase {
         shot("64-folga-opcoes")
         app.buttons["Só hoje"].tap()
         // Sem os blocos, a lista muda de tamanho e o botão do fim pode ficar fora da tela.
-        let back = app.buttons["Voltar à rotina"]
+        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Voltar à rotina'")).firstMatch
         _ = back.waitForExistence(timeout: 5)
         for _ in 0..<5 where !back.exists { app.swipeUp() }
         XCTAssertTrue(back.exists, "na folga, deveria dar para voltar à rotina")
@@ -559,12 +559,10 @@ final class FlowTests: XCTestCase {
         shot("65-folga")
 
         // Férias com data marcada.
-        for _ in 0..<5 where !back.exists || !back.isHittable { app.swipeUp() }
-        sleep(2)
+        reach(back)
         back.tap()
-        XCTAssertTrue(off.waitForExistence(timeout: 5))
-        for _ in 0..<5 where !off.isHittable { app.swipeUp() }
-        sleep(2)
+        sleep(1)
+        reach(off)
         off.tap()
         XCTAssertTrue(app.buttons["Escolher as datas"].waitForExistence(timeout: 8))
         app.buttons["Escolher as datas"].tap()
@@ -573,9 +571,9 @@ final class FlowTests: XCTestCase {
         sleep(1)
         shot("66-ferias")
         app.buttons["Marcar folga"].tap()
-        XCTAssertTrue(back.waitForExistence(timeout: 5))
-        for _ in 0..<5 where !back.isHittable { app.swipeUp() }
         sleep(1)
+        reach(back)
+        XCTAssertTrue(back.label.contains("Folga até"), "deveria dizer quando a folga acaba: \(back.label)")
         shot("67-ferias-marcadas")
     }
 
@@ -637,6 +635,13 @@ final class FlowTests: XCTestCase {
 
     /// O simulador lento às vezes ignora o primeiro toque longo.
     /// Depois de rolar, a barra de abas encolhe; voltar para cima a abre de novo.
+    /// Rola até o botão aparecer inteiro, fora de trás da barra de baixo.
+    private func reach(_ button: XCUIElement) {
+        for _ in 0..<6 where !button.exists || button.frame.isEmpty || button.frame.maxY > app.frame.maxY - 90 { app.swipeUp(velocity: .slow); sleep(1) }
+        sleep(1)
+        XCTAssertTrue(button.exists)
+    }
+
     private func openTab(_ name: String) {
         let tab = app.tabBars.buttons[name]
         for _ in 0..<5 where !tab.waitForExistence(timeout: 2) { app.swipeDown() }

@@ -70,7 +70,7 @@ struct TodayView: View {
             Button { store.apply { d, now, clock in d.setOff(days: 0, now, clock) } } label: {
                 Label {
                     Text("Voltar à rotina")
-                    if next.last > store.today { Text("Folga até \(dayText(next.last))").foregroundStyle(.secondary) }
+                    if next.last > store.today { Text("Folga até \(dayText(next.last))").foregroundStyle(Color.secondary) }
                 } icon: { Image(systemName: "arrow.uturn.backward") }
             }
         } else {
