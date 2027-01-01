@@ -39,7 +39,7 @@ fun WorkTask.next(today: DayKey, clock: DayClock, now: Instant): WorkTask? {
     val due = dueDay ?: return null
     val r = repeats ?: return null
     val from = maxOf(due, today)
-    fun on(day: DayKey, repeat: TaskRepeat) = copy(id = id.following, dueDay = day, doneAt = null, createdAt = now, repeats = repeat)
+    fun on(day: DayKey, repeat: TaskRepeat) = copy(id = id.following, dueDay = day, doneAt = null, createdAt = now, repeats = repeat, items = items?.map { it.copy(done = false) })
     if (r.days.isNotEmpty()) return (1..7).map { clock.adding(it, from) }.firstOrNull { clock.weekday(it) in r.days }?.let { on(it, r) }
     if (r.months < 1) return null
     val d = LocalDate.parse(due)

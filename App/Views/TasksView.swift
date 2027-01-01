@@ -75,7 +75,7 @@ private struct QuickTask: View {
     private var heard: SpokenTask? {
         guard !plain else { return nil }
         let t = SpokenTask(hearing: text, today: store.today, nowMinute: store.clock.minute(of: Date()), store.clock)
-        return t.day != nil || t.important ? t : nil
+        return t.day != nil || t.important || !t.items.isEmpty ? t : nil
     }
 
     var body: some View {
@@ -87,7 +87,7 @@ private struct QuickTask: View {
             if let heard {
                 Button { plain = true } label: {
                     HStack(spacing: 8) {
-                        Text([heard.important ? "Importante" : nil, heard.day.map { dayName($0, store) }, heard.minute.map(hhmm), heard.repeats?.text].compactMap { $0 }.joined(separator: " · "))
+                        Text([heard.important ? "Importante" : nil, heard.day.map { dayName($0, store) }, heard.minute.map(hhmm), heard.repeats?.text, heard.items.isEmpty ? nil : "\(heard.items.count) itens"].compactMap { $0 }.joined(separator: " · "))
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                     .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
@@ -140,6 +140,7 @@ private struct QuickTask: View {
             d.tasks[d.tasks.count - 1].dueMinute = at
             d.tasks[d.tasks.count - 1].important = told?.important ?? false
             d.tasks[d.tasks.count - 1].repeats = told?.repeats
+            d.tasks[d.tasks.count - 1].items = told.flatMap { t in t.items.isEmpty ? nil : t.items.map { TaskItem(text: $0) } }
         }
         text = ""
         minute = nil
@@ -206,7 +207,7 @@ struct TaskRow: View {
 
     private var overdue: Bool { task.doneAt == nil && (task.dueDay ?? "9999") < store.today }
     private var detail: String? {
-        let parts = [when, task.repeats?.text].compactMap { $0 }
+        let parts = [when, task.repeats?.text, task.itemsText].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
     private var when: String? {
@@ -238,10 +239,12 @@ struct TaskEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var task: WorkTask
     @Binding private var timing: Bool
-    private let original: WorkTask
+    @State private var original: WorkTask
+    @State private var adding = ""
+    @FocusState private var typingItem: Bool
 
     init(task: WorkTask, timing: Binding<Bool>) {
-        original = task
+        _original = State(initialValue: task)
         _timing = timing
         _task = State(initialValue: task)
     }
@@ -251,6 +254,7 @@ struct TaskEditor: View {
         Form {
             TextField("Tarefa", text: $task.title, axis: .vertical)
             TextField("Anotações", text: Binding(get: { task.note ?? "" }, set: { task.note = $0.isEmpty ? nil : $0 }), axis: .vertical).lineLimit(1...6)
+            Section { items }
             Toggle("Importante", isOn: $task.important)
             Toggle("Com data", isOn: Binding(
                 get: { task.dueDay != nil },
@@ -281,20 +285,55 @@ struct TaskEditor: View {
             }
         }
         .bottomActions {
-            SaveBar(dirty: task != original, canSave: !title.isEmpty) {
+            SaveBar(dirty: dirty, canSave: !title.isEmpty) {
                 save()
                 dismiss()
             }
         }
-        .interactiveDismissDisabled(task != original)
+        .interactiveDismissDisabled(dirty)
         .presentationDetents([.medium, .large])
         .solidSheet()
         .presentationDragIndicator(.visible)
     }
 
     private var title: String { task.title.trimmingCharacters(in: .whitespaces) }
+    private var dirty: Bool { task != original || !adding.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    @ViewBuilder private var items: some View {
+        ForEach(task.items ?? []) { item in
+            HandRow {
+                TextField("Item", text: Binding(
+                    get: { item.text },
+                    set: { new in if let i = task.items?.firstIndex(where: { $0.id == item.id }) { task.items![i].text = new } }))
+                    .foregroundStyle(item.done ? .secondary : .primary)
+            } target: {
+                CheckButton(label: item.text, done: item.done, color: .prumo) { tick(item) }
+            }
+        }
+        .onDelete { task.items?.remove(atOffsets: $0) }
+        TextField("Adicionar item", text: $adding)
+            .focused($typingItem).submitLabel(.next).frame(minHeight: 44)
+            .onSubmit { if addItem() { typingItem = true } }
+    }
+
+    @discardableResult private func addItem() -> Bool {
+        let text = adding.trimmingCharacters(in: .whitespaces)
+        adding = ""
+        guard !text.isEmpty else { return false }
+        task.items = (task.items ?? []) + [TaskItem(text: text)]
+        return true
+    }
+
+    /// Marcar vale na hora, sem Salvar: é o que se faz no meio do mercado.
+    private func tick(_ item: TaskItem) {
+        task.setItem(item.id, done: !item.done)
+        original.setItem(item.id, done: !item.done)
+        store.apply { d, _, _ in d.setItem(item.id, of: task.id, done: !item.done) }
+    }
 
     private func save() {
+        addItem()
+        let task = self.task.tidy
         store.apply { d, _, _ in
             guard let i = d.tasks.firstIndex(where: { $0.id == task.id }) else { return }
             // Concluir em outro aparelho, nesse meio-tempo, continua valendo.

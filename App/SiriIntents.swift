@@ -65,6 +65,7 @@ struct AddTaskIntent: AppIntent {
             d.tasks[d.tasks.count - 1].dueMinute = told.minute
             d.tasks[d.tasks.count - 1].important = told.important
             d.tasks[d.tasks.count - 1].repeats = told.repeats
+            d.tasks[d.tasks.count - 1].items = told.items.isEmpty ? nil : told.items.map { TaskItem(text: $0) }
         }.value
         let day = store.clock.midnight(told.day ?? store.today).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR))
         let when = (told.day ?? store.today) == store.today ? "hoje" : day

@@ -831,6 +831,7 @@ public struct SpokenTask: Equatable, Sendable {
     public var minute: Int?
     public var important = false
     public var repeats: TaskRepeat?
+    public var items: [String] = []
 
     init(title: String, day: DayKey? = nil, minute: Int? = nil, important: Bool = false, repeats: TaskRepeat? = nil) {
         self.title = title; self.day = day; self.minute = minute; self.important = important; self.repeats = repeats
@@ -876,6 +877,7 @@ public struct SpokenTask: Equatable, Sendable {
             words += String(r.raw[r.tokens[k].from..<r.tokens[k].to])
         }
         title = capital(words)
+        if let split = splitItems(title) { title = split.title; items = split.items }
         if let t = time {
             // Quem anota "às 4" quer dizer 16h; e "às 9", se já passou das 9 hoje, é outro dia.
             minute = t.exact || t.period != nil ? t.clock : t.hour == 12 ? 720 + t.minute : (t.hour < 7 ? t.hour + 12 : t.hour) * 60 + t.minute

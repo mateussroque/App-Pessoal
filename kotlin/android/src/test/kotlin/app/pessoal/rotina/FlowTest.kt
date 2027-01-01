@@ -32,6 +32,7 @@ import androidx.compose.ui.test.hasContentDescription
 import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.QuietRule
 import app.pessoal.rotina.core.WorkTask
+import app.pessoal.rotina.core.itemsText
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.setLoad
 import app.pessoal.rotina.core.startSession
@@ -148,6 +149,7 @@ class FlowTest {
             ui.onNode(hasText("Tarefas") and hasClickAction()).tap()
             text("Relatório").tap()
             ui.onNode(hasText("Anotações") and hasSetTextAction()).performTextInput("Pedir os números")
+            ui.onNode(hasText("Adicionar item") and hasSetTextAction()).performTextInput("Gráficos")
             text("Iniciar timer").performScrollTo().tap()
             text("50 min").tap()
             shot("tarefa-tempo")
@@ -155,7 +157,9 @@ class FlowTest {
             assertEquals(data.tasks.single().id, data.session!!.taskID)
             assertEquals(Category.TRABALHO, data.session!!.category)
             text("Pedir os números").performScrollTo().assertIsDisplayed()
-            button("Relatório").tap()
+            button("Gráficos").performScrollTo().tap()
+            assertEquals("1 de 1", data.tasks.single().itemsText)
+            button("Relatório").performScrollTo().tap()
             shot("tarefa-timer")
             assertNotNull(data.tasks.single().doneAt)
             assertNotNull(data.session)

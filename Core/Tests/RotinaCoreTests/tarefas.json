@@ -36,5 +36,8 @@
   {"fala": "Regar as plantas aos domingos", "tarefa": "Regar as plantas", "dia": "2027-01-03", "repete": "Todo domingo"},
   {"fala": "Bater ponto nos dias úteis às 18h", "tarefa": "Bater ponto", "dia": "2026-12-28", "hora": "18:00", "repete": "Dias úteis"},
   {"fala": "Avisar todo mundo da festa", "tarefa": "Avisar todo mundo da festa"},
-  {"fala": "Comprar pão sexta e sábado", "tarefa": "Comprar pão sexta e sábado"}
+  {"fala": "Comprar pão sexta e sábado", "tarefa": "Comprar pão sexta e sábado"},
+  {"fala": "Mercado amanhã às 18h: leite, pão e ovos", "tarefa": "Mercado", "dia": "2026-12-29", "hora": "18:00", "itens": ["Leite", "Pão", "Ovos"]},
+  {"fala": "Viagem: passagem, hotel, mala", "tarefa": "Viagem", "itens": ["Passagem", "Hotel", "Mala"]},
+  {"fala": "Reunião: alinhar metas e prazos sexta", "tarefa": "Reunião: alinhar metas e prazos", "dia": "2027-01-01"}
 ]

@@ -29,7 +29,7 @@ class FalaTest {
         val list = Json.parseToJsonElement(File("../../Core/Tests/RotinaCoreTests/tarefas.json").readText()).jsonArray.map { it.jsonObject }
         val wrong = list.mapNotNull { c ->
             val got = hearTask(c["fala"]!!.jsonPrimitive.content, "2026-12-28", 600)
-            val want = SpokenTask(c["tarefa"]!!.jsonPrimitive.content, c["dia"]?.jsonPrimitive?.content, c["hora"]?.jsonPrimitive?.content?.let { it.take(2).toInt() * 60 + it.takeLast(2).toInt() }, c["importante"] != null)
+            val want = SpokenTask(c["tarefa"]!!.jsonPrimitive.content, c["dia"]?.jsonPrimitive?.content, c["hora"]?.jsonPrimitive?.content?.let { it.take(2).toInt() * 60 + it.takeLast(2).toInt() }, c["importante"] != null, items = c.list("itens"))
             if (got.copy(repeats = null) == want && got.repeats?.let(::repeatText) == c["repete"]?.jsonPrimitive?.content) null else "\n${c["fala"]}\n  quis $want\n  veio $got"
         }
         assertEquals(emptyList(), wrong)

@@ -116,5 +116,7 @@ class TelasTest {
         DesktopHost.sync = null
         shot("editor") { s, r -> r.cover = Cover.EditBlock(s.data.blocks.first { it.title == "Treino" }, 2) }
         shot("editor-tarefa") { s, r -> r.cover = Cover.EditTask(s.data.tasks.first()) }
+        shot("editor-itens") { s, r -> r.cover = Cover.EditTask(s.data.tasks.first { it.items != null }) }
+        shot("timer-itens") { s, r -> s.apply { now, clock -> startSession(tasks.first { it.items != null }, Category.TRABALHO, 50, now, clock) }; r.focus(true) }
     }
 }

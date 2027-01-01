@@ -24,7 +24,7 @@ Achou um problema? [Abra uma issue](https://github.com/mateussroque/App-Pessoal/
 - **Quando atrasa:** empurra o que vem depois e encaixa o que ficou para trás nos horários livres
 - **Seu ritmo:** quatro semanas em uma tela, com o que você cumpre e o horário em que costuma começar
 - **Esqueceu de marcar?** Abra o dia que passou, corrija, e a sequência se refaz
-- **Tarefas:** com data, horário e repetição, tudo no próprio texto: "Pagar aluguel todo dia 5". Com anotações e um timer só para ela
+- **Tarefas:** com data, horário e repetição, tudo no próprio texto: "Pagar aluguel todo dia 5". Com itens para marcar, anotações e um timer só para ela
 - **Objetivo da semana:** quantas horas você quer de estudo, treino ou qualquer atividade, com o progresso à vista
 - **Nota do dia:** uma linha sobre como foi, guardada no histórico
 - **Foco:** timer com pausa, descanso entre séries, carga de cada exercício e passos com tempo próprio

@@ -75,7 +75,8 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 
 **Tarefas**
 - **Repetir:** escreva "Tirar o lixo toda terça e quinta" ou "Pagar aluguel todo dia 5". Também dá para escolher em **Repetir**, ao editar.
-- **Timer em uma tarefa:** abra a tarefa e toque em Iniciar timer, ou arraste-a para a direita no iPhone. Ela fica na tela do timer, com as anotações e o círculo para marcar. O fim do tempo não conclui a tarefa, porque pode faltar mais uma rodada.
+- **Itens:** escreva "Mercado amanhã às 18h: leite, pão e ovos" e cada um ganha o seu círculo, ou adicione ao editar a tarefa. Marcar vale na hora, sem Salvar. Marcar todos não conclui a tarefa. Quando ela se repete, os itens voltam desmarcados.
+- **Timer em uma tarefa:** abra a tarefa e toque em Iniciar timer, ou arraste-a para a direita no iPhone. Ela fica na tela do timer, com as anotações, os itens e o círculo para marcar. O fim do tempo não conclui a tarefa, porque pode faltar mais uma rodada.
 - A próxima só aparece quando você conclui a atual, sempre em um dia depois de hoje. Quem se atrasou não recebe várias iguais. Desfazer tira a próxima.
 - Todo mês no dia 31 vira o último dia nos meses mais curtos e volta ao 31 depois.
 - Apagar a tarefa aberta encerra a repetição.

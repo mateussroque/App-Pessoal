@@ -45,7 +45,8 @@ Pesquisa feita em dezembro de 2026, por páginas da App Store e análises public
 9. **Desfazer em tudo:** apagar, adiar ou mudar de dia se desfaz com um toque.
 10. **Aprender com o que você faz:** se um bloco sempre começa em outra hora, o app mostra e muda com um toque.
 11. **Objetivo de foco por semana,** um por atividade, e a nota do dia nas suas palavras.
-12. **Timer em uma tarefa,** com as anotações dela à vista.
+12. **Timer em uma tarefa,** com as anotações e os itens dela à vista.
+13. **Lista em uma frase:** "Mercado: leite, pão e ovos" vira uma tarefa com três itens para marcar.
 
 ## Outras fontes
 

@@ -103,6 +103,7 @@ enum DemoData {
         d.tasks[0].repeats = TaskRepeat(days: [clock.weekday(key)])
         d.addTask("Responder e-mails pendentes", due: key, now)
         d.addTask("Organizar apresentação", due: clock.adding(1, to: key), now)
+        d.tasks[d.tasks.count - 1].items = [TaskItem(text: "Roteiro", done: true), TaskItem(text: "Slides"), TaskItem(text: "Ensaiar em voz alta")]
     }
 }
 #endif

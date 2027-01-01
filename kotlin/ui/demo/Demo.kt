@@ -32,5 +32,6 @@ fun demoDay(now: Instant, clock: DayClock): AppData {
     d = d.setNote("Treino mais leve, joelho incomodando. Estudo rendeu.", clock.adding(-1, today)).setNote("Reunião atrasou tudo, mas almocei na hora.", clock.adding(-4, today))
     d = d.addTask("Enviar relatório semanal", today, now).addTask("Responder e-mails pendentes", today, now)
         .addTask("Organizar apresentação", clock.adding(1, today), now)
+        .run { copy(tasks = tasks.dropLast(1) + tasks.last().copy(items = listOf(TaskItem(text = "Roteiro", done = true), TaskItem(text = "Slides"), TaskItem(text = "Ensaiar em voz alta")))) }
     return d.copy(tasks = d.tasks.mapIndexed { i, t -> if (i == 0) t.copy(important = true, repeats = TaskRepeat(setOf(clock.weekday(today)))) else t })
 }

@@ -5,7 +5,7 @@ import java.time.LocalDate
 // Mesmas regras de Core/Sources/RotinaCore/Fala.swift. Casos em Core/Tests/RotinaCoreTests/tarefas.json.
 
 /** "Ligar pro dentista amanhã às 15h": o que fazer, separado de quando. */
-data class SpokenTask(val title: String, val day: DayKey? = null, val minute: Int? = null, val important: Boolean = false, val repeats: TaskRepeat? = null)
+data class SpokenTask(val title: String, val day: DayKey? = null, val minute: Int? = null, val important: Boolean = false, val repeats: TaskRepeat? = null, val items: List<String> = emptyList())
 
 private val MONTHS = listOf("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 
@@ -56,7 +56,9 @@ fun hearTask(text: String, today: DayKey, nowMinute: Int): SpokenTask {
         if (day == null) day = if (repeats!!.days.isEmpty()) base else (0L..6L).map { first.plusDays(it) }.first { it.sunday in repeats!!.days }
     }
     if (day == null && minute != null) day = if (DayClock.order(minute!!) > DayClock.order(nowMinute)) base else base.plusDays(1)
-    return SpokenTask(title.toString().trim().replaceFirstChar { it.uppercaseChar() }, day?.toString(), minute, important, repeats)
+    val name = title.toString().trim().replaceFirstChar { it.uppercaseChar() }
+    val (short, items) = splitItems(name) ?: (name to emptyList())
+    return SpokenTask(short, day?.toString(), minute, important, repeats, items)
 }
 
 private val EVERY_WEEK = TaskRepeat()

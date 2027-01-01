@@ -79,6 +79,7 @@ import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.goalText
 import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.setLoad
+import app.pessoal.rotina.core.setItem
 import app.pessoal.rotina.core.setTask
 import app.pessoal.rotina.core.weekMinutes
 import app.pessoal.rotina.core.startRest
@@ -142,9 +143,16 @@ fun FocusScreen(onClose: () -> Unit) {
                 Steps(s, now)
                 store.data.tasks.firstOrNull { it.id == s.taskID }?.let { t ->
                     Section(modifier = Modifier.widthIn(max = 560.dp).padding(bottom = 16.dp)) {
+                        val items = t.items.orEmpty()
+                        items.forEachIndexed { i, item ->
+                            fun tick() = store.apply { _, _ -> setItem(item.id, t.id, !item.done) }
+                            Cell(i, items.size + 1, onClick = ::tick, clickLabel = "Marcar") {
+                                Handed(target = { Check(item.text, item.done, accents.of(s.category), onToggle = ::tick) }) { Texts(item.text, muted = item.done) }
+                            }
+                        }
                         val done = t.doneAt != null
                         fun toggle() = store.apply { now, clock -> setTask(t.id, !done, now, clock) }
-                        Cell(onClick = ::toggle, clickLabel = "Marcar") {
+                        Cell(items.size, items.size + 1, onClick = ::toggle, clickLabel = "Marcar") {
                             Handed(target = { Check(t.title, done, colors.primary, onToggle = ::toggle) }) { Texts(if (done) "Tarefa concluída" else "Marcar a tarefa como feita", t.note, muted = done) }
                         }
                     }

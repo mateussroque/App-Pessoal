@@ -47,14 +47,21 @@ class HistoricoTest {
 
     @Test fun `timer de uma tarefa`() {
         fun at(m: Int) = clock.date(day, 600 + m)
-        val task = WorkTask(title = "Relatório", dueDay = day, repeats = TaskRepeat(setOf(2)), createdAt = at(0), note = "Pedir os números")
+        val task = WorkTask(title = "Relatório", dueDay = day, repeats = TaskRepeat(setOf(2)), createdAt = at(0), note = "Pedir os números",
+            items = listOf(TaskItem(text = " Gráficos "), TaskItem(text = " "))).also { assertEquals("0 de 2", it.itemsText) }.tidy
+        assertEquals(listOf("Gráficos"), task.items?.map { it.text }, "item em branco não fica")
         var d = AppData(onboarded = true, tasks = listOf(task)).startSession(task, Category.TRABALHO, 25, at(0), clock)
         assertEquals(task.id, d.session?.taskID)
         assertEquals(d, appDataFromJson(d.toJson()))
         d = d.endSession(true, at(25), clock)
         assertEquals(listOf("Relatório 25"), d.log(day).sessions.map { "${it.title} ${it.minutes}" })
         assertEquals(null, d.tasks[0].doneAt, "pode faltar mais uma rodada")
-        assertEquals(listOf("Pedir os números", "Pedir os números"), d.setTask(task.id, true, at(30), clock).tasks.map { it.note }, "a próxima vez leva as anotações")
+        d = d.setItem(task.items!![0].id, task.id, true)
+        assertEquals("1 de 1", d.tasks[0].itemsText)
+        assertEquals(null, d.tasks[0].doneAt, "marcar os itens não conclui a tarefa")
+        d = d.setTask(task.id, true, at(30), clock)
+        assertEquals(listOf("Pedir os números", "Pedir os números"), d.tasks.map { it.note }, "a próxima vez leva as anotações")
+        assertEquals(listOf("1 de 1", "0 de 1"), d.tasks.map { it.itemsText }, "a próxima vez começa do zero")
     }
 
     @Test fun `nota do dia`() {

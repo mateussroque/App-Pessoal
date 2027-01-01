@@ -124,6 +124,8 @@ public struct WorkTask: Codable, Identifiable, Equatable, Sendable {
     public var createdAt: Date
     /// Anotações livres: endereço, telefone, o que não esquecer.
     public var note: String?
+    /// As partes, cada uma com o seu círculo. nil = nenhuma.
+    public var items: [TaskItem]?
 
     public init(id: UUID = UUID(), title: String, important: Bool = false, dueDay: DayKey? = nil,
                 dueMinute: Int? = nil, repeats: TaskRepeat? = nil, doneAt: Date? = nil, createdAt: Date) {

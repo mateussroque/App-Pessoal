@@ -87,7 +87,23 @@ private struct RunningView: View {
                     .padding(.top, 36)
                     dial(now, over: over, rest: rest)
                     steps(now, over: over)
-                    if let task = store.data.tasks.first(where: { $0.id == session.taskID }) { TaskRow(task: task, showsDay: false) }
+                    if let task = store.data.tasks.first(where: { $0.id == session.taskID }) {
+                        VStack(spacing: 0) {
+                            TaskRow(task: task, showsDay: false)
+                            ForEach(task.items ?? []) { item in
+                                Divider()
+                                HandRow {
+                                    Text(item.text).foregroundStyle(item.done ? .secondary : .primary).frame(maxWidth: .infinity, alignment: .leading)
+                                } target: {
+                                    CheckButton(label: item.text, done: item.done, color: session.category.tint) {
+                                        store.apply { d, _, _ in d.setItem(item.id, of: task.id, done: !item.done) }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
+                    }
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 20)
             }

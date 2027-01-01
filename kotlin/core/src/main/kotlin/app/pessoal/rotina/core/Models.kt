@@ -95,6 +95,8 @@ data class WorkTask(
     val createdAt: Instant,
     /** Anotações livres: endereço, telefone, o que não esquecer. */
     val note: String? = null,
+    /** As partes, cada uma com o seu círculo. null = nenhuma. */
+    val items: List<TaskItem>? = null,
 )
 
 @Serializable

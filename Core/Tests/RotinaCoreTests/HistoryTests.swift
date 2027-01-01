@@ -64,6 +64,10 @@ final class HistoryTests: XCTestCase {
         func at(_ m: Int) -> Date { clock.date(day, minute: 600 + m) }
         var task = WorkTask(title: "Relatório", dueDay: day, repeats: TaskRepeat(days: [2]), createdAt: at(0))
         task.note = "Pedir os números"
+        task.items = [TaskItem(text: " Gráficos "), TaskItem(text: " ")]
+        XCTAssertEqual(task.itemsText, "0 de 2")
+        task = task.tidy
+        XCTAssertEqual(task.items?.map(\.text), ["Gráficos"], "item em branco não fica")
         var d = AppData()
         d.onboarded = true
         d.tasks = [task]
@@ -73,7 +77,11 @@ final class HistoryTests: XCTestCase {
         d.endSession(completed: true, at(25), clock)
         XCTAssertEqual(d.log(day).sessions.map { "\($0.title) \($0.minutes)" }, ["Relatório 25"])
         XCTAssertNil(d.tasks[0].doneAt, "pode faltar mais uma rodada")
+        d.setItem(task.items![0].id, of: task.id, done: true)
+        XCTAssertEqual(d.tasks[0].itemsText, "1 de 1")
+        XCTAssertNil(d.tasks[0].doneAt, "marcar os itens não conclui a tarefa")
         d.setTask(task.id, done: true, at(30), clock)
+        XCTAssertEqual(d.tasks.map(\.itemsText), ["1 de 1", "0 de 1"], "a próxima vez começa do zero")
         XCTAssertEqual(d.tasks.map(\.note), ["Pedir os números", "Pedir os números"], "a próxima vez leva as anotações")
     }
 

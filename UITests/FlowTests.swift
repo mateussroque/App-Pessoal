@@ -140,6 +140,16 @@ final class FlowTests: XCTestCase {
         sleep(1)
         shot("07f-tarefa-repete")
 
+        // Itens: marcar vale na hora
+        let item = app.textFields["Adicionar item"]
+        item.tap()
+        item.typeText("Separar o boleto\n")
+        let check = app.buttons["Marcar Separar o boleto"]
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        check.tap()
+        XCTAssertTrue(app.buttons["Desmarcar Separar o boleto"].waitForExistence(timeout: 5))
+        shot("07f2-tarefa-itens")
+
         // Anotar algo nela e começar o timer ali mesmo
         app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Anotações'")).firstMatch.tap()
         app.typeText("Código de barras no e-mail")
@@ -151,6 +161,7 @@ final class FlowTests: XCTestCase {
         shot("07g-tarefa-tempo")
         app.buttons["Iniciar"].tap()
         XCTAssertTrue(app.buttons["Pausar"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Desmarcar Separar o boleto"].exists)
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Código de barras'")).firstMatch.exists, "as anotações ficam à vista")
         sleep(1)
         shot("07h-tarefa-timer")

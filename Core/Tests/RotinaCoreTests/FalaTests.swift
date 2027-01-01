@@ -8,7 +8,7 @@ final class FalaTests: XCTestCase {
         var acordo, durmo, tarefa, dia, hora: String?
         var agua, copo: Int?
         var blocos, palpites, sobrou: [String]?
-        var importante: Bool?, repete: String?
+        var importante: Bool?, repete: String?, itens: [String]?
     }
 
     private func cases(_ name: String) throws -> [Case] {
@@ -38,6 +38,7 @@ final class FalaTests: XCTestCase {
             XCTAssertEqual(got.minute.map(hhmm), c.hora, c.fala)
             XCTAssertEqual(got.important, c.importante ?? false, c.fala)
             XCTAssertEqual(got.repeats?.text, c.repete, c.fala)
+            XCTAssertEqual(got.items, c.itens ?? [], c.fala)
         }
     }
 

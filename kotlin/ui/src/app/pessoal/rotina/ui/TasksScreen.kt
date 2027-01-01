@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
@@ -33,8 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +50,11 @@ import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.bringForward
 import app.pessoal.rotina.core.movable
 import app.pessoal.rotina.core.restore
+import app.pessoal.rotina.core.TaskItem
 import app.pessoal.rotina.core.WorkTask
+import app.pessoal.rotina.core.itemsText
+import app.pessoal.rotina.core.setItem
+import app.pessoal.rotina.core.tidy
 import app.pessoal.rotina.core.hearTask
 import app.pessoal.rotina.core.freeMinute
 import app.pessoal.rotina.core.hhmm
@@ -125,7 +133,7 @@ fun TaskRow(task: WorkTask, index: Int, count: Int, showsDay: Boolean = true) {
             listOfNotNull(name, time).joinToString(", ")
         }
     }
-    val detail = listOfNotNull(date, task.repeats?.let(::repeatText)).joinToString(" · ").ifEmpty { null }
+    val detail = listOfNotNull(date, task.repeats?.let(::repeatText), task.itemsText).joinToString(" · ").ifEmpty { null }
     Cell(index, count, onClick = { router.cover = Cover.EditTask(task) }, clickLabel = "Editar") {
         Handed(target = {
             Check(task.title, done, colors.primary) {
@@ -185,13 +193,14 @@ fun ColumnScope.QuickTask() {
     LaunchedEffect(Unit) { focus.requestFocus() }
 
     val text = router.draft
-    val heard = remember(text, plain) { if (plain) null else hearTask(text, store.today, store.clock.minute(store.time())).takeIf { it.day != null || it.important } }
+    val heard = remember(text, plain) { if (plain) null else hearTask(text, store.today, store.clock.minute(store.time())).takeIf { it.day != null || it.important || it.items.isNotEmpty() } }
     val dueDay = when (due) { "Hoje" -> store.today; "Amanhã" -> store.clock.adding(1, store.today); else -> null }
     fun add() {
         if (text.isBlank()) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         val day = heard?.day ?: dueDay
         val task = WorkTask(title = heard?.title ?: text.trim(), important = heard?.important ?: false, repeats = heard?.repeats, createdAt = store.time(),
+            items = heard?.items?.map { TaskItem(text = it) }?.ifEmpty { null },
             dueMinute = if (heard?.day != null) heard.minute else minute.takeIf { day != null }, dueDay = day)
         store.apply { _, _ -> copy(tasks = tasks + task) }
         router.draft = ""
@@ -205,7 +214,7 @@ fun ColumnScope.QuickTask() {
             singleLine = true, shape = segment(0, 1), textStyle = type.bodyLarge,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), keyboardActions = KeyboardActions { add() })
         if (heard != null) InputChip(true, { plain = true }, {
-            Text(listOfNotNull("Importante".takeIf { heard.important }, heard.day?.let { dayName(it, store) }, heard.minute?.let(::hhmm), heard.repeats?.let(::repeatText)).joinToString(" · "))
+            Text(listOfNotNull("Importante".takeIf { heard.important }, heard.day?.let { dayName(it, store) }, heard.minute?.let(::hhmm), heard.repeats?.let(::repeatText), "${heard.items.size} itens".takeIf { heard.items.isNotEmpty() }).joinToString(" · "))
         }, trailingIcon = { Icon(Icons.Close, "Não usar", Modifier.size(18.dp)) })
         if (heard?.day != null) heard.minute?.let { PastWarning(heard.day!!, it) }
         else Choice(listOf("Hoje", "Amanhã", "Sem data"), due, { it }) { due = it }
@@ -218,21 +227,48 @@ fun ColumnScope.QuickTask() {
 }
 
 @Composable
-fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
+fun TaskEditor(opened: WorkTask, onClose: () -> Unit) {
     val store = LocalStore.current
     val router = LocalRouter.current
-    var task by remember { mutableStateOf(original) }
+    var original by remember { mutableStateOf(opened) }
+    var task by remember { mutableStateOf(opened) }
+    var adding by remember { mutableStateOf("") }
     var dating by remember { mutableStateOf(false) }
     var repeating by remember { mutableStateOf(false) }
     val day = task.dueDay
     val tomorrow = store.clock.adding(1, store.today)
     fun save(t: WorkTask) = store.apply { _, _ -> copy(tasks = tasks.map { if (it.id == t.id) t.copy(doneAt = it.doneAt) else it }) } // concluir em outro aparelho, nesse meio-tempo, continua valendo
-    EditorFrame("Editar tarefa", task != original, task.title.isNotBlank(), onClose, { save(task.copy(title = task.title.trim())); onClose() }) {
+    fun withNewItem() = if (adding.isBlank()) task else task.copy(items = task.items.orEmpty() + TaskItem(text = adding.trim()))
+    /** Como está na tela, sem nada em branco. */
+    fun written() = withNewItem().copy(title = task.title.ifBlank { original.title }).tidy
+    /** Marcar vale na hora, sem Salvar: é o que se faz no meio do mercado. */
+    fun tick(item: TaskItem) {
+        task = task.setItem(item.id, !item.done)
+        original = original.setItem(item.id, !item.done)
+        store.apply { _, _ -> setItem(item.id, original.id, !item.done) }
+    }
+    EditorFrame("Editar tarefa", task != original || adding.isNotBlank(), task.title.isNotBlank(), onClose, { save(written()); onClose() }) {
         Section {
             OutlinedTextField(task.title, { task = task.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Tarefa") }, shape = segment(0, 2),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
             OutlinedTextField(task.note.orEmpty(), { v -> task = task.copy(note = v.ifEmpty { null }) }, Modifier.fillMaxWidth(), label = { Text("Anotações") }, maxLines = 6, shape = segment(1, 2),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
+        }
+        Section("Itens") {
+            val items = task.items.orEmpty()
+            items.forEachIndexed { i, item ->
+                key(item.id) {
+                    Cell(i, items.size + 1) {
+                        Handed(target = { Check(item.text, item.done, colors.primary) { tick(item) } }) {
+                            BasicTextField(item.text, { v -> task = task.copy(items = task.items?.map { if (it.id == item.id) it.copy(text = v) else it }) },
+                                Modifier.weight(1f).semantics { contentDescription = "Item" }, singleLine = true, cursorBrush = SolidColor(colors.primary),
+                                textStyle = type.bodyLarge.copy(color = if (item.done) colors.onSurfaceVariant else colors.onSurface))
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(adding, { adding = it }, Modifier.fillMaxWidth(), label = { Text("Adicionar item") }, singleLine = true, shape = segment(items.size, items.size + 1),
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), keyboardActions = KeyboardActions { task = withNewItem(); adding = "" })
         }
         Section { SwitchCell("Importante", task.important) { task = task.copy(important = it) } }
         Section {
@@ -254,7 +290,7 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
         }
         if (original.doneAt == null) Section {
             Cell(onClick = {
-                val t = task.copy(title = task.title.trim().ifEmpty { original.title })
+                val t = written()
                 save(t)
                 onClose()
                 router.sheet = Sheet.FocusSetup(t)
@@ -266,7 +302,7 @@ fun TaskEditor(original: WorkTask, onClose: () -> Unit) {
         Section {
             val movable = original.doneAt == null && day != tomorrow
             if (movable) Cell(0, 2, onClick = {
-                save(task.copy(title = task.title.trim().ifEmpty { original.title }, dueDay = tomorrow))
+                save(written().copy(dueDay = tomorrow))
                 onClose()
                 router.say("Passou para amanhã.") { save(original) }
             }) {

@@ -54,6 +54,7 @@ public extension WorkTask {
         func on(_ day: DayKey, _ r: TaskRepeat) -> WorkTask {
             var t = self
             t.id = id.following; t.dueDay = day; t.doneAt = nil; t.createdAt = now; t.repeats = r
+            t.items = items?.map { TaskItem(id: $0.id, text: $0.text) }
             return t
         }
         if !r.days.isEmpty { return (1...7).map { clock.adding($0, to: from) }.first { r.days.contains(clock.weekday($0)) }.map { on($0, r) } }
