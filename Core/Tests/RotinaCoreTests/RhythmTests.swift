@@ -34,6 +34,9 @@ final class RhythmTests: XCTestCase {
         let monday = "3 blocos. Primeiro: Yoga, 07:00. Na semana passada: 3 dias bons e 2 h 40 min de foco."
         XCTAssertEqual(morning(clock.date(today, minute: 300), today), monday)
         XCTAssertEqual(morning(clock.date(clock.adding(-1, to: today), minute: 1300), today), monday)
+        d.setGoal(160, for: .treino)
+        d.setGoal(60, for: .estudo)
+        XCTAssertEqual(morning(clock.date(today, minute: 300), today), monday + " Objetivo batido: Treino.", "só conta o que deu certo")
         let next = clock.adding(7, to: today)
         XCTAssertFalse(morning(clock.date(clock.adding(-1, to: next), minute: 300), next)?.contains("semana") ?? false)
 

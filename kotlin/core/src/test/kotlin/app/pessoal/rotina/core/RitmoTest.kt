@@ -33,6 +33,8 @@ class RitmoTest {
         val monday = "3 blocos. Primeiro: Yoga, 07:00. Na semana passada: 3 dias bons e 2 h 40 min de foco."
         assertEquals(monday, morning(clock.date(today, 300), today))
         assertEquals(monday, morning(clock.date(clock.adding(-1, today), 1300), today))
+        d = d.setGoal(160, Category.TREINO).setGoal(60, Category.ESTUDO)
+        assertEquals("$monday Objetivo batido: Treino.", morning(clock.date(today, 300), today), "só conta o que deu certo")
         val next = clock.adding(7, today)
         assertEquals(false, morning(clock.date(clock.adding(-1, next), 300), next).orEmpty().contains("semana"))
     }

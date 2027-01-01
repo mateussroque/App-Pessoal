@@ -140,9 +140,14 @@ public enum ReminderPlanner {
         guard clock.weekday(key) == 2, isToday || data.days[clock.adding(-1, to: key)] != nil else { return "" }
         let week = (1...7).map { clock.adding(-$0, to: key) }
         let good = week.filter { (data.score($0) ?? 0) >= AppData.goodDay }.count
-        let focus = week.reduce(0) { $0 + data.log($1).sessions.reduce(0) { $0 + $1.minutes } }
+        let sessions = week.flatMap { data.log($0).sessions }
+        let focus = sessions.reduce(0) { $0 + $1.minutes }
+        let met = data.allActivities.filter { a in
+            data.goals[a.id].map { goal in sessions.reduce(0) { $0 + ($1.category.id == a.id ? $1.minutes : 0) } >= goal } ?? false
+        }.map(\.label)
         let parts = [good > 0 ? plural(good, "dia bom", "dias bons") : nil, focus > 0 ? "\(durationText(focus)) de foco" : nil].compactMap { $0 }
         return parts.isEmpty ? "" : " Na semana passada: \(parts.joined(separator: " e "))."
+            + (met.isEmpty ? "" : " Objetivo batido: \(met.joined(separator: ", ")).")
     }
 
     private static func eveningDate(_ data: AppData, _ clock: DayClock, _ key: DayKey) -> Date {

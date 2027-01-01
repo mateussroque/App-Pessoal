@@ -110,9 +110,12 @@ object ReminderPlanner {
         if (clock.weekday(key) != 2 || (!isToday && clock.adding(-1, key) !in data.days)) return ""
         val week = (1..7).map { clock.adding(-it, key) }
         val good = week.count { (data.score(it) ?: 0.0) >= GOOD_DAY }
-        val focus = week.sumOf { day -> data.log(day).sessions.sumOf { it.minutes } }
+        val sessions = week.flatMap { data.log(it).sessions }
+        val focus = sessions.sumOf { it.minutes }
+        val met = data.allActivities.filter { a -> data.goals[a.id]?.let { goal -> sessions.filter { it.category.id == a.id }.sumOf { it.minutes } >= goal } ?: false }
         val parts = listOfNotNull(if (good > 0) plural(good, "dia bom", "dias bons") else null, if (focus > 0) "${durationText(focus)} de foco" else null)
-        return if (parts.isEmpty()) "" else " Na semana passada: ${parts.joinToString(" e ")}."
+        return if (parts.isEmpty()) "" else " Na semana passada: ${parts.joinToString(" e ")}." +
+            if (met.isEmpty()) "" else " Objetivo batido: ${met.joinToString(", ") { it.label }}."
     }
 
     private fun evening(data: AppData, clock: DayClock, key: DayKey): Instant =
