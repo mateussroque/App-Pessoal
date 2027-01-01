@@ -67,7 +67,9 @@ struct SummaryView: View {
                 }
                 HStack {
                     ForEach(days, id: \.self) { key in
-                        Button { past = key } label: { DayRing(day: key) }.buttonStyle(.plain).disabled(store.data.score(key) == nil || key == store.today)
+                        // Botão desligado apagaria o anel de hoje.
+                        if store.data.score(key) == nil || key == store.today { DayRing(day: key) }
+                        else { Button { past = key } label: { DayRing(day: key) }.buttonStyle(.plain) }
                     }
                 }
             }
