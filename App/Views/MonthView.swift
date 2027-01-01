@@ -77,8 +77,8 @@ struct MonthView: View {
                 ForEach(0..<7, id: \.self) { Text(RoutineView.short(clock.weekday(days[$0]))).font(.caption2).foregroundStyle(.secondary) }
                 ForEach(days, id: \.self) { day in
                     let score = store.data.score(day)
-                    Button { past = day } label: { DayCell(day: day, score: score, off: store.data.log(day).off) }
-                        .buttonStyle(.plain).disabled(score == nil || day == store.today)
+                    let cell = DayCell(day: day, score: score, off: store.data.log(day).off)
+                    if score == nil || day == store.today { cell } else { Button { past = day } label: { cell }.buttonStyle(.plain) }
                 }
             }
             .padding(.vertical, 6)
