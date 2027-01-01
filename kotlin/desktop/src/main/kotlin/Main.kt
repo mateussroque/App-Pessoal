@@ -208,6 +208,8 @@ fun main(args: Array<String>) {
         }
         if (isTraySupported) Tray(icon, tray, effects.status, onAction = ::show) {
             Item("Abrir o $APP_NAME", onClick = ::show)
+            Item("Nova tarefa") { shortcut(Key.N, store, router); show() }
+            if (store.data.session == null) Item("Iniciar foco") { shortcut(Key.T, store, router); show() }
             store.data.session?.let { Item(if (it.isPaused) "Continuar o timer" else "Pausar o timer") { store.session(SessionAction.TOGGLE_PAUSE) } }
             Item("Registrar água") { store.water() }
             Item("Sair") { exitApplication() }
