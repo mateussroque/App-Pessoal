@@ -13,11 +13,17 @@ import android.widget.RemoteViews
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.Category
 import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.GOOD_DAY
+import app.pessoal.rotina.core.allActivities
+import app.pessoal.rotina.core.goalText
 import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.litros
 import app.pessoal.rotina.core.log
+import app.pessoal.rotina.core.score
 import app.pessoal.rotina.core.tasksForToday
+import app.pessoal.rotina.core.weekMinutes
 import app.pessoal.rotina.ui.Now
+import app.pessoal.rotina.ui.shortWeekday
 import java.time.Duration
 import java.time.Instant
 
@@ -37,6 +43,12 @@ class TasksWidget : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = context.prumo.store.refresh()
 }
 
+/** Os últimos 7 dias e os objetivos de foco da semana. */
+class WeekWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = context.prumo.store.refresh()
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = context.prumo.store.refresh()
+}
+
 object Widgets {
     fun update(context: Context, data: AppData, clock: DayClock, now: Instant) {
         val manager = AppWidgetManager.getInstance(context) ?: return
@@ -46,12 +58,45 @@ object Widgets {
         }
         put(NowWidget::class.java) { nowViews(context, data, clock, now) }
         put(WaterWidget::class.java) { waterViews(context, data, clock, now) }
-        manager.getAppWidgetIds(ComponentName(context, TasksWidget::class.java)).forEach { id ->
+        fun sized(type: Class<*>, build: (Int) -> RemoteViews) = manager.getAppWidgetIds(ComponentName(context, type)).forEach { id ->
             // Em pé, a altura é a maior das duas que o sistema informa; deitado, a menor.
             val upright = context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-            val height = manager.getAppWidgetOptions(id).getInt(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-            manager.updateAppWidget(id, taskViews(context, data, clock, now, height))
+            manager.updateAppWidget(id, build(manager.getAppWidgetOptions(id).getInt(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)))
         }
+        sized(TasksWidget::class.java) { taskViews(context, data, clock, now, it) }
+        sized(WeekWidget::class.java) { weekViews(context, data, clock, now, it) }
+    }
+
+    fun weekViews(context: Context, data: AppData, clock: DayClock, now: Instant, height: Int) = RemoteViews(context.packageName, R.layout.widget_week).apply {
+        val today = clock.key(now)
+        val days = (6 downTo 0).map { clock.adding(-it, today) }
+        val good = days.count { (data.score(it) ?: 0.0) >= GOOD_DAY }
+        setTextViewText(R.id.title, when (good) { 0 -> "Últimos 7 dias"; 1 -> "1 dia bom nos últimos 7"; else -> "$good dias bons nos últimos 7" })
+        removeAllViews(R.id.days)
+        days.forEach { day ->
+            val score = data.score(day)
+            val name = shortWeekday(clock.weekday(day))
+            addView(R.id.days, RemoteViews(context.packageName, R.layout.widget_day).apply {
+                setTextViewText(R.id.name, name)
+                val isGood = (score ?: 0.0) >= GOOD_DAY
+                setViewVisibility(R.id.good, if (isGood) View.VISIBLE else View.GONE)
+                setViewVisibility(R.id.progress, if (isGood) View.GONE else View.VISIBLE)
+                setProgressBar(R.id.progress, 100, ((score ?: 0.0) * 100).toInt(), false)
+                setContentDescription(R.id.row, "$name: ${score?.let { "${(it * 100).toInt()} por cento" } ?: if (data.log(day).off) "folga" else "sem registro"}")
+            })
+        }
+        removeAllViews(R.id.list)
+        data.allActivities.filter { it.id in data.goals }.take(((height - 98) / 28).coerceIn(0, 6)).forEach { c ->
+            val goal = data.goals.getValue(c.id)
+            val done = data.weekMinutes(c, now, clock)
+            addView(R.id.list, RemoteViews(context.packageName, R.layout.widget_goal).apply {
+                setImageViewResource(R.id.icon, c.drawable)
+                setProgressBar(R.id.progress, goal, minOf(done, goal), false)
+                setTextViewText(R.id.time, goalText(done, goal))
+                setContentDescription(R.id.row, "${c.label}: ${goalText(done, goal)} nesta semana")
+            })
+        }
+        setOnClickPendingIntent(R.id.root, Notifier.openApp(context, "resumo"))
     }
 
     fun nowViews(context: Context, data: AppData, clock: DayClock, now: Instant) = RemoteViews(context.packageName, R.layout.widget_now).apply {

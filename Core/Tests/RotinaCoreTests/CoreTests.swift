@@ -513,6 +513,19 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(s.isExpired(at(9).addingTimeInterval(2 * 86_400), clock))
     }
 
+    func testWeekWidget() {
+        var d = base()
+        d.setGoal(300, for: .estudo)
+        let sunday = clock.adding(-1, to: day)
+        let evening = clock.date(sunday, minute: 1200)
+        d.days[sunday, default: DayLog()].sessions = [SessionRecord(title: "Inglês", category: .estudo, minutes: 90, at: evening)]
+        let s = WidgetSnapshot(d, clock, now: evening)
+        XCTAssertEqual(s.week?.count, 7)
+        XCTAssertEqual(s.week?.last?.id, sunday)
+        XCTAssertEqual(s.weekGoals(evening, clock).map(\.minutes), [90])
+        XCTAssertEqual(s.weekGoals(at(10), clock).map(\.minutes), [0], "segunda recomeça")
+    }
+
     // MARK: Silêncio
 
     func testQuietFollowsTheTimer() {

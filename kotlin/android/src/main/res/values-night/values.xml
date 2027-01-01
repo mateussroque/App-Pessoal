@@ -5,6 +5,8 @@
     <color name="muted">#C8C4D6</color>
     <color name="primary">#C4C0FF</color>
     <color name="on_primary">#220A9D</color>
+    <color name="primary_soft">#3A3766</color>
+    <color name="good">#7FDB97</color>
     <color name="water">#67D5EE</color>
     <color name="water_soft">#1E3D46</color>
     <style name="Prumo" parent="android:Theme.Material.NoActionBar">

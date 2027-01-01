@@ -11,7 +11,7 @@ struct RoutineView: View {
     static func only(_ wd: Int) -> String {
         ["", "Só aos domingos", "Só às segundas", "Só às terças", "Só às quartas", "Só às quintas", "Só às sextas", "Só aos sábados"][wd]
     }
-    static func short(_ wd: Int) -> String { ["", "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][wd] }
+    static func short(_ wd: Int) -> String { shortWeekday(wd) }
 
     var body: some View {
         let list = store.data.blocks.filter { $0.weekdays.contains(weekday) }

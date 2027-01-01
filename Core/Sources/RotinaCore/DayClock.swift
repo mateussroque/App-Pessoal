@@ -63,6 +63,9 @@ public struct DayClock {
     }
 }
 
+/// 1 = domingo.
+public func shortWeekday(_ wd: Int) -> String { ["", "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][wd] }
+
 public func hhmm(_ minute: Int) -> String {
     String(format: "%02d:%02d", minute / 60, minute % 60)
 }

@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row" android:theme="@android:style/Theme.DeviceDefault.DayNight"
+    android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+    <FrameLayout android:layout_width="28dp" android:layout_height="28dp">
+        <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="28dp" android:layout_height="28dp"
+            android:progressDrawable="@drawable/widget_ring" android:max="100" />
+        <ImageView android:id="@+id/good" android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/ic_good" android:tint="@color/good" android:visibility="gone" android:contentDescription="@null" />
+    </FrameLayout>
+    <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:textColor="@color/muted" android:textSize="12sp" android:maxLines="1" />
+</LinearLayout>

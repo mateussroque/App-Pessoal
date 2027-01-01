@@ -244,6 +244,10 @@ class AndroidTest {
         val water = shot("widget-agua", 160, 160, Widgets.waterViews(app, store.data, store.clock, Instant.now()))
         assertEquals("+250 ml", water.findViewById<TextView>(R.id.add).text.toString())
 
+        val week = shot("widget-semana", 330, 160, Widgets.weekViews(app, store.data, store.clock, Instant.now(), 160))
+        assertEquals(7, week.findViewById<ViewGroup>(R.id.days).childCount)
+        assertEquals(2, week.findViewById<ViewGroup>(R.id.list).childCount)
+
         val open = store.data.tasksForToday(store.today)
         val tasks = shot("widget-tarefas", 330, 160, Widgets.taskViews(app, store.data, store.clock, Instant.now(), 160))
         val list = tasks.findViewById<ViewGroup>(R.id.list)

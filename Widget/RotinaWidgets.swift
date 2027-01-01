@@ -9,6 +9,7 @@ struct RotinaWidgets: WidgetBundle {
         NowWidget()
         WaterWidget()
         TasksWidget()
+        WeekWidget()
         RotinaLiveActivity()
         if #available(iOS 18, *) {
             WaterControl()
@@ -208,6 +209,61 @@ struct TasksWidgetView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Concluir \(t.title)")
+    }
+}
+
+struct WeekWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "semana", provider: SnapshotProvider()) { WeekWidgetView(entry: $0).containerBackground(.background, for: .widget) }
+            .configurationDisplayName("Minha semana")
+            .description("Os últimos 7 dias e os objetivos de foco.")
+            .supportedFamilies([.systemMedium])
+    }
+}
+
+struct WeekWidgetView: View {
+    var entry: SnapshotEntry
+
+    var body: some View {
+        Group {
+            if let s = entry.snapshot, let week = s.week, !s.isExpired(entry.date, DayClock()) {
+                let goals = s.weekGoals(entry.date, DayClock()).prefix(2), good = week.filter(\.isGood).count
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(good == 0 ? "Últimos 7 dias" : good == 1 ? "1 dia bom nos últimos 7" : "\(good) dias bons nos últimos 7").font(.headline)
+                    HStack(spacing: 0) { ForEach(week) { day($0) } }
+                    ForEach(goals) { goal($0) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: goals.isEmpty ? .leading : .topLeading)
+            } else { OpenApp() }
+        }
+        .widgetURL(URL(string: "rotinapessoal://resumo"))
+    }
+
+    private func day(_ d: WidgetSnapshot.Day) -> some View {
+        let color: Color = d.isGood ? .green : .prumo
+        return VStack(spacing: 3) {
+            ZStack {
+                Circle().stroke(color.opacity(0.2), lineWidth: 4)
+                Circle().trim(from: 0, to: min(1, d.score ?? 0)).stroke(color, style: .init(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+                if d.isGood { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.green) }
+                if d.off { Image(systemName: "moon.zzz.fill").font(.caption2).foregroundStyle(.secondary) }
+            }
+            .frame(width: 24, height: 24)
+            Text(shortWeekday(DayClock().weekday(d.id))).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(shortWeekday(DayClock().weekday(d.id))): \(d.score.map { "\(Int($0 * 100)) por cento" } ?? (d.off ? "folga" : "sem registro"))")
+    }
+
+    private func goal(_ g: WidgetSnapshot.Goal) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: g.category.symbol).font(.caption).foregroundStyle(g.category.tint).frame(width: 18)
+            ProgressView(value: min(1, Double(g.minutes) / Double(max(1, g.goal)))).tint(g.category.tint)
+            Text(goalText(g.minutes, g.goal)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(g.category.label): \(goalText(g.minutes, g.goal)) nesta semana")
     }
 }
 

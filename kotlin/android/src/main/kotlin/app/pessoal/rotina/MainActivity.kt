@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity(), Host, CalendarSource {
         when (path.firstOrNull()) {
             "foco" -> router.focus(store.data.session != null)
             "tarefas" -> router.tab = Tab.TASKS
+            "resumo" -> router.tab = Tab.SUMMARY
             "nova-tarefa" -> { router.tab = Tab.TASKS; router.sheet = Sheet.NewTask }
             "bloco" -> if (path[1] == store.today) router.sheet = Sheet.Block(UUID.fromString(path[2]), path[1])
         }
