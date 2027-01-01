@@ -30,7 +30,10 @@ final class Store {
     private func load() {
         guard !loaded else { return }
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-uiReset") { try? FileManager.default.removeItem(at: file) }
+        if ProcessInfo.processInfo.arguments.contains("-uiReset") {
+            try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.removeItem(at: copiesFolder)
+        }
         #endif
         guard FileManager.default.fileExists(atPath: file.path) else { loaded = true; return }
         // iPhone recém-reiniciado e ainda bloqueado: o arquivo existe mas não abre.
@@ -42,7 +45,7 @@ final class Store {
             let copy = file.deletingLastPathComponent()
                 .appendingPathComponent("rotina-ilegivel-\(Int(Date().timeIntervalSince1970)).json")
             try? raw.write(to: copy)
-            problem = "Não consegui ler seus dados salvos. Guardei uma cópia. Se você tem um backup, restaure antes de continuar."
+            problem = "Não consegui ler seus dados salvos. Guardei o arquivo. Em Resumo › Backup, volte para um dia anterior ou restaure um backup."
         }
         loaded = true
     }
@@ -74,6 +77,7 @@ final class Store {
     func settle() async { await effects?.value }
 
     private func save() {
+        keepCopy()
         do {
             try JSONEncoder().encode(data).write(to: file, options: .atomic)
             problem = nil
@@ -95,6 +99,37 @@ final class Store {
         effects = task
         return task
     }
+
+    // MARK: Cópias automáticas
+
+    private var copiesFolder: URL { file.deletingLastPathComponent().appendingPathComponent("copias") }
+
+    /// Na primeira mudança de cada dia, guarda como o último dia usado terminou. Ficam os 7 mais recentes.
+    private func keepCopy() {
+        let files = FileManager.default
+        guard problem == nil, let changed = try? files.attributesOfItem(atPath: file.path)[.modificationDate] as? Date else { return }
+        let day = clock.key(for: changed), copy = copiesFolder.appendingPathComponent("\(day).json")
+        guard day < today, !files.fileExists(atPath: copy.path) else { return }
+        try? files.createDirectory(at: copiesFolder, withIntermediateDirectories: true)
+        try? files.copyItem(at: file, to: copy)
+        for old in copies.dropFirst(7) { try? files.removeItem(at: copiesFolder.appendingPathComponent("\(old).json")) }
+    }
+
+    /// Dias com cópia, do mais novo ao mais antigo.
+    var copies: [DayKey] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: copiesFolder.path)) ?? []
+        return names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted(by: >)
+    }
+
+    #if DEBUG
+    /// Como se o app já viesse sendo usado: as cópias de ontem e de anteontem.
+    func pretendCopies() {
+        try? FileManager.default.createDirectory(at: copiesFolder, withIntermediateDirectories: true)
+        for n in 1...2 { try? exportData().write(to: copiesFolder.appendingPathComponent("\(clock.adding(-n, to: today)).json")) }
+    }
+    #endif
+
+    func copy(of day: DayKey) -> Data? { try? Data(contentsOf: copiesFolder.appendingPathComponent("\(day).json")) }
 
     // MARK: Backup
 

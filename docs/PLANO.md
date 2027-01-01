@@ -155,7 +155,7 @@ Opcional, em **Resumo › Ajustes › Sincronizar aparelhos**. Você escolhe a m
 | Siri, Atalhos e Botão de Ação | Incluídos: água, foco, o que vem agora, terminei, nova tarefa, anotar o dia e começar o dia |
 | Segurar o ícone do app | Nova tarefa, iniciar foco e beber água |
 | Apple Saúde | Fora por enquanto |
-| Outros aparelhos | Opcional, por uma pasta da sua nuvem. Sem isso, os dados ficam só no aparelho, com backup em arquivo. |
+| Outros aparelhos | Opcional, por uma pasta da sua nuvem. Sem isso, os dados ficam só no aparelho, com backup em arquivo. O app também guarda sozinho como cada um dos últimos 7 dias de uso terminou, e volta com um toque. |
 | Entrar com Google ou Apple | Não existe. O do Google depende de um cadastro seu no Google Cloud; o da Apple, da conta paga de desenvolvedor. |
 
 **No Android:** a notificação fixa faz o papel da Ilha, e no Android 16 ou mais novo o timer pode aparecer no alto da tela. Não há fila de 64 avisos: o app marca um despertador por vez e o refaz ao reiniciar o celular. Calendário só para leitura; atalhos ao segurar o ícone.

@@ -263,11 +263,21 @@ extension View {
 /// Escolhe um arquivo, confirma e substitui os dados.
 struct BackupImporter: ViewModifier {
     @Environment(Store.self) private var store
+    @Environment(Router.self) private var router
     @Binding var isPresented: Bool
+    /// Uma cópia automática escolhida: segue o mesmo caminho do arquivo.
+    @Binding var chosen: Data?
     @State private var pending: Data?
     @State private var message: String?
+
+    init(isPresented: Binding<Bool>, chosen: Binding<Data?> = .constant(nil)) {
+        _isPresented = isPresented
+        _chosen = chosen
+    }
+
     func body(content: Content) -> some View {
         content
+            .onChange(of: chosen) { _, new in if let new { pending = new; chosen = nil } }
             .fileImporter(isPresented: $isPresented, allowedContentTypes: [.json]) { result in
                 guard case .success(let url) = result else { return }
                 let scoped = url.startAccessingSecurityScopedResource()
@@ -278,9 +288,13 @@ struct BackupImporter: ViewModifier {
             .confirmationDialog("Substituir tudo pelo backup?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                                 titleVisibility: .visible, presenting: pending) { raw in
                 Button("Substituir", role: .destructive) {
-                    do { try store.importData(raw); message = "Backup restaurado." } catch { message = "Esse arquivo não é um backup válido." }
+                    let before = try? store.exportData()
+                    do {
+                        try store.importData(raw)
+                        router.offerUndo("Backup restaurado") { if let before { try? store.importData(before) } }
+                    } catch { message = "Esse arquivo não é um backup válido." }
                 }
-            }
+            } message: { _ in Text("O que está no app agora será trocado. Dá para desfazer em seguida.") }
             .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK", role: .cancel) { message = nil } }
     }
 }

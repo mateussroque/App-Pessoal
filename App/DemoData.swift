@@ -13,6 +13,7 @@ enum DemoData {
         if args.contains("-uiFim") {
             Store.shared.apply { d, now, clock in d.startSession(title: "Inglês", category: .estudo, minutes: 25, now.addingTimeInterval(-1600), clock) }
         }
+        if args.contains("-uiCopias") { Store.shared.pretendCopies() }
         if args.contains("-uiFoco") { Store.shared.apply { d, _, _ in d.quiet["estudo"] = QuietRule() } }
     }
 

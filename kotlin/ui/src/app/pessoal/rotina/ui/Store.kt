@@ -42,7 +42,7 @@ interface Effects {
 enum class SessionAction { TOGGLE_PAUSE, RESUME, FINISH, EXTEND, REST, BREAK }
 
 /** Única fonte de verdade. Toda mudança passa por [apply], que salva e atualiza o resto. Só na thread principal. */
-class Store(private val file: File, private val effects: Effects, private val now: () -> Instant = { Instant.now() }) {
+class Store(val file: File, private val effects: Effects, private val now: () -> Instant = { Instant.now() }) {
     var data by mutableStateOf(AppData())
         private set
     var problem by mutableStateOf<String?>(null)
@@ -62,7 +62,7 @@ class Store(private val file: File, private val effects: Effects, private val no
         } catch (_: Exception) {
             // Nunca sobrescreve o que não conseguiu ler.
             file.copyTo(File(file.parentFile, "rotina-ilegivel-${now().epochSecond}.json"), overwrite = true)
-            problem = "Não consegui ler seus dados salvos. Guardei uma cópia. Se você tem um backup, restaure antes de continuar."
+            problem = "Não consegui ler seus dados salvos. Guardei o arquivo. Em Resumo › Backup, volte para um dia anterior ou restaure um backup."
         }
     }
 
@@ -84,6 +84,7 @@ class Store(private val file: File, private val effects: Effects, private val no
     fun refresh() = apply { _, _ -> this }
 
     private fun save() {
+        keepCopy()
         try {
             file.parentFile?.mkdirs()
             val temp = File(file.path + ".novo")
@@ -94,6 +95,25 @@ class Store(private val file: File, private val effects: Effects, private val no
             problem = "Não consegui salvar: ${e.message}"
         }
     }
+
+    private val copiesFolder = File(file.parentFile, file.nameWithoutExtension + "-copias")
+    private fun copyFile(day: DayKey) = File(copiesFolder, "$day.json")
+
+    /** Na primeira mudança de cada dia, guarda como o último dia usado terminou. Ficam os 7 mais recentes. */
+    private fun keepCopy() {
+        if (problem != null || !file.exists()) return
+        val day = clock.key(Instant.ofEpochMilli(file.lastModified()))
+        if (day >= today || copyFile(day).exists()) return
+        runCatching {
+            file.copyTo(copyFile(day))
+            copies().drop(7).forEach { copyFile(it).delete() }
+        }
+    }
+
+    /** Dias com cópia, do mais novo ao mais antigo. */
+    fun copies(): List<DayKey> = copiesFolder.list().orEmpty().filter { it.endsWith(".json") }.map { it.removeSuffix(".json") }.sortedDescending()
+
+    fun copy(day: DayKey): String = runCatching { copyFile(day).readText() }.getOrDefault("")
 
     fun restore(json: String): Boolean {
         val backup = try { appDataFromJson(json) } catch (_: Exception) { return false }

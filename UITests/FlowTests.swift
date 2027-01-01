@@ -326,7 +326,7 @@ final class FlowTests: XCTestCase {
 
         // Outra pessoa, com uma rodada de foco que acabou de acabar: pausa e mais uma.
         app.terminate()
-        app.launchArguments = ["-uiReset", "-uiDemo", "-uiFim"]
+        app.launchArguments = ["-uiReset", "-uiDemo", "-uiFim", "-uiCopias"]
         app.launch()
         let over = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Tempo concluído'")).firstMatch
         XCTAssertTrue(over.waitForExistence(timeout: 10))
@@ -340,6 +340,27 @@ final class FlowTests: XCTestCase {
         shot("95-pausa")
         app.buttons["Continuar"].tap()
         XCTAssertTrue(app.buttons["Pausar"].waitForExistence(timeout: 5))
+
+        // A cópia de ontem ainda não tinha a pausa: voltar para ela, e desfazer.
+        app.swipeDown(velocity: .fast)
+        openTab("Resumo")
+        let backup = app.buttons["Backup"]
+        for _ in 0..<5 where !backup.exists || backup.frame.maxY > app.tabBars.firstMatch.frame.minY - 80 { app.swipeUp(velocity: .slow); sleep(1) }
+        backup.tap()
+        let copies = app.buttons.matching(NSPredicate(format: "label CONTAINS ' de '"))
+        XCTAssertTrue(copies.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(copies.count, 2)
+        shot("96-copias")
+        copies.firstMatch.tap()
+        let replace = app.buttons["Substituir"]
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        sleep(1)
+        shot("97-copias-pergunta")
+        replace.tap()
+        let undo = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Desfazer'")).firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        shot("98-copias-desfazer")
+        undo.tap()
     }
 
     func testDarkAndLargeText() {

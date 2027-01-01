@@ -47,6 +47,7 @@ import app.pessoal.rotina.core.score
 import app.pessoal.rotina.core.streak
 import app.pessoal.rotina.core.toJson
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 @Composable
@@ -250,6 +251,12 @@ fun SettingsSheet(page: SettingsPage) {
                     Cell(0, 2, onClick = { host.saveBackup(store, router) }) { Icon(Icons.Upload, null, tint = colors.primary); Text("Salvar backup", style = type.bodyLarge) }
                     Cell(1, 2, onClick = { host.openBackup(router) }) { Icon(Icons.Download, null, tint = colors.primary); Text("Restaurar backup", style = type.bodyLarge) }
                 }
+                val copies = remember { store.copies() }
+                if (copies.isNotEmpty()) Section("Voltar para como estava", footer = "O app guarda sozinho como cada dia terminou, nos últimos 7 dias de uso.") {
+                    copies.forEachIndexed { i, day ->
+                        Cell(i, copies.size, onClick = { router.backup = store.copy(day) }) { Icon(Icons.Undo, null, tint = colors.primary); Text(LocalDate.parse(day).text("EEEE, d 'de' MMMM"), style = type.bodyLarge) }
+                    }
+                }
             }
         }
     }
@@ -309,8 +316,9 @@ fun RestoreDialog() {
     val json = router.backup
     if (json != null) {
         if (json.isBlank()) { SideEffect { router.backup = null; failed = true } }
-        else OptionsDialog("Substituir tudo pelo backup?", "O que está no app agora será trocado pelo conteúdo do arquivo.", listOf("Substituir" to {
-            if (store.restore(json)) router.say("Backup restaurado.") else failed = true
+        else OptionsDialog("Substituir tudo pelo backup?", "O que está no app agora será trocado. Dá para desfazer em seguida.", listOf("Substituir" to {
+            val before = store.data
+            if (store.restore(json)) router.say("Backup restaurado.") { store.apply { _, _ -> before } } else failed = true
         }), destructive = true) { router.backup = null }
     }
     if (failed) OptionsDialog("Não consegui abrir esse backup", "Escolha o arquivo prumo-backup.json salvo pelo app.", emptyList()) { failed = false }

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct SummaryView: View {
     @Environment(Store.self) private var store
     @State private var importing = false
+    @State private var chosen: Data?
     @State private var message: String?
     @State private var past: DayKey?
 
@@ -25,7 +26,7 @@ struct SummaryView: View {
                     NavigationLink { QuietView() } label: { Label("Foco por atividade", systemImage: "moon") }
                     NavigationLink { integrations } label: { Label("Ilha, Calendário e Siri", systemImage: "app.connected.to.app.below.fill") }
                     NavigationLink { SyncView() } label: { Label("Sincronizar aparelhos", systemImage: "arrow.triangle.2.circlepath") }
-                    NavigationLink { Form { backup }.navigationTitle("Backup") } label: { Label("Backup", systemImage: "externaldrive") }
+                    NavigationLink { Form { backup }.navigationTitle("Backup").undoInset() } label: { Label("Backup", systemImage: "externaldrive") }
                     Picker(selection: bind(\.leftHanded)) {
                         Text("Direita").tag(false)
                         Text("Esquerda").tag(true)
@@ -45,7 +46,7 @@ struct SummaryView: View {
             .navigationTitle("Resumo")
             .nowBarInset()
         }
-        .modifier(BackupImporter(isPresented: $importing))
+        .modifier(BackupImporter(isPresented: $importing, chosen: $chosen))
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK", role: .cancel) { message = nil } }
     }
 
@@ -164,11 +165,21 @@ struct SummaryView: View {
         .navigationTitle("Ilha, Calendário e Siri")
     }
 
-    private var backup: some View {
+    @ViewBuilder private var backup: some View {
         Section {
             ShareLink(item: BackupFile(), preview: SharePreview("Backup do \(AppInfo.name)")) { Label("Salvar backup", systemImage: "square.and.arrow.up") }
             Button { importing = true } label: { Label("Restaurar backup", systemImage: "square.and.arrow.down") }
         } footer: { Text("\(FolderSync.shared.isOn ? "" : "Seus dados ficam só neste iPhone. ")Apagar o app apaga tudo; guarde um backup no Arquivos de vez em quando.") }
+        let copies = store.copies
+        if !copies.isEmpty {
+            Section {
+                ForEach(copies, id: \.self) { day in
+                    Button { chosen = store.copy(of: day) } label: {
+                        Label(store.clock.midnight(day).formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptBR)).capitalizedFirst, systemImage: "clock.arrow.circlepath")
+                    }
+                }
+            } header: { Text("Voltar para como estava") } footer: { Text("O app guarda sozinho como cada dia terminou, nos últimos 7 dias de uso.") }
+        }
     }
 
     private func set(_ change: @escaping (inout Settings) -> Void) { store.apply { d, _, _ in change(&d.settings) } }

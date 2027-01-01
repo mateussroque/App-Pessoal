@@ -103,6 +103,10 @@ class TelasTest {
         shot("nova-tarefa") { _, r -> r.sheet = Sheet.NewTask }
         shot("nova-tarefa-repete") { _, r -> r.draft = "Pagar aluguel todo dia 5"; r.sheet = Sheet.NewTask }
         shot("nova-tarefa-dita") { _, r -> r.draft = "Dentista sexta às 15h"; r.sheet = Sheet.NewTask }
+        shot("copias") { s, r ->
+            for (n in 1L..3) { s.file.setLastModified(Instant.now().minusSeconds(n * 86_400).toEpochMilli()); s.apply { now, _ -> addTask("Dia $n", null, now) } }
+            r.sheet = Sheet.Settings(SettingsPage.BACKUP)
+        }
         shot("ajustes") { _, r -> r.sheet = Sheet.Settings(SettingsPage.HOURS) }
         DesktopHost.quiet = DesktopQuiet(object : QuietHours { override fun get() = QuietHours.OFF; override fun set(profile: String) = true }, File.createTempFile("silencio", ""))
         try {

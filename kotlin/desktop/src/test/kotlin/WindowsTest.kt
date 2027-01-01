@@ -1,6 +1,7 @@
 import androidx.compose.ui.input.key.Key
 import app.pessoal.rotina.core.AppData
 import app.pessoal.rotina.core.DayClock
+import app.pessoal.rotina.core.addTask
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.ui.Cover
 import app.pessoal.rotina.ui.Effects
@@ -46,6 +47,26 @@ class WindowsTest {
         router.editing = true
         assertFalse(shortcut(Key.One, store, router), "não joga fora o que está sendo editado")
         store.session(SessionAction.FINISH)
+    }
+
+    @Test fun `guarda como cada dia terminou e volta`() {
+        val file = File.createTempFile("prumo", ".json").apply { delete() }
+        var now = Instant.parse("2026-12-20T15:00:00Z")
+        fun day(n: Int) { now = Instant.parse("2026-12-20T15:00:00Z").plusSeconds(n * 86_400L) }
+        val store = Store(file, Silent) { now }
+        fun add(title: String) { store.apply { t, _ -> addTask(title, null, t) }; file.setLastModified(now.toEpochMilli()) }
+        add("primeira"); add("segunda")
+        assertEquals(emptyList(), store.copies())
+        for (n in 1..9) { day(n); add("dia $n"); add("mais $n") }
+        assertEquals((28 downTo 22).map { "2026-12-$it" }, store.copies(), "os 7 dias mais recentes")
+        day(12)
+        assertTrue(store.restore(store.copy("2026-12-22")))
+        assertEquals(listOf("primeira", "segunda", "dia 1", "mais 1", "dia 2", "mais 2"), store.data.tasks.map { it.title })
+        assertEquals("2026-12-29", store.copies().first(), "antes de voltar, guarda o último dia")
+        file.writeText("estragado")
+        val again = Store(file, Silent) { now.plusSeconds(200_000) }
+        again.apply { t, _ -> addTask("nova", null, t) }
+        assertTrue(again.copies().none { "estragado" in again.copy(it) }, "arquivo ilegível não vira cópia")
     }
 
     @Test fun `a janelinha do timer fica ligada ate a pessoa desligar`() {
