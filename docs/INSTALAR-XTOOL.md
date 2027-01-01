@@ -115,7 +115,21 @@ Siga então a lista de [o que testar no primeiro dia](INSTALAR.md#o-que-testar-n
 
 ## Renovar a cada 7 dias
 
-O xtool **não renova sozinho**. Antes de vencer, ligue o cabo e repita o passo 6, com o **mesmo Apple ID** e **sem apagar o app**, para manter seus dados. O Prumo avisa na véspera.
+O xtool **não renova sozinho**. O Prumo avisa na véspera. Use sempre o **mesmo Apple ID** e **não apague o app**, para manter seus dados.
+
+Uma vez só, crie o atalho `prumo` no Ubuntu:
+
+```bash
+echo 'prumo() { curl -fL -o /tmp/Prumo.ipa https://github.com/mateussroque/App-Pessoal/releases/download/instalador/Prumo.ipa && xtool install /tmp/Prumo.ipa; }' >> ~/.bashrc && source ~/.bashrc
+```
+
+Toda semana, ligue o iPhone no cabo, desbloqueie, abra o Ubuntu e rode:
+
+```bash
+prumo
+```
+
+Ele baixa a versão mais nova e instala por cima. Depois, abra o Prumo uma vez para ele atualizar a data.
 
 ## Se der errado
 
