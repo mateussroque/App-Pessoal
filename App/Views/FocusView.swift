@@ -89,7 +89,7 @@ private struct RunningView: View {
                     steps(now, over: over)
                     if let task = store.data.tasks.first(where: { $0.id == session.taskID }) {
                         VStack(spacing: 0) {
-                            TaskRow(task: task, showsDay: false)
+                            TaskRow(task: task, showsDay: false).padding(.vertical, 8)
                             ForEach(task.items ?? []) { item in
                                 Divider()
                                 HandRow {
