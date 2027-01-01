@@ -59,7 +59,7 @@ extension RotinaActivity.ContentState {
     func caption(_ stale: Bool) -> String {
         switch mode {
         case .session:
-            if pausedRemaining != nil { return "Pausado" }
+            if pausedRemaining != nil { return restEnd == nil ? "Pausado" : stale ? "A pausa acabou" : "Pausa" }
             if restEnd != nil { return stale ? "Próxima série" : "Descanso" }
             return stale || end <= .now ? "Tempo concluído" : step ?? joined("Até \(end.hhmm)")
         // Textos que continuam verdadeiros mesmo horas depois, sem o app rodar.
@@ -79,7 +79,7 @@ private struct Countdown: View {
         if s.mode != .session {
             // Hora fixa: contagem na Ilha é só para o timer em andamento.
             Text(s.start.hhmm).monospacedDigit()
-        } else if let p = s.pausedRemaining {
+        } else if let p = s.pausedRemaining, stale || s.restEnd == nil {
             Text(clockText(p)).monospacedDigit()
         } else if let target, target > .now {
             Text(timerInterval: Date.now...target, countsDown: true, showsHours: true)

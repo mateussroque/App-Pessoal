@@ -144,6 +144,28 @@ class CoreTest {
         assertEquals(at(19, 21), d.session.restEndsAt)
     }
 
+    @Test fun `pausa entre rodadas de foco`() {
+        var d = base.startSession("Inglês", Category.ESTUDO, 25, at(10), clock)
+        assertEquals(d, d.startBreak(at(10, 20)), "só depois que a rodada acaba")
+        d = d.startBreak(at(10, 27))
+        assertEquals(at(10, 32), d.session?.breakEndsAt)
+        assertEquals(25 * 60.0, d.session!!.remaining(at(10, 30)))
+        val n = plan(d, at(10, 28)).first { it.kind == Kind.PAUSED }
+        assertEquals(at(10, 32) to "Mais 25 min de Inglês?", n.date to n.body)
+        d = d.togglePause(at(10, 32))
+        assertNull(d.session!!.restEndsAt)
+        assertEquals(at(10, 57), d.session.endDate)
+        d = d.startBreak(at(10, 57))
+        assertEquals(25 * 60.0, d.session!!.remaining(at(11)), "a rodada não cresce")
+        assertEquals(listOf(50), d.endSession(true, at(11), clock).log(day).sessions.map { it.minutes }, "a pausa não conta como foco")
+
+        // Esquecido na pausa: a rodada inteira já vale.
+        val b = block("Inglês", Category.ESTUDO, 720, 30)
+        d = d.copy(blocks = listOf(b)).startSession(b, at(12), clock)
+        d = d.startBreak(d.session!!.endDate).closeForgottenSession(at(12).plusSeconds(86400), clock)
+        assertEquals(BlockStatus.DONE, d.status(b.id, day))
+    }
+
     // endregion
     // region Progresso
 

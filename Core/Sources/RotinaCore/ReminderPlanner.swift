@@ -205,6 +205,10 @@ public enum ReminderPlanner {
 
     private static func session(_ data: AppData, _ today: DayKey, _ clock: DayClock) -> [PlannedNotification] {
         guard let s = data.session else { return [] }
+        if let end = s.breakEndsAt {
+            return [.init(kind: .paused, date: end, title: "A pausa acabou", body: "Mais \(durationText(Int((s.round ?? 0) / 60))) de \(s.title)?",
+                          target: s.blockID, day: today, session: s.startedAt)]
+        }
         if let p = s.pausedAt {
             return [.init(kind: .paused, date: p.addingTimeInterval(900), title: "\(s.title) está em pausa",
                           body: "Continue de onde parou ou conclua.", target: s.blockID, day: today, session: s.startedAt)]

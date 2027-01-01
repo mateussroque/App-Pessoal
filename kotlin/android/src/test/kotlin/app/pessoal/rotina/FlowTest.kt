@@ -179,6 +179,20 @@ class FlowTest {
         }
     }
 
+    @Test fun `pausa e mais uma rodada`() {
+        app.store.apply { now, clock -> AppData(onboarded = true).startSession("Inglês", Category.ESTUDO, 25, now.minusSeconds(1600), clock) }
+        app.router.focus(true)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            button("Pausa de 5 minutos e mais uma rodada").tap()
+            text("Pausa").assertIsDisplayed()
+            shot("pausa")
+            text("Continuar").tap()
+            text("Pausar").assertIsDisplayed()
+            assertEquals(3000, data.session!!.plannedSeconds.toInt())
+            assertNull(data.session!!.restEndsAt)
+        }
+    }
+
     @Test fun `timer de uma tarefa`() {
         app.store.apply { now, clock -> AppData(onboarded = true, tasks = listOf(WorkTask(title = "Relatório", dueDay = clock.key(now), createdAt = now))) }
         ActivityScenario.launch(MainActivity::class.java).use {

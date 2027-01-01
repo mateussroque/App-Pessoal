@@ -27,6 +27,7 @@ fun NewsPage() {
     val router = LocalRouter.current
     val items = listOf(
         News(Icons.Tasks, colors.primary, "Tarefas com itens", "Escreva “Mercado: leite, pão e ovos” e marque um por um. Cada tarefa também tem anotações e o próprio timer."),
+        News(Icons.Pause, colors.secondary, "Foco em rodadas", "Quando o tempo acabar, toque em Pausa: 5 min de descanso e mais uma rodada igual."),
         News(Icons.Event, accents.streak, "Feriados", "O aviso chega na véspera. Em Hoje, um toque tira o trabalho do dia."),
         News(Icons.Timer, accents.good, "Objetivo da semana", "Em Resumo, toque em uma atividade e escolha quantas horas quer fazer."),
         News(Icons.Edit, colors.tertiary, "Nota do dia", "À noite, em Hoje, conte como foi. As notas ficam em Resumo, nas últimas 4 semanas."),

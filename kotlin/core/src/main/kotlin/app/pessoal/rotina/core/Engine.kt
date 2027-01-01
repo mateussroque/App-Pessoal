@@ -176,7 +176,7 @@ fun AppData.startSession(
     title: String, category: Category, minutes: Int, now: Instant, clock: DayClock, blockID: UUID? = null,
 ): AppData {
     // O timer que chegou ao fim vale como feito, mesmo sem o toque em Concluir.
-    val closed = session?.let { endSession(it.isOver(now), now, clock) } ?: this
+    val closed = session?.let { endSession(it.isComplete(now), now, clock) } ?: this
     return closed.copy(session = ActiveSession(blockID, title, category, now, maxOf(1, minutes) * 60.0))
 }
 
@@ -200,7 +200,7 @@ fun AppData.quickTimer(now: Instant, clock: DayClock): AppData {
 fun AppData.togglePause(now: Instant): AppData {
     val s = session ?: return this
     return copy(session = when {
-        s.pausedAt != null -> s.copy(pausedSeconds = s.pausedSeconds + now.since(s.pausedAt), pausedAt = null)
+        s.pausedAt != null -> s.copy(pausedSeconds = s.pausedSeconds + now.since(s.pausedAt), pausedAt = null, restEndsAt = null)
         !s.isOver(now) -> s.copy(pausedAt = now, restEndsAt = null)
         else -> s
     })
@@ -221,13 +221,22 @@ fun AppData.startRest(seconds: Int, now: Instant): AppData {
     return d.copy(session = d.session?.copy(restEndsAt = end))
 }
 
+const val BREAK_MINUTES = 5
+
+/** Pausa entre rodadas de foco: para no fim da que acabou e já deixa pronta mais uma do mesmo tamanho. */
+fun AppData.startBreak(now: Instant, minutes: Int = BREAK_MINUTES): AppData {
+    val s = session?.takeIf { !it.isPaused && it.isOver(now) } ?: return this
+    val round = s.round ?: s.plannedSeconds
+    return copy(session = s.copy(pausedAt = s.endDate, restEndsAt = now.plusMinutes(minutes), round = round, plannedSeconds = s.plannedSeconds + round))
+}
+
 /** Fecha a sessão esquecida: terminada há mais de 1 h ou deixada aberta de um dia para o outro. */
 fun AppData.closeForgottenSession(now: Instant, clock: DayClock): AppData {
     val s = session ?: return this
     val over = s.isOver(now)
     val otherDay = clock.key(s.startedAt) != clock.key(now)
     val forgotten = if (over) otherDay || now.since(s.endDate) > 3600 else otherDay && s.isPaused
-    return if (forgotten) endSession(over, now, clock) else this
+    return if (forgotten) endSession(s.isComplete(now), now, clock) else this
 }
 
 /** Encerra e registra o tempo. [completed] também marca o bloco como feito. */

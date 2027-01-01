@@ -323,6 +323,23 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(violin.exists, "o bloco do computador precisa chegar ao iPhone")
         XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Treino A'")).count > 0, true)
         shot("93-rotina-junta")
+
+        // Outra pessoa, com uma rodada de foco que acabou de acabar: pausa e mais uma.
+        app.terminate()
+        app.launchArguments = ["-uiReset", "-uiDemo", "-uiFim"]
+        app.launch()
+        let over = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Tempo concluído'")).firstMatch
+        XCTAssertTrue(over.waitForExistence(timeout: 10))
+        over.tap()
+        let rest = app.buttons["Pausa de 5 minutos e mais uma rodada"]
+        XCTAssertTrue(rest.waitForExistence(timeout: 5))
+        shot("94-fim-da-rodada")
+        rest.tap()
+        XCTAssertTrue(app.buttons["Continuar"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("95-pausa")
+        app.buttons["Continuar"].tap()
+        XCTAssertTrue(app.buttons["Pausar"].waitForExistence(timeout: 5))
     }
 
     func testDarkAndLargeText() {

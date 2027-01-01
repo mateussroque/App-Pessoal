@@ -27,6 +27,7 @@ data class Now(
                 val rest = s.restEndsAt?.takeIf { it > now && it < s.endDate }
                 val end = s.endDate.atZone(clock.zone).let { hhmm(it.hour * 60 + it.minute) }
                 return when {
+                    s.breakEndsAt?.let { it > now } == true -> Now(Mode.PAUSED, s.title, "Pausa até ${s.breakEndsAt!!.atZone(clock.zone).let { hhmm(it.hour * 60 + it.minute) }}", s.category, s.blockID, null, s.startedAt)
                     s.isPaused -> Now(Mode.PAUSED, s.title, "Pausado, faltam ${clockText(s.remaining(now))}", s.category, s.blockID, null, s.startedAt)
                     s.isOver(now) -> Now(Mode.OVER, s.title, "Tempo concluído", s.category, s.blockID, null, s.startedAt)
                     rest != null -> Now(Mode.RUNNING, "${s.title}: descanso", "Timer até $end", s.category, s.blockID, rest, s.startedAt)

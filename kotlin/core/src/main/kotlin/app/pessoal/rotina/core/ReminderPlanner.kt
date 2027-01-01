@@ -166,6 +166,10 @@ object ReminderPlanner {
 
     private fun session(data: AppData, today: DayKey, clock: DayClock): List<PlannedNotification> {
         val s = data.session ?: return emptyList()
+        s.breakEndsAt?.let {
+            return listOf(PlannedNotification(PlannedNotification.Kind.PAUSED, it, "A pausa acabou",
+                "Mais ${durationText(((s.round ?: 0.0) / 60).toInt())} de ${s.title}?", s.blockID, today, s.startedAt))
+        }
         if (s.pausedAt != null) return listOf(PlannedNotification(PlannedNotification.Kind.PAUSED, s.pausedAt.plusMinutes(15),
             "${s.title} está em pausa", "Continue de onde parou ou conclua.", s.blockID, today, s.startedAt))
         val end = PlannedNotification(PlannedNotification.Kind.SESSION_END, s.endDate, "${s.title}: tempo concluído",

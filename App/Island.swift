@@ -45,7 +45,8 @@ enum Island {
             var st = state(.session, s.title, s.category, s.startedAt.addingTimeInterval(s.pausedSeconds), s.endDate, s.blockID)
             if s.isPaused {
                 st.pausedRemaining = s.remaining(now)
-                return .init(state: st, staleDate: nil, relevanceScore: 100)
+                st.restEnd = s.breakEndsAt.flatMap { $0 > now ? $0 : nil }
+                return .init(state: st, staleDate: st.restEnd, relevanceScore: 100)
             }
             if let r = s.restEndsAt, r > now, r < s.endDate { st.restEnd = r }
             return .init(state: st, staleDate: st.restEnd ?? s.endDate, relevanceScore: 100)

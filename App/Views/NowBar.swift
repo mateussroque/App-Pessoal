@@ -54,6 +54,7 @@ struct NowBar: View {
 
     private func statusText(_ s: ActiveSession, _ now: Date) -> String {
         let left = clockText(s.remaining(now))
+        if let end = s.breakEndsAt, end > now { return "Pausa, \(clockText(end.timeIntervalSince(now)))" }
         if s.isPaused { return "Pausado, \(left)" }
         if s.isOver(now) { return "Tempo concluído" }
         if let rest = s.restEndsAt, rest > now { return "Descanso, \(clockText(rest.timeIntervalSince(now)))" }

@@ -10,6 +10,9 @@ enum DemoData {
         if args.contains("-uiDemo") { relative() }
         if args.contains("-uiDia") { realisticDay() }
         if args.contains("-uiSoon") { soon() }
+        if args.contains("-uiFim") {
+            Store.shared.apply { d, now, clock in d.startSession(title: "Inglês", category: .estudo, minutes: 25, now.addingTimeInterval(-1600), clock) }
+        }
         if args.contains("-uiFoco") { Store.shared.apply { d, _, _ in d.quiet["estudo"] = QuietRule() } }
     }
 

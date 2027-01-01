@@ -48,6 +48,7 @@ Pesquisa feita em dezembro de 2026, por páginas da App Store e análises public
 12. **Timer em uma tarefa,** com as anotações e os itens dela à vista.
 13. **Lista em uma frase:** "Mercado: leite, pão e ovos" vira uma tarefa com três itens para marcar.
 14. **Feriados:** o app avisa na véspera e tira o trabalho do dia com um toque.
+15. **Foco em rodadas:** 25 min, pausa de 5 e mais uma, sem precisar de um app só para isso.
 
 ## Outras fontes
 

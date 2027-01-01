@@ -60,6 +60,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -82,6 +83,7 @@ import app.pessoal.rotina.core.setLoad
 import app.pessoal.rotina.core.setItem
 import app.pessoal.rotina.core.setTask
 import app.pessoal.rotina.core.weekMinutes
+import app.pessoal.rotina.core.BREAK_MINUTES
 import app.pessoal.rotina.core.startRest
 import app.pessoal.rotina.core.startSession
 import app.pessoal.rotina.core.stepClock
@@ -215,7 +217,7 @@ private fun Dial(s: ActiveSession, now: Instant, rest: Instant?, over: Boolean, 
             Text(clock,
                 style = type.displayLarge.tabular().copy(fontSize = digits, lineHeight = digits), color = if (s.isPaused) colors.onSurfaceVariant else colors.onSurface, maxLines = 1)
             Text(when {
-                rest != null -> "Descanso"
+                rest != null -> if (s.isPaused) "Pausa" else "Descanso"
                 over -> "Tempo concluído"
                 s.isPaused -> "Pausado"
                 else -> "Até ${s.endDate.atZone(store.clock.zone).let { hhmm(it.hour * 60 + it.minute) }}"
@@ -295,6 +297,7 @@ private fun Controls(s: ActiveSession, over: Boolean, ending: Boolean, onClose: 
             // A água fica aqui até a hora de decidir se continua.
             if (ending) SideButton("+5 min", Modifier.weight(1f)) { store.session(SessionAction.EXTEND) }
             else SideButton("${store.data.settings.cupMl} ml", Modifier.weight(1f), Icons.Drop) { haptic.performHapticFeedback(HapticFeedbackType.Confirm); router.say(store.water()) }
+            if (over && s.category != Category.TREINO) SideButton("Pausa", Modifier.weight(1f).semantics { contentDescription = "Pausa de $BREAK_MINUTES minutos e mais uma rodada" }) { store.session(SessionAction.BREAK) }
             if (s.category == Category.TREINO && !s.isPaused) RestButton(store.data.settings.restSeconds, Modifier.weight(1f), { resting = true }) { store.session(SessionAction.REST) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

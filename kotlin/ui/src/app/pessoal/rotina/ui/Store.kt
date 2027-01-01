@@ -19,6 +19,7 @@ import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.refreshPlan
 import app.pessoal.rotina.core.setStatus
 import app.pessoal.rotina.core.setTask
+import app.pessoal.rotina.core.startBreak
 import app.pessoal.rotina.core.startRest
 import app.pessoal.rotina.core.startSession
 import app.pessoal.rotina.core.toJson
@@ -38,7 +39,7 @@ interface Effects {
     fun sync(data: AppData, clock: DayClock, now: Instant)
 }
 
-enum class SessionAction { TOGGLE_PAUSE, RESUME, FINISH, EXTEND, REST }
+enum class SessionAction { TOGGLE_PAUSE, RESUME, FINISH, EXTEND, REST, BREAK }
 
 /** Única fonte de verdade. Toda mudança passa por [apply], que salva e atualiza o resto. Só na thread principal. */
 class Store(private val file: File, private val effects: Effects, private val now: () -> Instant = { Instant.now() }) {
@@ -119,6 +120,7 @@ class Store(private val file: File, private val effects: Effects, private val no
                 SessionAction.FINISH -> endSession(true, now, clock)
                 SessionAction.EXTEND -> extendSession(5, now)
                 SessionAction.REST -> startRest(settings.restSeconds, now)
+                SessionAction.BREAK -> startBreak(now)
             }
         }
         return true

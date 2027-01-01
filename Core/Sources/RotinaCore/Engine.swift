@@ -208,7 +208,7 @@ public extension AppData {
     mutating func startSession(title: String, category: Category, minutes: Int, blockID: UUID? = nil,
                                _ now: Date, _ clock: DayClock) {
         // O timer que chegou ao fim vale como feito, mesmo sem o toque em Concluir.
-        if let s = session { endSession(completed: s.isOver(now), now, clock) }
+        if let s = session { endSession(completed: s.isComplete(now), now, clock) }
         session = ActiveSession(blockID: blockID, title: title, category: category,
                                 startedAt: now, plannedSeconds: Double(max(1, minutes)) * 60)
     }
@@ -242,6 +242,7 @@ public extension AppData {
         if let p = s.pausedAt {
             s.pausedSeconds += now.timeIntervalSince(p)
             s.pausedAt = nil
+            s.restEndsAt = nil
         } else if !s.isOver(now) {
             s.pausedAt = now
             s.restEndsAt = nil
@@ -265,13 +266,26 @@ public extension AppData {
         session?.restEndsAt = end
     }
 
+    /// Pausa entre rodadas de foco: para no fim da que acabou e já deixa pronta mais uma do mesmo tamanho.
+    mutating func startBreak(minutes: Int = breakMinutes, _ now: Date) {
+        guard var s = session, !s.isPaused, s.isOver(now) else { return }
+        let round = s.round ?? s.plannedSeconds
+        s.pausedAt = s.endDate
+        s.restEndsAt = now.addingTimeInterval(Double(minutes) * 60)
+        s.round = round
+        s.plannedSeconds += round
+        session = s
+    }
+
+    static let breakMinutes = 5
+
     /// Fecha a sessão esquecida: terminada há mais de 1 h ou deixada aberta de um dia para o outro.
     mutating func closeForgottenSession(_ now: Date, _ clock: DayClock) {
         guard let s = session else { return }
         let over = s.isOver(now)
         let otherDay = clock.key(for: s.startedAt) != clock.key(for: now)
         if over ? (otherDay || now.timeIntervalSince(s.endDate) > 3600) : (otherDay && s.isPaused) {
-            endSession(completed: over, now, clock)
+            endSession(completed: s.isComplete(now), now, clock)
         }
     }
 

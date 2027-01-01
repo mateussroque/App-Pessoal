@@ -112,7 +112,7 @@ private struct RunningView: View {
     }
 
     private func statusText(over: Bool, resting: Bool) -> String {
-        if resting { return "Descanso" }
+        if resting { return session.isPaused ? "Pausa" : "Descanso" }
         if over { return "Tempo concluído" }
         return session.isPaused ? "Pausado" : "Até \(session.endDate.hhmm)"
     }
@@ -207,6 +207,10 @@ private struct RunningView: View {
                         .secondaryAction()
                         .sensoryFeedback(.success, trigger: store.data.log(store.today).water.count)
                         .accessibilityLabel("Registrar \(store.data.settings.cupMl) mililitros de água")
+                }
+                if over, session.category != .treino {
+                    Button { act(.pauseRound) } label: { WideLabel(text: "Pausa") }.secondaryAction()
+                        .accessibilityLabel("Pausa de \(AppData.breakMinutes) minutos e mais uma rodada")
                 }
                 if session.category == .treino, !session.isPaused {
                     Menu {

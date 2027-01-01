@@ -167,16 +167,22 @@ data class ActiveSession(
     val stepFrom: Double? = null,
     /** A tarefa em que a pessoa está trabalhando. O fim do tempo não a conclui: pode faltar mais uma rodada. */
     val taskID: UUID? = null,
+    /** Duração de uma rodada, quando há pausa entre elas. */
+    val round: Double? = null,
 ) {
     /** Fim previsto se a sessão estiver correndo. */
     val endDate: Instant get() = startedAt.plusSec(plannedSeconds + pausedSeconds)
     val isPaused: Boolean get() = pausedAt != null
+    /** Fim da pausa entre rodadas. */
+    val breakEndsAt: Instant? get() = restEndsAt.takeIf { isPaused }
 
     /** Nunca passa do planejado: esquecer o timer ligado não infla o histórico. */
     fun elapsed(now: Instant): Double =
         minOf(plannedSeconds, maxOf(0.0, (pausedAt ?: now).since(startedAt) - pausedSeconds))
     fun remaining(now: Instant): Double = plannedSeconds - elapsed(now)
     fun isOver(now: Instant): Boolean = remaining(now) <= 0
+    /** O tempo acabou, ou a pessoa está na pausa depois de uma rodada inteira. */
+    fun isComplete(now: Instant): Boolean = isOver(now) || breakEndsAt != null
 }
 
 /**

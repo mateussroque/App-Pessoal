@@ -454,6 +454,34 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(d.session!.restEndsAt, at(19, 21))
     }
 
+    func testBreakBetweenRounds() {
+        var d = base()
+        d.startSession(title: "Inglês", category: .estudo, minutes: 25, at(10), clock)
+        d.startBreak(at(10, 20))
+        XCTAssertNil(d.session?.pausedAt, "só depois que a rodada acaba")
+        d.startBreak(at(10, 27))
+        XCTAssertEqual(d.session?.breakEndsAt, at(10, 32))
+        XCTAssertEqual(d.session?.remaining(at(10, 30)), 25 * 60)
+        let n = ReminderPlanner.plan(d, clock, now: at(10, 28)).first { $0.kind == .paused }
+        XCTAssertEqual(n?.date, at(10, 32))
+        XCTAssertEqual(n?.body, "Mais 25 min de Inglês?")
+        d.togglePause(at(10, 32))
+        XCTAssertNil(d.session?.restEndsAt)
+        XCTAssertEqual(d.session?.endDate, at(10, 57))
+        d.startBreak(at(10, 57))
+        XCTAssertEqual(d.session?.remaining(at(11)), 25 * 60, "a rodada não cresce")
+        d.endSession(completed: true, at(11), clock)
+        XCTAssertEqual(d.log(day).sessions.map(\.minutes), [50], "a pausa não conta como foco")
+
+        // Esquecido na pausa: a rodada inteira já vale.
+        let b = RoutineBlock(title: "Inglês", category: .estudo, startMinute: 720, durationMinutes: 30)
+        d.blocks = [b]
+        d.startSession(block: b, at(12), clock)
+        d.startBreak(d.session!.endDate)
+        d.closeForgottenSession(at(12).addingTimeInterval(86400), clock)
+        XCTAssertEqual(d.status(b.id, on: day), .done)
+    }
+
     func testEveningSaysHowTomorrowStarts() {
         func body(_ d: AppData) -> String? { ReminderPlanner.plan(d, clock, now: at(9)).first { $0.kind == .evening && $0.day == day }?.body }
         var d = AppData()

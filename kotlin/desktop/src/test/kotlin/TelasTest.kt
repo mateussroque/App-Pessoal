@@ -66,6 +66,9 @@ class TelasTest {
         at(18 * 60 + 5)
         val run: (Store, Router) -> Unit = { s, r -> s.start(s.data.blocks.first { it.title == "Treino" }); s.apply { _, _ -> copy(session = session!!.copy(startedAt = session!!.startedAt.minusSeconds(130))) }; r.focus(true) }
         shot("timer", prepare = run); shot("timer-escuro", dark = true, prepare = run); shot("timer-fonte", scale = 1.6f, prepare = run)
+        val over: (Store, Router) -> Unit = { s, r -> s.apply { now, clock -> startSession("Inglês", Category.ESTUDO, 25, now.minusSeconds(1600), clock) }; r.focus(true) }
+        shot("timer-fim", prepare = over)
+        shot("timer-pausa") { s, r -> over(s, r); s.session(SessionAction.BREAK) }
         shot("timer-pausado") { s, r -> run(s, r); s.session(SessionAction.TOGGLE_PAUSE) }
         shot("barra") { s, r -> run(s, r); r.cover = null }
     }

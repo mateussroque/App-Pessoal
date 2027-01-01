@@ -141,6 +141,7 @@ private fun ActiveSession.statusText(now: Instant, also: String): String {
     val left = clockText(remaining(now))
     val rest = restEndsAt?.takeIf { it > now }
     return when {
+        isPaused && rest != null -> "Pausa, ${clockText(Duration.between(now, rest).toMillis() / 1000.0)}"
         isPaused -> "Pausado, $left"
         isOver(now) -> "Tempo concluído"
         rest != null -> "Descanso, ${clockText(Duration.between(now, rest).toMillis() / 1000.0)}"

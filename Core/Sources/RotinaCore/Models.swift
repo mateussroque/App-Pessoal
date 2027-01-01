@@ -239,10 +239,14 @@ public struct ActiveSession: Codable, Equatable, Sendable {
     public var stepFrom: Double?
     /// A tarefa em que a pessoa está trabalhando. O fim do tempo não a conclui: pode faltar mais uma rodada.
     public var taskID: UUID?
+    /// Duração de uma rodada, quando há pausa entre elas.
+    public var round: Double?
 
     /// Fim previsto se a sessão estiver correndo.
     public var endDate: Date { startedAt.addingTimeInterval(plannedSeconds + pausedSeconds) }
     public var isPaused: Bool { pausedAt != nil }
+    /// Fim da pausa entre rodadas.
+    public var breakEndsAt: Date? { isPaused ? restEndsAt : nil }
 
     /// Nunca passa do planejado: esquecer o timer ligado não infla o histórico.
     public func elapsed(_ now: Date) -> Double {
@@ -250,6 +254,8 @@ public struct ActiveSession: Codable, Equatable, Sendable {
     }
     public func remaining(_ now: Date) -> Double { plannedSeconds - elapsed(now) }
     public func isOver(_ now: Date) -> Bool { remaining(now) <= 0 }
+    /// O tempo acabou, ou a pessoa está na pausa depois de uma rodada inteira.
+    public func isComplete(_ now: Date) -> Bool { isOver(now) || breakEndsAt != nil }
 }
 
 /// Quem ainda pode interromper enquanto uma atividade silencia o aparelho.
