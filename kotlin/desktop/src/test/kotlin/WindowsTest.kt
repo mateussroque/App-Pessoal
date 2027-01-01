@@ -15,6 +15,7 @@ import java.awt.Robot
 import java.awt.event.KeyEvent
 import java.io.File
 import java.time.Instant
+import java.util.TimeZone
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -53,6 +54,7 @@ class WindowsTest {
     }
 
     @Test fun `guarda como cada dia terminou e volta`() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo")) // TelasTest troca o fuso
         val file = File.createTempFile("prumo", ".json").apply { delete() }
         var now = Instant.parse("2026-12-20T15:00:00Z")
         fun day(n: Int) { now = Instant.parse("2026-12-20T15:00:00Z").plusSeconds(n * 86_400L) }

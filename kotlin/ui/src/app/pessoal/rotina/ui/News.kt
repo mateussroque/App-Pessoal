@@ -2,9 +2,9 @@ package app.pessoal.rotina.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -22,7 +22,7 @@ private class News(val icon: ImageVector, val color: Color, val title: String, v
 
 /** O que mudou desde a última vez. Aparece uma vez depois de atualizar; em Resumo, sempre que a pessoa quiser. */
 @Composable
-fun NewsPage() {
+fun ColumnScope.NewsPage() {
     val host = LocalHost.current
     val router = LocalRouter.current
     val items = listOfNotNull(
@@ -36,8 +36,8 @@ fun NewsPage() {
         else News(Icons.Drop, accents.water, "Configurações rápidas", "Água e timer sem abrir o app. Puxe a tela para baixo, toque em editar e adicione os botões do Prumo."),
         if (host.shortcuts.isEmpty()) News(Icons.Add, colors.primary, "Tarefa de qualquer app", "Selecione um texto ou toque em Compartilhar e escolha Criar tarefa no Prumo.") else null,
     )
-    SheetTitle("Novidades")
-    Column(Modifier.padding(horizontal = 4.dp, vertical = 24.dp), Arrangement.spacedBy(24.dp)) {
+    SheetBody(24.dp, { MainButton("Continuar", Modifier.fillMaxWidth()) { router.sheet = null } }) {
+        SheetTitle("Novidades")
         items.forEach {
             Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp)) {
                 Icon(it.icon, null, Modifier.size(28.dp), tint = it.color)
@@ -48,5 +48,4 @@ fun NewsPage() {
             }
         }
     }
-    MainButton("Continuar", Modifier.fillMaxWidth()) { router.sheet = null }
 }

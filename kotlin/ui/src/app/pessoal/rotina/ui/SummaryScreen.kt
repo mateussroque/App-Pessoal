@@ -240,7 +240,7 @@ fun SettingsSheet(page: SettingsPage) {
                 SheetTitle("Últimas 4 semanas")
                 MonthPage()
             }
-            SettingsPage.NEWS -> NewsPage()
+            SettingsPage.NEWS -> Unit // tem botão fixo: App.kt
             SettingsPage.SYNC -> {
                 SheetTitle("Sincronizar aparelhos")
                 host.sync?.let { SyncSettings(it) }

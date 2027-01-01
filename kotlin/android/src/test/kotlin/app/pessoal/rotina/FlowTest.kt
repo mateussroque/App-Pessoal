@@ -158,7 +158,7 @@ class FlowTest {
         app.store.apply { _, _ -> AppData(onboarded = true) }
         ActivityScenario.launch(MainActivity::class.java).use {
             text("Tarefas com itens").assertIsDisplayed()
-            text("Continuar").performScrollTo().tap()
+            text("Continuar").assertIsDisplayed().tap()
             ui.onNodeWithText("Tarefas com itens").assertDoesNotExist()
         }
         ActivityScenario.launch(MainActivity::class.java).use { ui.waitForIdle(); ui.onNodeWithText("Tarefas com itens").assertDoesNotExist() }

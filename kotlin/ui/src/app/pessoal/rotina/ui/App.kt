@@ -333,7 +333,7 @@ private fun SheetHost(sheet: Sheet, onGone: () -> Unit) {
             is Sheet.Block -> BlockSheet(sheet.id, sheet.day)
             Sheet.NewTask -> QuickTask()
             Sheet.TimeOff -> TimeOff()
-            is Sheet.Settings -> SettingsSheet(sheet.page)
+            is Sheet.Settings -> if (sheet.page == SettingsPage.NEWS) NewsPage() else SettingsSheet(sheet.page)
             is Sheet.Past -> PastSheet(sheet.day)
         }
     }
