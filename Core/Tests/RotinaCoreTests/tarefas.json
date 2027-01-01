@@ -38,6 +38,7 @@
   {"fala": "Avisar todo mundo da festa", "tarefa": "Avisar todo mundo da festa"},
   {"fala": "Comprar pão sexta e sábado", "tarefa": "Comprar pão sexta e sábado"},
   {"fala": "Mercado amanhã às 18h: leite, pão e ovos", "tarefa": "Mercado", "dia": "2026-12-29", "hora": "18:00", "itens": ["Leite", "Pão", "Ovos"]},
+  {"fala": "Mercado: leite 1,5 L, pão e ovos", "tarefa": "Mercado", "itens": ["Leite 1,5 L", "Pão", "Ovos"]},
   {"fala": "Viagem: passagem, hotel, mala", "tarefa": "Viagem", "itens": ["Passagem", "Hotel", "Mala"]},
   {"fala": "Reunião: alinhar metas e prazos sexta", "tarefa": "Reunião: alinhar metas e prazos", "dia": "2027-01-01"}
 ]

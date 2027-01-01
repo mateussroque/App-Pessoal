@@ -84,7 +84,9 @@ struct DoneIntent: LiveActivityIntent {
         let store = Store.shared
         if let s = store.data.session {
             await Actions.session(.finish)
-            return .result(dialog: "\(s.title): concluído. \(nextText())")
+            // O timer não conclui a tarefa, nem uma rodada conclui o expediente.
+            let done = s.taskID == nil && (s.blockID.map { store.data.status($0, on: store.clock.key(for: s.startedAt)) != nil } ?? true)
+            return .result(dialog: "\(s.title): \(done ? "concluído" : "timer concluído"). \(nextText())")
         }
         guard let b = store.data.currentBlock(Date(), store.clock) else { return .result(dialog: "Nada em andamento. \(nextText())") }
         await Actions.complete(b.id)

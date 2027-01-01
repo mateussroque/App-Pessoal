@@ -100,7 +100,7 @@ public extension AppData {
 /// Uma parte independente dos dados.
 private enum Part: Equatable {
     case yes, int(Int), text(String), block(RoutineBlock), task(WorkTask), activity(Category), plan(Set<UUID>, Int)
-    case status(BlockStatus), steps(Set<Int>), snooze(Date), water(WaterEntry), session(SessionRecord)
+    case status(BlockStatus), steps(Set<Int>), snooze(Date), water(WaterEntry), session(SessionRecord), order([UUID])
 
     /// Datas com precisão de milésimo, a mesma do Android e do Windows.
     static func == (a: Part, b: Part) -> Bool {
@@ -111,6 +111,7 @@ private enum Part: Equatable {
         case (.block(let x), .block(let y)): x == y || x.rounded == y.rounded
         case (.task(let x), .task(let y)): x == y || x.rounded == y.rounded
         case (.activity(let x), .activity(let y)): x == y
+        case (.order(let x), .order(let y)): x == y
         case (.plan(let x, let g), .plan(let y, let h)): x == y && g == h
         case (.status(let x), .status(let y)): x == y
         case (.steps(let x), .steps(let y)): x == y
@@ -136,7 +137,20 @@ private extension AppData {
         ]
         if onboarded { out["pronto"] = .yes }
         for b in blocks { out["bloco:\(b.id.uuidString)"] = .block(b) }
-        for t in tasks { out["tarefa:\(t.id.uuidString)"] = .task(t) }
+        for t in tasks {
+            // A anotação e cada item à parte: marcar o leite num aparelho e o pão no outro vale para os dois.
+            // Também protege do app antigo, que não conhece esses campos e os perderia ao mexer na tarefa.
+            let id = t.id.uuidString, items = t.items ?? []
+            var bare = t
+            bare.note = nil; bare.items = nil
+            out["tarefa:\(id)"] = .task(bare)
+            if let note = t.note { out["nota:\(id)"] = .text(note) }
+            if !items.isEmpty { out["itens:\(id)"] = .order(items.map(\.id)) }
+            for i in items {
+                out["item:\(id):\(i.id.uuidString)"] = .text(i.text)
+                if i.done { out["marcado:\(id):\(i.id.uuidString)"] = .yes }
+            }
+        }
         for a in activities { out["atividade:\(a.id)"] = .activity(a) }
         for (id, v) in goals { out["objetivo:\(id)"] = .int(v) }
         for (day, log) in only ?? days {
@@ -166,6 +180,7 @@ private extension AppData {
         settings.waterGoalMl = int("meta", settings.waterGoalMl); settings.cupMl = int("copo", settings.cupMl)
         settings.waterEveryMinutes = int("intervalo", settings.waterEveryMinutes); settings.restSeconds = int("descanso", settings.restSeconds)
         blocks = []; tasks = []; activities = []; days = [:]; goals = [:]
+        var items: [String: [TaskItem]] = [:]
         for (key, part) in parts {
             let path = key.split(separator: ":", maxSplits: 3).map(String.init)
             switch part {
@@ -173,6 +188,9 @@ private extension AppData {
             case .task(let t): tasks.append(t)
             case .activity(let a): activities.append(a)
             default: break
+            }
+            if path[0] == "item", case .text(let text) = part, let id = UUID(uuidString: path[2]) {
+                items[path[1], default: []].append(TaskItem(id: id, text: text, done: parts["marcado:\(path[1]):\(path[2])"] != nil))
             }
             if path[0] == "objetivo", case .int(let v) = part { goals[path[1]] = v }
             guard path[0] == "dia" else { continue }
@@ -191,9 +209,18 @@ private extension AppData {
             case .int(let v): if path[2] == "carga" { log.loads[path[3]] = v } else if let id { log.moves[id] = v }
             case .water(let v): log.water.append(v)
             case .session(let v): log.sessions.append(v)
-            case .block, .task, .activity: break
+            case .block, .task, .activity, .order: break
             }
             days[path[1]] = log
+        }
+        for i in tasks.indices {
+            let id = tasks[i].id.uuidString
+            if case .text(let v)? = parts["nota:\(id)"] { tasks[i].note = v }
+            guard let list = items[id] else { continue }
+            // Item criado em outro aparelho ao mesmo tempo que um daqui: fica no fim.
+            var order: [UUID: Int] = [:]
+            if case .order(let ids)? = parts["itens:\(id)"] { order = Self.order(ids) }
+            tasks[i].items = list.sorted { (order[$0.id] ?? .max, $0.id.uuidString) < (order[$1.id] ?? .max, $1.id.uuidString) }
         }
         for day in days.keys {
             days[day]!.water.sort { $0.at < $1.at }

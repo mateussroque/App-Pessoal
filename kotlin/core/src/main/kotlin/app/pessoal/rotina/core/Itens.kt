@@ -21,12 +21,39 @@ fun WorkTask.setItem(id: UUID, done: Boolean) = copy(items = items?.map { if (it
 
 fun AppData.setItem(id: UUID, task: UUID, done: Boolean) = copy(tasks = tasks.map { if (it.id == task) it.setItem(id, done) else it })
 
+/**
+ * Salva só o que a pessoa mudou no editor: o que outro aparelho trouxe nesse meio-tempo continua valendo.
+ * Se a tarefa foi apagada lá, o que foi escrito aqui a traz de volta.
+ */
+fun AppData.saveTask(new: WorkTask, old: WorkTask): AppData {
+    if (tasks.none { it.id == new.id }) return if (new == old) this else copy(tasks = tasks + new)
+    return copy(tasks = tasks.map { t ->
+        if (t.id != new.id) return@map t
+        val before = old.items.orEmpty().associateBy { it.id }
+        val after = new.items.orEmpty().associateBy { it.id }
+        val items = t.items.orEmpty().filter { it.id in after || it.id !in before }.map { here ->
+            val text = after[here.id]?.text
+            if (text != null && text != before[here.id]?.text) here.copy(text = text) else here
+        } + after.values.filter { it.id !in before }
+        // O dia, o horário e a repetição dependem um do outro.
+        val dated = new.dueDay != old.dueDay || new.dueMinute != old.dueMinute || new.repeats != old.repeats
+        t.copy(
+            title = if (new.title != old.title) new.title else t.title,
+            important = if (new.important != old.important) new.important else t.important,
+            note = if (new.note != old.note) new.note else t.note,
+            dueDay = if (dated) new.dueDay else t.dueDay, dueMinute = if (dated) new.dueMinute else t.dueMinute, repeats = if (dated) new.repeats else t.repeats,
+            items = items.ifEmpty { null },
+        )
+    })
+}
+
 /** "Mercado: leite, pão e ovos" → Mercado, com três itens. Sem vírgula é só um título com dois-pontos. */
+private val itemComma = Regex("(?<!\\d),|,(?!\\d)") // "1,5 L" é um número, não dois itens
 internal fun splitItems(title: String): Pair<String, List<String>>? {
     val colon = title.indexOf(": ")
     val name = title.take(maxOf(colon, 0)).trim()
     if (name.isEmpty()) return null
-    val parts = title.drop(colon + 2).split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    val parts = title.drop(colon + 2).split(itemComma).map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.size < 2) return null
     val last = parts.last()
     val and = last.lastIndexOf(" e ")

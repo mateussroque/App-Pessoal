@@ -44,6 +44,31 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(again.marks, got.marks)
     }
 
+    func testSavingTheEditorTouchesOnlyWhatChanged() {
+        let milk = TaskItem(text: "Leite"), bread = TaskItem(text: "Pão"), eggs = TaskItem(text: "Ovos"), ham = TaskItem(text: "Presunto")
+        var old = WorkTask(title: "Mercado", createdAt: at(8))
+        old.items = [milk, bread]
+        // Enquanto o editor estava aberto, outro aparelho marcou, adicionou e mudou o dia.
+        var here = old
+        here.dueDay = day; here.note = "Levar sacola"; here.doneAt = at(9)
+        here.items = [TaskItem(id: milk.id, text: "Leite", done: true), bread, eggs]
+        var new = old
+        new.title = "Feira"
+        new.items = [TaskItem(id: milk.id, text: "Leite integral"), ham]
+        var d = AppData()
+        d.tasks = [here]
+        d.saveTask(new, from: old)
+        var want = here
+        want.title = "Feira"
+        want.items = [TaskItem(id: milk.id, text: "Leite integral", done: true), eggs, ham]
+        XCTAssertEqual(d.tasks, [want])
+        d.tasks = []
+        d.saveTask(old, from: old)
+        XCTAssertEqual(d.tasks, [])
+        d.saveTask(new, from: old)
+        XCTAssertEqual(d.tasks, [new], "apagada lá, o que foi escrito volta")
+    }
+
     func testJoiningKeepsWhatOnlyThisDeviceHas() throws {
         var phone = SyncFile(device: "FONE", name: "iPhone", data: AppData())
         phone.data.onboarded = true

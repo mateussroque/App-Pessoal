@@ -38,6 +38,7 @@ final class Router {
         case quiet(RotinaCore.Category)
         case news
         case newTask
+        case editTask(WorkTask)
         var id: String {
             switch self {
             case .focus: "foco"
@@ -47,10 +48,15 @@ final class Router {
             case .quiet(let a): "silencio-\(a.id)"
             case .news: "novidades"
             case .newTask: "nova-tarefa"
+            case .editTask(let t): "editar-tarefa-\(t.id)"
             }
         }
     }
     var sheet: Sheet?
+    /// Há algo escrito e ainda não salvo na folha aberta.
+    @ObservationIgnored var editing = false
+    /// Pedido de fora da tela (aviso, Ilha, ícone do app): não pode jogar fora o que a pessoa está escrevendo.
+    func show(_ new: Sheet?) { if !editing { sheet = new } }
 }
 
 @main
@@ -92,7 +98,7 @@ struct RotinaApp: App {
 
     private func open(_ url: URL) {
         switch url.host() {
-        case "foco": Router.shared.sheet = .focus
+        case "foco": Router.shared.show(.focus)
         case "tarefas": Router.shared.tab = .tarefas
         case "resumo": Router.shared.tab = .resumo
         case "atalho": FocusMode.shared.answered(url.lastPathComponent)
@@ -101,7 +107,7 @@ struct RotinaApp: App {
             guard let id = UUID(uuidString: url.lastPathComponent) else { return }
             Task {
                 await Actions.start(id)
-                Router.shared.sheet = .focus
+                Router.shared.show(.focus)
                 FocusMode.shared.follow()
             }
         default: Router.shared.tab = .hoje
@@ -151,6 +157,7 @@ struct RootView: View {
                     case .quiet(let a): NavigationStack { QuietGuide(activity: a) }
                     case .news: NewsView()
                     case .newTask: QuickTask()
+                    case .editTask(let t): TaskEditor(task: t)
                     }
                 }
                 .modifier(FocusAlerts(isTop: true))

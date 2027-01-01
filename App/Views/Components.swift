@@ -249,6 +249,14 @@ struct SaveBar: View {
                 Button(action: save) { WideLabel(text: "Salvar") }.primaryAction().disabled(!canSave)
             }
         }
+        .unsaved(dirty)
+    }
+}
+
+extension View {
+    /// Enquanto houver algo por salvar, um aviso ou a Ilha não trocam a folha.
+    func unsaved(_ dirty: Bool) -> some View {
+        onChange(of: dirty, initial: true) { _, new in Router.shared.editing = new }.onDisappear { Router.shared.editing = false }
     }
 }
 
@@ -278,20 +286,6 @@ struct BackupImporter: ViewModifier {
 }
 
 let ptBR = Locale(identifier: "pt_BR")
-
-extension Color {
-    /// Índigo da marca para texto e ícones.
-    static let prumo = adaptive(light: (0.31, 0.28, 0.78), dark: (0.62, 0.59, 1))
-    /// Fundo de botão: escuro o bastante para o texto branco nos dois temas.
-    static let prumoFill = adaptive(light: (0.31, 0.28, 0.78), dark: (0.42, 0.38, 0.92))
-
-    private static func adaptive(light l: (Double, Double, Double), dark d: (Double, Double, Double)) -> Color {
-        Color(uiColor: UIColor { t in
-            let c = t.userInterfaceStyle == .dark ? d : l
-            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
-        })
-    }
-}
 
 extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }

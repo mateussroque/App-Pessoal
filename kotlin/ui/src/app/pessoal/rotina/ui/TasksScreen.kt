@@ -50,6 +50,7 @@ import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.bringForward
 import app.pessoal.rotina.core.movable
 import app.pessoal.rotina.core.restore
+import app.pessoal.rotina.core.saveTask
 import app.pessoal.rotina.core.TaskItem
 import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.itemsText
@@ -237,7 +238,7 @@ fun TaskEditor(opened: WorkTask, onClose: () -> Unit) {
     var repeating by remember { mutableStateOf(false) }
     val day = task.dueDay
     val tomorrow = store.clock.adding(1, store.today)
-    fun save(t: WorkTask) = store.apply { _, _ -> copy(tasks = tasks.map { if (it.id == t.id) t.copy(doneAt = it.doneAt) else it }) } // concluir em outro aparelho, nesse meio-tempo, continua valendo
+    fun save(t: WorkTask) = store.apply { _, _ -> saveTask(t, original) }
     fun withNewItem() = if (adding.isBlank()) task else task.copy(items = task.items.orEmpty() + TaskItem(text = adding.trim()))
     /** Como está na tela, sem nada em branco. */
     fun written() = withNewItem().copy(title = task.title.ifBlank { original.title }).tidy
@@ -304,7 +305,7 @@ fun TaskEditor(opened: WorkTask, onClose: () -> Unit) {
             if (movable) Cell(0, 2, onClick = {
                 save(written().copy(dueDay = tomorrow))
                 onClose()
-                router.say("Passou para amanhã.") { save(original) }
+                router.say("Passou para amanhã.") { store.apply { _, _ -> restore(listOf(original)) } } // só o dia volta; o que foi escrito fica
             }) {
                 Icon(Icons.Skip, null, tint = colors.primary)
                 Text("Passar para amanhã", style = type.bodyLarge)

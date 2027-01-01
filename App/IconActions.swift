@@ -10,9 +10,9 @@ enum IconAction: String {
         guard let action = IconAction(rawValue: item.type), Store.shared.data.onboarded else { return }
         let router = Router.shared
         switch action {
-        case .tarefa: router.tab = .tarefas; router.sheet = .newTask
-        case .foco: router.sheet = .focus
-        case .agua: router.tab = .hoje; router.sheet = nil; Task { _ = await Actions.logWater(nil) }
+        case .tarefa: router.tab = .tarefas; router.show(.newTask)
+        case .foco: router.show(.focus)
+        case .agua: router.tab = .hoje; router.show(nil); Task { _ = await Actions.logWater(nil) }
         }
     }
 }

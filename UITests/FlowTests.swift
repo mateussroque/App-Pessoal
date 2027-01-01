@@ -429,7 +429,7 @@ final class FlowTests: XCTestCase {
                 app.tabBars.buttons["Resumo"].tap()
                 sleep(1)
                 shot("47-resumo-semana")
-                let work = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Trabalho' AND label CONTAINS 'min'")).firstMatch
+                let work = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Trabalho' AND (label CONTAINS 'min' OR label CONTAINS ' h')")).firstMatch
                 work.tap()
                 app.buttons["5 h por semana"].tap()
                 XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Trabalho' AND label CONTAINS 'de 5 h'")).firstMatch.waitForExistence(timeout: 5))

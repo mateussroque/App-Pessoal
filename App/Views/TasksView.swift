@@ -120,6 +120,7 @@ struct QuickTask: View {
         }
         .padding(.horizontal, 20)
         .onAppear { typing = true }
+        .unsaved(!text.isEmpty)
         .sensoryFeedback(.success, trigger: added)
         .presentationDetents([.height(280)])
         .solidSheet()
@@ -151,16 +152,15 @@ struct QuickTask: View {
 struct TaskRow: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
-    @State private var editing = false
-    /// O editor fechou pedindo o timer: uma folha só abre depois que a outra some.
-    @State private var timing = false
     var task: WorkTask
     /// Falso quando o título da seção já diz o dia.
     var showsDay = true
+    /// Dentro de outra folha, quem abre o editor é ela. Nunca a linha: mudar de dia ou apagar a tira da lista, e a folha iria junto.
+    var edit: ((WorkTask) -> Void)?
 
     var body: some View {
         HandRow {
-            Button { editing = true } label: {
+            Button { if let edit { edit(task) } else { router.sheet = .editTask(task) } } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         if task.important { Image(systemName: "exclamationmark").foregroundStyle(.red).fontWeight(.bold).accessibilityLabel("Importante") }
@@ -198,9 +198,6 @@ struct TaskRow: View {
         .swipeActions(edge: .leading) {
             if task.doneAt == nil { Button("Timer", systemImage: "timer") { router.sheet = .task(task.id) }.tint(.prumo) }
         }
-        .sheet(isPresented: $editing, onDismiss: {
-            if timing { timing = false; router.sheet = .task(task.id) }
-        }) { TaskEditor(task: task, timing: $timing) }
     }
 
     private var overdue: Bool { task.doneAt == nil && (task.dueDay ?? "9999") < store.today }
@@ -236,14 +233,12 @@ struct TaskEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var task: WorkTask
-    @Binding private var timing: Bool
     @State private var original: WorkTask
     @State private var adding = ""
     @FocusState private var typingItem: Bool
 
-    init(task: WorkTask, timing: Binding<Bool>) {
+    init(task: WorkTask) {
         _original = State(initialValue: task)
-        _timing = timing
         _task = State(initialValue: task)
     }
 
@@ -273,11 +268,10 @@ struct TaskEditor: View {
                     }))
                 if let m = task.dueMinute { MinutePicker(title: "Horário", minute: Binding(get: { m }, set: { task.dueMinute = $0 })) }
             }
-            if original.doneAt == nil {
+            if original.doneAt == nil, store.data.session?.taskID != task.id {
                 Button("Iniciar timer", systemImage: "timer") {
                     save()
-                    timing = true
-                    dismiss()
+                    Router.shared.sheet = .task(task.id)
                 }
                 .disabled(title.isEmpty)
             }
@@ -331,13 +325,7 @@ struct TaskEditor: View {
 
     private func save() {
         addItem()
-        let task = self.task.tidy
-        store.apply { d, _, _ in
-            guard let i = d.tasks.firstIndex(where: { $0.id == task.id }) else { return }
-            // Concluir em outro aparelho, nesse meio-tempo, continua valendo.
-            let done = d.tasks[i].doneAt
-            d.tasks[i] = task
-            d.tasks[i].doneAt = done
-        }
+        let new = task.tidy, old = original
+        store.apply { d, _, _ in d.saveTask(new, from: old) }
     }
 }

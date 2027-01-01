@@ -123,6 +123,7 @@ private struct NoteSheet: View {
         }
         .padding(.horizontal, 20).padding(.bottom, 12)
         .onAppear { typing = true }
+        .unsaved(text != original)
         // Sem mudança, não grava: outro aparelho pode ter escrito nesse meio-tempo.
         .onDisappear { if text != original { store.apply { d, _, _ in d.setNote(text, on: day) } } }
         .presentationDetents([.medium, .large])

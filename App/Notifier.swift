@@ -142,17 +142,17 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         case Action.start:
             if let target {
                 await Actions.start(target)
-                Router.shared.sheet = .focus
+                Router.shared.show(.focus)
                 FocusMode.shared.follow()
             }
         case UNNotificationDefaultActionIdentifier:
             switch kind {
-            case .sessionEnd, .restEnd, .stepEnd, .paused: Router.shared.sheet = .focus
+            case .sessionEnd, .restEnd, .stepEnd, .paused: Router.shared.show(.focus)
             case .task: Router.shared.tab = .tarefas
             case .signature: Router.shared.tab = .resumo
             case .block, .meal, .check, .followUp:
                 Router.shared.tab = .hoje
-                if let target, day == store.today { Router.shared.sheet = .block(target, day) }
+                if let target, day == store.today { Router.shared.show(.block(target, day)) }
             default: Router.shared.tab = .hoje
             }
         default: break

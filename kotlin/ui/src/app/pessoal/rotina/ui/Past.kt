@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +105,8 @@ private fun NoteDialog(day: DayKey, note: String, onClose: () -> Unit) {
     val original = remember { note }
     // Sem mudança, não grava: outro aparelho pode ter escrito nesse meio-tempo.
     fun save() { if (text.text != original) store.apply { _, _ -> setNote(text.text, day) }; onClose() }
+    val router = LocalRouter.current
+    DisposableEffect(text.text != original) { router.editing = text.text != original; onDispose { router.editing = false } }
     Panel("Como foi o dia?", ::save, { Button(::save, Modifier.heightIn(min = 48.dp)) { Text("Pronto") } }) {
         LaunchedEffect(Unit) { focus.requestFocus() }
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().padding(vertical = 16.dp).focusRequester(focus), placeholder = { Text("O que deu certo, o que atrapalhou") },

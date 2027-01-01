@@ -109,6 +109,42 @@ class SyncTest {
         assertEquals(opened.copy(blocks = listOf(yoga)), opened.replay(opened, opened.copy(blocks = listOf(yoga))))
     }
 
+    @Test fun `cada item da tarefa é uma parte`() {
+        val milk = TaskItem(text = "Leite"); val bread = TaskItem(text = "Pão"); val eggs = TaskItem(text = "Ovos")
+        val task = WorkTask(title = "Mercado", createdAt = at(8), note = "Levar sacola", items = listOf(milk, bread))
+        val phone = Device("FONE", AppData(onboarded = true, tasks = listOf(task)), start = true)
+        val pc = Device("PC", AppData()).apply { file = join(file, phone.file, keep = false, now = at(8)) }
+        phone.change(at(9)) { setItem(milk.id, task.id, true).let { it.saveTask(it.tasks[0].copy(items = it.tasks[0].items!! + eggs), it.tasks[0]) } }
+        pc.change(at(9, 1)) { setItem(bread.id, task.id, true).let { it.saveTask(it.tasks[0].copy(title = "Feira"), it.tasks[0]) } }
+        phone.read(pc.file, at(9, 2)); pc.read(phone.file, at(9, 2))
+        assertEquals(listOf(milk.copy(done = true), bread.copy(done = true), eggs), phone.data.tasks.single().items)
+        assertEquals("Feira" to "Levar sacola", phone.data.tasks.single().let { it.title to it.note })
+        assertEquals(phone.data, pc.data)
+    }
+
+    @Test fun `app antigo não apaga a anotação nem os itens`() {
+        val task = WorkTask(title = "Mercado", createdAt = at(8), note = "Levar sacola", items = listOf(TaskItem(text = "Leite", done = true)))
+        val phone = Device("FONE", AppData(onboarded = true, tasks = listOf(task)), start = true)
+        // Leu as marcas sem conhecer os campos e mexeu na tarefa.
+        val pc = Device("PC", phone.data.copy(tasks = listOf(task.copy(note = null, items = null, important = true))))
+        pc.file = pc.file.copy(marks = phone.file.marks + ("tarefa:${task.id.toString().uppercase()}" to "${at(9).toEpochMilli()}-PC"))
+        phone.read(pc.file, at(10)); pc.read(phone.file, at(10))
+        assertEquals(task.copy(important = true), phone.data.tasks.single())
+        assertEquals(phone.data, pc.data)
+    }
+
+    @Test fun `salvar o editor mexe só no que mudou`() {
+        val milk = TaskItem(text = "Leite"); val bread = TaskItem(text = "Pão"); val eggs = TaskItem(text = "Ovos"); val ham = TaskItem(text = "Presunto")
+        val old = WorkTask(title = "Mercado", createdAt = at(8), items = listOf(milk, bread))
+        // Enquanto o editor estava aberto, outro aparelho marcou, renomeou, adicionou e mudou o dia.
+        val here = old.copy(dueDay = day, note = "Levar sacola", doneAt = at(9), items = listOf(milk.copy(done = true), bread, eggs))
+        val new = old.copy(title = "Feira", items = listOf(milk.copy(text = "Leite integral"), ham))
+        assertEquals(here.copy(title = "Feira", items = listOf(milk.copy(text = "Leite integral", done = true), eggs, ham)),
+            AppData(tasks = listOf(here)).saveTask(new, old).tasks.single())
+        assertEquals(listOf(new), AppData().saveTask(new, old).tasks, "apagada lá, o que foi escrito volta")
+        assertEquals(emptyList(), AppData().saveTask(old, old).tasks)
+    }
+
     @Test fun `três aparelhos sempre terminam iguais`() {
         val random = Random(11)
         repeat(60) {
@@ -122,7 +158,7 @@ class SyncTest {
                 // Relógios que não batem.
                 val now = at(9, minute % 60).plusSeconds(minute / 60 * 3600L + d.id[0].code * 40L)
                 val id = d.data.blocks.randomOrNull(random)?.id
-                when (random.nextInt(9)) {
+                when (random.nextInt(13)) {
                     0 -> d.change(now) { addWater(250, now, clock) }
                     1 -> d.change(now) { undoWater(now, clock) }
                     2 -> d.change(now) { addTask("T$minute", day, now) }
@@ -130,6 +166,9 @@ class SyncTest {
                     4 -> if (id != null) d.change(now) { setStatus(id, BlockStatus.entries.random(random).takeIf { random.nextBoolean() }, day) }
                     5 -> d.change(now) { copy(blocks = if (random.nextInt(4) > 0) blocks + block("N$minute", random.nextInt(1440)) else blocks.drop(1)) }
                     6 -> if (id != null) d.change(now) { copy(blocks = blocks.map { if (it.id == id) it.copy(startMinute = random.nextInt(1440)) else it }) }
+                    7 -> d.change(now) { tasks.randomOrNull(random)?.let { t -> saveTask(t.copy(note = "N$minute".takeIf { random.nextBoolean() }, items = t.items.orEmpty() + TaskItem(text = "I$minute")), t) } ?: this }
+                    8 -> d.change(now) { tasks.filter { it.items != null }.randomOrNull(random)?.let { t -> t.items!!.random(random).let { setItem(it.id, t.id, !it.done) } } ?: this }
+                    9 -> d.change(now) { tasks.randomOrNull(random)?.let { t -> if (random.nextInt(3) == 0) copy(tasks = tasks - t) else saveTask(t.copy(items = t.items?.drop(1)?.ifEmpty { null }), t) } ?: this }
                     else -> d.read(all.random(random).file, now)
                 }
             }
@@ -159,6 +198,12 @@ class SyncTest {
         val phone = Device("FONE0001", AppData(onboarded = true, blocks = listOf(work, lunch, play), activities = listOf(violin)).refreshPlan(at(8), clock), start = true)
         val pc = Device("PC000001", AppData(settings = Settings(leftHanded = true))).apply { file = join(file, phone.file, keep = false, now = at(8)) }
         phone.change(at(9)) { addWater(250, at(9), clock).setStatus(work.id, BlockStatus.DONE, day).toggleStep(play.id, 1, day) }
+        val milk = TaskItem(text = "Leite"); val bread = TaskItem(text = "Pão")
+        val market = WorkTask(title = "Mercado", createdAt = at(8, 30), note = "Levar sacola", items = listOf(milk, bread))
+        phone.change(at(9, 5)) { copy(tasks = tasks + market) }
+        pc.read(phone.file, at(9, 6))
+        phone.change(at(9, 7)) { setItem(milk.id, market.id, true) }
+        pc.change(at(9, 8)) { setItem(bread.id, market.id, true).let { it.saveTask(market.copy(items = market.items!! + TaskItem(text = "Ovos")), market) } }
         phone.change(at(10)) { startSession("Foco", Category.ESTUDO, 25, at(10), clock) }
         phone.change(at(10, 25)) { endSession(true, at(10, 25), clock) }
         pc.change(at(9, 1)) { addWater(300, at(9, 1), clock).addTask("Relatório", day, at(9, 1)).copy(blocks = blocks.filter { it.id != lunch.id }) }

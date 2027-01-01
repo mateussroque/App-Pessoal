@@ -35,13 +35,38 @@ public extension AppData {
     mutating func setItem(_ id: UUID, of task: UUID, done: Bool) {
         if let i = tasks.firstIndex(where: { $0.id == task }) { tasks[i].setItem(id, done: done) }
     }
+
+    /// Salva só o que a pessoa mudou no editor: o que outro aparelho trouxe nesse meio-tempo continua valendo.
+    /// Se a tarefa foi apagada lá, o que foi escrito aqui a traz de volta.
+    mutating func saveTask(_ new: WorkTask, from old: WorkTask) {
+        guard let i = tasks.firstIndex(where: { $0.id == new.id }) else {
+            if new != old { tasks.append(new) }
+            return
+        }
+        if new.title != old.title { tasks[i].title = new.title }
+        if new.important != old.important { tasks[i].important = new.important }
+        if new.note != old.note { tasks[i].note = new.note }
+        // O dia, o horário e a repetição dependem um do outro.
+        if (new.dueDay, new.dueMinute) != (old.dueDay, old.dueMinute) || new.repeats != old.repeats {
+            tasks[i].dueDay = new.dueDay; tasks[i].dueMinute = new.dueMinute; tasks[i].repeats = new.repeats
+        }
+        let before = old.items ?? [], after = new.items ?? []
+        var items = (tasks[i].items ?? []).filter { here in after.contains { $0.id == here.id } || !before.contains { $0.id == here.id } }
+        for item in after {
+            guard let was = before.first(where: { $0.id == item.id }) else { items.append(item); continue }
+            if was.text != item.text, let k = items.firstIndex(where: { $0.id == item.id }) { items[k].text = item.text }
+        }
+        tasks[i].items = items.isEmpty ? nil : items
+    }
 }
 
 /// "Mercado: leite, pão e ovos" → Mercado, com três itens. Sem vírgula é só um título com dois-pontos.
 func splitItems(_ title: String) -> (title: String, items: [String])? {
     guard let colon = title.range(of: ": ") else { return nil }
     let name = title[..<colon.lowerBound].trimmingCharacters(in: .whitespaces)
-    var parts = title[colon.upperBound...].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    // "1,5 L" é um número, não dois itens.
+    let list = title[colon.upperBound...].replacingOccurrences(of: #"(?<=\d),(?=\d)"#, with: "\u{0}", options: .regularExpression)
+    var parts = list.split(separator: ",").map { $0.replacingOccurrences(of: "\u{0}", with: ",") }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     guard parts.count > 1, !name.isEmpty else { return nil }
     if let and = parts[parts.count - 1].range(of: " e ", options: .backwards) {
         let last = parts.removeLast()

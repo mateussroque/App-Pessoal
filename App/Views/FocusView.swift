@@ -66,6 +66,7 @@ private struct RunningView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmDiscard = false
     @State private var loading: Exercise?
+    @State private var editing: WorkTask?
     private struct Exercise: Identifiable { var id: String; var day: DayKey }
     var session: ActiveSession
 
@@ -89,7 +90,7 @@ private struct RunningView: View {
                     steps(now, over: over)
                     if let task = store.data.tasks.first(where: { $0.id == session.taskID }) {
                         VStack(spacing: 0) {
-                            TaskRow(task: task, showsDay: false).padding(.vertical, 8)
+                            TaskRow(task: task, showsDay: false, edit: { editing = $0 }).padding(.vertical, 8)
                             ForEach(task.items ?? []) { item in
                                 Divider()
                                 HandRow {
@@ -109,6 +110,7 @@ private struct RunningView: View {
             }
             .bottomActions { GlassGroup { controls(over: over, ending: session.remaining(now) <= 300) } }
         }
+        .sheet(item: $editing) { TaskEditor(task: $0) }
     }
 
     private func statusText(over: Bool, resting: Bool) -> String {

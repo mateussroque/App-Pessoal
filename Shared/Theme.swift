@@ -21,6 +21,17 @@ extension RotinaCore.Category {
 
 extension Color {
     static let agua = Color.cyan
+    /// Índigo da marca para texto e ícones.
+    static let prumo = adaptive(light: (0.31, 0.28, 0.78), dark: (0.62, 0.59, 1))
+    /// Fundo de botão: escuro o bastante para o texto branco nos dois temas.
+    static let prumoFill = adaptive(light: (0.31, 0.28, 0.78), dark: (0.42, 0.38, 0.92))
+
+    private static func adaptive(light l: (Double, Double, Double), dark d: (Double, Double, Double)) -> Color {
+        Color(uiColor: UIColor { t in
+            let c = t.userInterfaceStyle == .dark ? d : l
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
 }
 
 extension Date {

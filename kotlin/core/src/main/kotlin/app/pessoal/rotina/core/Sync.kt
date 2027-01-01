@@ -25,7 +25,18 @@ private fun AppData.parts(days: Map<DayKey, DayLog> = this.days): Map<String, An
     put("acordar", settings.wakeMinute); put("dormir", settings.sleepMinute); put("meta", settings.waterGoalMl)
     put("copo", settings.cupMl); put("intervalo", settings.waterEveryMinutes); put("descanso", settings.restSeconds)
     blocks.forEach { put("bloco:${it.id.key}", it) }
-    tasks.forEach { put("tarefa:${it.id.key}", it) }
+    tasks.forEach { t ->
+        // A anotação e cada item à parte: marcar o leite num aparelho e o pão no outro vale para os dois.
+        // Também protege do app antigo, que não conhece esses campos e os perderia ao mexer na tarefa.
+        val items = t.items.orEmpty()
+        put("tarefa:${t.id.key}", t.copy(note = null, items = null))
+        t.note?.let { put("nota:${t.id.key}", it) }
+        if (items.isNotEmpty()) put("itens:${t.id.key}", items.map { it.id })
+        items.forEach {
+            put("item:${t.id.key}:${it.id.key}", it.text)
+            if (it.done) put("marcado:${t.id.key}:${it.id.key}", true)
+        }
+    }
     activities.forEach { put("atividade:${it.id}", it) }
     goals.forEach { (id, v) -> put("objetivo:$id", v) }
     days.forEach { (day, log) ->
@@ -54,6 +65,9 @@ private fun build(parts: Map<String, Any>, mine: AppData): AppData {
     val blockOrder = mine.blocks.withIndex().associate { it.value.id to it.index }
     val taskOrder = mine.tasks.withIndex().associate { it.value.id to it.index }
     val activityOrder = mine.activities.withIndex().associate { it.value.id to it.index }
+    val items = parts.filterKeys { it.startsWith("item:") }.entries.groupBy({ it.key.split(":")[1] }) { (key, text) ->
+        TaskItem(UUID.fromString(key.split(":")[2]), text as String, done = "marcado:" + key.removePrefix("item:") in parts)
+    }
     val days = mutableMapOf<DayKey, DayLog>()
     for ((key, value) in parts) {
         val path = key.split(":", limit = 4)
@@ -86,7 +100,11 @@ private fun build(parts: Map<String, Any>, mine: AppData): AppData {
             waterEveryMinutes = int("intervalo", mine.settings.waterEveryMinutes), restSeconds = int("descanso", mine.settings.restSeconds),
         ),
         blocks = list<RoutineBlock>("bloco").sortedWith(compareBy({ blockOrder[it.id] ?: Int.MAX_VALUE }, { DayClock.order(it.startMinute) }, { it.id.key })),
-        tasks = list<WorkTask>("tarefa").sortedWith(compareBy({ taskOrder[it.id] ?: Int.MAX_VALUE }, { it.createdAt }, { it.id.key })),
+        tasks = list<WorkTask>("tarefa").map { t ->
+            // Item criado em outro aparelho ao mesmo tempo que um daqui: fica no fim.
+            val order = (parts["itens:${t.id.key}"] as? List<UUID>).orEmpty().withIndex().associate { it.value to it.index }
+            t.copy(note = parts["nota:${t.id.key}"] as String?, items = items[t.id.key]?.sortedWith(compareBy({ order[it.id] ?: Int.MAX_VALUE }, { it.id.key })))
+        }.sortedWith(compareBy({ taskOrder[it.id] ?: Int.MAX_VALUE }, { it.createdAt }, { it.id.key })),
         activities = list<Category>("atividade").sortedWith(compareBy({ activityOrder[it.id] ?: Int.MAX_VALUE }, { it.id })),
         goals = parts.filterKeys { it.startsWith("objetivo:") }.map { (k, v) -> k.removePrefix("objetivo:") to v as Int }.toMap(),
         days = days.mapValues { (_, d) -> d.copy(water = d.water.sortedBy { it.at }, sessions = d.sessions.sortedBy { it.at }) },
