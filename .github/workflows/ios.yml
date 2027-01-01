@@ -18,7 +18,7 @@ jobs:
       - run: swift test --package-path Core --parallel
   app:
     needs: core
-    runs-on: macos-26-intel # os Macs arm64 do GitHub vivem com fila esgotada
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +47,7 @@ jobs:
         with: { name: Prumo, path: build/Prumo.ipa }
   telas:
     needs: core
-    runs-on: macos-26-intel
+    runs-on: macos-26 # o Mac Intel leva o triplo do tempo e deixa o simulador sem resposta
     # Uma parte normal leva uns 15 min. O simulador às vezes trava: melhor falhar com registro do que esperar o limite.
     timeout-minutes: 50
     strategy:
@@ -69,11 +69,12 @@ jobs:
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$DEVICE"
           ONLY=(); for t in $TESTES; do ONLY+=("-only-testing:RotinaUITests/FlowTests/$t"); done
           xcodebuild build-for-testing -project Rotina.xcodeproj -scheme Rotina -destination "id=$DEVICE" -derivedDataPath build/dd 2>&1 \
             | tee build/test.log | grep -E "error:|\*\* " || { tail -60 build/test.log; exit 1; }
-          xcrun simctl bootstatus "$DEVICE"
+          # Ligado só depois de compilar. No começo ele indexa tudo: espera a máquina respirar.
+          xcrun simctl boot "$DEVICE"; xcrun simctl bootstatus "$DEVICE"
+          for i in $(seq 18); do l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$l" -lt 8 ] && break; sleep 10; done; uptime
           echo "Simulador pronto: $(date -u +%T)"
           # Se o app parar de responder, guarda o que ele fazia: separa defeito do app de simulador travado.
           : > build/test.log
