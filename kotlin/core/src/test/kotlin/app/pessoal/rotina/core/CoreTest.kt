@@ -159,6 +159,11 @@ class CoreTest {
         assertEquals(25 * 60.0, d.session!!.remaining(at(11)), "a rodada não cresce")
         assertEquals(listOf(50), d.endSession(true, at(11), clock).log(day).sessions.map { it.minutes }, "a pausa não conta como foco")
 
+        // Largado no meio da segunda rodada: a primeira já cumpriu o bloco.
+        val work = block("Trabalho", Category.TRABALHO, 780, 50)
+        val dropped = base.copy(blocks = listOf(work)).startSession(work, at(13), clock).startBreak(at(13, 50)).togglePause(at(13, 55)).startSession("Inglês", Category.ESTUDO, 25, at(14), clock)
+        assertEquals(BlockStatus.DONE, dropped.status(work.id, day))
+
         // Esquecido na pausa: a rodada inteira já vale.
         val b = block("Inglês", Category.ESTUDO, 720, 30)
         d = d.copy(blocks = listOf(b)).startSession(b, at(12), clock)
@@ -316,6 +321,21 @@ class CoreTest {
         assertNull(d.score(day))
         assertEquals(2, d.streak(at(9), clock))
         assertEquals(1, d.setOff(0, at(10), clock).blocksOn(day, clock).size)
+    }
+
+    @Test fun `ferias com data marcada`() {
+        val rest = base.copy(settings = base.settings.copy(dailySummaries = true), blocks = listOf(block("A", Category.REFEICAO, 1200, 30)))
+        val d = rest.setOff(clock.adding(3, day), clock.adding(7, day), clock)
+        assertEquals(clock.adding(3, day)..clock.adding(7, day), d.timeOff(day, clock))
+        assertEquals(1, d.blocksOn(day, clock).size)
+        assertEquals(clock.adding(5, day)..clock.adding(7, day), d.timeOff(clock.adding(5, day), clock), "no meio, só o que falta")
+        val quick = d.setOff(1, at(9), clock)
+        assertEquals(day..day, quick.timeOff(day, clock), "a folga de hoje não mexe nas férias")
+        assertEquals(d.timeOff(day, clock), quick.setOff(0, at(9), clock).timeOff(day, clock))
+        assertNull(d.setOff(0, at(9), clock).timeOff(day, clock))
+        // Só a véspera da volta avisa.
+        val inside = plan(d, at(9).days(4)).filter { it.kind == Kind.EVENING && it.day <= clock.adding(7, day) }
+        assertEquals(listOf(clock.adding(7, day) to "Amanhã começa às 20:00: A."), inside.map { it.day to it.body })
     }
 
     @Test fun `editar so um dia da semana`() {

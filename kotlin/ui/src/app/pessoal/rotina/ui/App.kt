@@ -157,6 +157,8 @@ sealed interface Sheet {
     data class FocusSetup(val task: WorkTask? = null) : Sheet
     data class Block(val id: UUID, val day: DayKey) : Sheet
     data object NewTask : Sheet
+    /** Férias com data marcada. */
+    data object TimeOff : Sheet
     data class Settings(val page: SettingsPage) : Sheet
     data class Past(val day: DayKey) : Sheet
 }
@@ -190,8 +192,8 @@ class Router {
     /** Sobe a cada volta ao app, para reler permissões e agenda. */
     var resumed by mutableIntStateOf(0)
 
-    /** Mensagem curta. A folha aberta sai da frente para ela aparecer. */
-    fun say(text: String, undo: (() -> Unit)? = null) { sheet = null; message = Message(text, undo) }
+    /** Mensagem curta. A folha aberta sai da frente para ela aparecer, a não ser que haja algo por salvar nela. */
+    fun say(text: String, undo: (() -> Unit)? = null) { if (!editing) sheet = null; message = Message(text, undo) }
 
     /** Timer em andamento vai para a tela cheia; sem timer, escolhe um foco. */
     fun focus(running: Boolean) {
@@ -330,6 +332,7 @@ private fun SheetHost(sheet: Sheet, onGone: () -> Unit) {
             is Sheet.FocusSetup -> FocusSetup(sheet.task)
             is Sheet.Block -> BlockSheet(sheet.id, sheet.day)
             Sheet.NewTask -> QuickTask()
+            Sheet.TimeOff -> TimeOff()
             is Sheet.Settings -> SettingsSheet(sheet.page)
             is Sheet.Past -> PastSheet(sheet.day)
         }

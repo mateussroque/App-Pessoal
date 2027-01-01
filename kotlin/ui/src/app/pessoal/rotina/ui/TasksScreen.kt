@@ -23,6 +23,7 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -322,13 +323,20 @@ fun TaskEditor(opened: WorkTask, onClose: () -> Unit) {
     }
     if (repeating) OptionsDialog("Repetir", "Ao concluir, a próxima aparece no dia certo.",
         listOf("Nunca" to { task = task.copy(repeats = null) }) + task.repeatOptions(store.clock).map { r -> repeatText(r) to { task = task.copy(repeats = r) } }) { repeating = false }
-    if (dating && day != null) {
-        val state = rememberDatePickerState(LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog({ dating = false }, {
-            TextButton({
-                state.selectedDateMillis?.let { task = task.dated(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString(), store.clock) }
-                dating = false
-            }) { Text("Usar") }
-        }, dismissButton = { TextButton({ dating = false }) { Text("Cancelar") } }) { DatePicker(state) }
-    }
+    if (dating && day != null) DayPicker(day, { dating = false }) { task = task.dated(it, store.clock) }
+}
+
+/** Calendário. Com [from], os dias antes dele não podem ser escolhidos. */
+@Composable
+fun DayPicker(day: DayKey, onClose: () -> Unit, from: DayKey? = null, onPick: (DayKey) -> Unit) {
+    fun millis(day: DayKey) = LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val state = rememberDatePickerState(millis(day), selectableDates = object : SelectableDates {
+        override fun isSelectableDate(utcTimeMillis: Long) = from == null || utcTimeMillis >= millis(from)
+    })
+    DatePickerDialog(onClose, {
+        TextButton({
+            state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) }
+            onClose()
+        }) { Text("Usar") }
+    }, dismissButton = { TextButton(onClose) { Text("Cancelar") } }) { DatePicker(state) }
 }

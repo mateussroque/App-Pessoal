@@ -254,8 +254,8 @@ public struct ActiveSession: Codable, Equatable, Sendable {
     }
     public func remaining(_ now: Date) -> Double { plannedSeconds - elapsed(now) }
     public func isOver(_ now: Date) -> Bool { remaining(now) <= 0 }
-    /// O tempo acabou, ou a pessoa está na pausa depois de uma rodada inteira.
-    public func isComplete(_ now: Date) -> Bool { isOver(now) || breakEndsAt != nil }
+    /// O tempo acabou, ou já houve uma rodada inteira antes desta.
+    public func isComplete(_ now: Date) -> Bool { isOver(now) || round != nil }
 }
 
 /// Quem ainda pode interromper enquanto uma atividade silencia o aparelho.

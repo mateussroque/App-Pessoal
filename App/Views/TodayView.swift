@@ -10,6 +10,7 @@ struct TodayView: View {
     @State private var notificationsOff = false
     @State private var showDone = false
     @State private var askingOff = false
+    @State private var askingCancel = false
     @State private var askingFit = false
 
     var body: some View {
@@ -64,17 +65,37 @@ struct TodayView: View {
     private var overdue: Int { store.data.tasks.filter { $0.doneAt == nil && ($0.dueDay ?? "9999") < store.today }.count }
 
     @ViewBuilder private var dayOff: some View {
-        if store.data.log(store.today).off {
-            Button("Voltar à rotina", systemImage: "arrow.uturn.backward") { store.apply { d, now, clock in d.setOff(days: 0, now, clock) } }
+        let next = store.data.timeOff(from: store.today, store.clock)
+        if let next, next.first == store.today {
+            Button { store.apply { d, now, clock in d.setOff(days: 0, now, clock) } } label: {
+                Label {
+                    Text("Voltar à rotina")
+                    if next.last > store.today { Text("Folga até \(dayText(next.last))").foregroundStyle(.secondary) }
+                } icon: { Image(systemName: "arrow.uturn.backward") }
+            }
         } else {
+            if let next {
+                Button { askingCancel = true } label: {
+                    Label(next.first == next.last ? "Folga em \(dayText(next.first))" : "Folga de \(dayText(next.first)) a \(dayText(next.last))", systemImage: "calendar")
+                }
+                .confirmationDialog("Desmarcar essa folga?", isPresented: $askingCancel, titleVisibility: .visible) {
+                    Button("Desmarcar", role: .destructive) {
+                        store.apply { d, now, clock in d.setOff(days: 0, now, clock) }
+                        router.offerUndo("Folga desmarcada") { store.apply { d, _, clock in d.setOff(from: next.first, through: next.last, clock) } }
+                    }
+                }
+            }
             Button("Tirar folga", systemImage: "moon.zzz") { askingOff = true }
                 .confirmationDialog("Folga por quanto tempo?", isPresented: $askingOff, titleVisibility: .visible) {
                     ForEach([1, 3, 7], id: \.self) { n in
                         Button(n == 1 ? "Só hoje" : "\(n) dias") { store.apply { d, now, clock in d.setOff(days: n, now, clock) } }
                     }
+                    Button("Escolher as datas") { router.sheet = .timeOff }
                 } message: { Text("Os blocos saem, os avisos param e sua sequência continua.") }
         }
     }
+
+    private func dayText(_ day: DayKey) -> String { store.clock.midnight(day).formatted(.dateTime.day().month(.abbreviated).locale(ptBR)) }
 
     // MARK: Resumo do dia
 
@@ -349,4 +370,40 @@ struct TodayView: View {
         FocusMode.shared.follow()
         router.sheet = .focus
     }
+}
+
+/// Férias ou viagem: o primeiro e o último dia fora.
+struct TimeOffSheet: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var first = Date()
+    @State private var last = Date()
+
+    var body: some View {
+        let clock = store.clock, today = clock.midnight(store.today)
+        let from = clock.key(for: noon(first)), to = max(from, clock.key(for: noon(last)))
+        let count = Calendar.current.dateComponents([.day], from: clock.midnight(from), to: clock.midnight(to)).day! + 1
+        VStack(spacing: 16) {
+            Text("Dias de folga").font(.headline).padding(.top, 24)
+            DatePicker("Do dia", selection: $first, in: today..., displayedComponents: .date).frame(minHeight: 44)
+            DatePicker("Até", selection: $last, in: first...first.addingTimeInterval(59 * 86_400), displayedComponents: .date).frame(minHeight: 44)
+            let back = clock.midnight(clock.adding(1, to: to))
+            Text("\(count == 1 ? "1 dia" : "\(count) dias"). A rotina volta dia \(back.formatted(.dateTime.day().month(.wide).locale(ptBR))) (\(back.formatted(.dateTime.weekday(.wide).locale(ptBR)))).")
+                .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
+            Button {
+                store.apply { d, _, clock in d.setOff(from: from, through: to, clock) }
+                dismiss()
+            } label: { WideLabel(text: "Marcar folga") }.primaryAction()
+        }
+        .padding(.horizontal, 20).padding(.bottom, 12)
+        .onAppear { first = noon(today); last = noon(clock.midnight(clock.adding(6, to: store.today))) }
+        .onChange(of: first) { old, new in last = max(new, last.addingTimeInterval(new.timeIntervalSince(old))) } // mudar o começo mantém a duração
+        .presentationDetents([.height(360), .large])
+        .solidSheet()
+        .presentationDragIndicator(.visible)
+    }
+
+    /// Meio-dia: longe da virada do dia, que no app é às 4h.
+    private func noon(_ date: Date) -> Date { Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date }
 }

@@ -4,16 +4,18 @@ import SwiftUI
 struct FocusSheet: View {
     @Environment(Store.self) private var store
     @State private var detent = PresentationDetent.medium
+    @State private var editing: WorkTask?
     /// A tarefa escolhida. Um timer de outra coisa só termina quando este começar.
     var task: UUID?
 
     var body: some View {
         let running = store.data.session.flatMap { task == nil || $0.taskID == task ? $0 : nil }
         Group {
-            if let running { RunningView(session: running) } else { FocusSetup(task: store.data.tasks.first { $0.id == task }) }
+            if let running { RunningView(editing: $editing, session: running) } else { FocusSetup(task: store.data.tasks.first { $0.id == task }) }
         }
         .presentationDetents(running == nil ? [.medium] : [.large], selection: $detent)
         .presentationDragIndicator(.visible)
+        .sheet(item: $editing) { TaskEditor(task: $0) }
         .onChange(of: running == nil, initial: true) { _, idle in detent = idle ? .medium : .large }
     }
 }
@@ -66,7 +68,8 @@ private struct RunningView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmDiscard = false
     @State private var loading: Exercise?
-    @State private var editing: WorkTask?
+    /// A folha do editor é de quem está por fora: o timer pode acabar no meio da edição.
+    @Binding var editing: WorkTask?
     private struct Exercise: Identifiable { var id: String; var day: DayKey }
     var session: ActiveSession
 
@@ -110,7 +113,6 @@ private struct RunningView: View {
             }
             .bottomActions { GlassGroup { controls(over: over, ending: session.remaining(now) <= 300) } }
         }
-        .sheet(item: $editing) { TaskEditor(task: $0) }
     }
 
     private func statusText(over: Bool, resting: Bool) -> String {

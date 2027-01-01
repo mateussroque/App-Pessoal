@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +43,7 @@ import app.pessoal.rotina.core.hhmm
 import app.pessoal.rotina.core.litros
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.setOff
+import app.pessoal.rotina.core.timeOff
 import app.pessoal.rotina.core.Shift
 import app.pessoal.rotina.core.busy
 import app.pessoal.rotina.core.fitMissed
@@ -53,6 +56,7 @@ import app.pessoal.rotina.core.taskOrder
 import app.pessoal.rotina.core.tasksForToday
 import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -308,17 +312,56 @@ private fun HolidayCell(offer: HolidayOffer, day: DayKey, count: Int = 1) {
     }
 }
 
+private fun dayText(day: DayKey) = LocalDate.parse(day).text("d 'de' MMM").trimEnd('.')
+
 @Composable
 private fun DayOff() {
     val store = LocalStore.current
+    val router = LocalRouter.current
     var asking by remember { mutableStateOf(false) }
-    val off = store.data.log(store.today).off
-    Cell(1, 2, onClick = { if (off) store.apply { now, clock -> setOff(0, now, clock) } else asking = true }) {
+    var canceling by remember { mutableStateOf(false) }
+    val next = store.data.timeOff(store.today, store.clock)
+    val off = next?.start == store.today
+    val rows = if (next != null && !off) 3 else 2
+    if (next != null && !off) Cell(1, rows, onClick = { canceling = true }, clickLabel = "Desmarcar") {
+        Icon(Icons.Event, null, tint = colors.primary)
+        Text(if (next.start == next.endInclusive) "Folga em ${dayText(next.start)}" else "Folga de ${dayText(next.start)} a ${dayText(next.endInclusive)}", style = type.bodyLarge)
+    }
+    Cell(rows - 1, rows, onClick = { if (off) store.apply { now, clock -> setOff(0, now, clock) } else asking = true }) {
         Icon(if (off) Icons.Undo else Icons.Night, null, tint = colors.primary)
-        Text(if (off) "Voltar à rotina" else "Tirar folga", style = type.bodyLarge)
+        if (off) Texts("Voltar à rotina", next!!.endInclusive.takeIf { it > store.today }?.let { "Folga até ${dayText(it)}" }) else Text("Tirar folga", style = type.bodyLarge)
     }
     // De madrugada, "hoje" ainda é o dia que começou ontem.
     val lateNight = store.clock.minute(Instant.now()) < DayClock.CUTOFF_MINUTE
     if (asking) OptionsDialog("Folga por quanto tempo?", "Os blocos saem, os avisos da rotina param e sua sequência continua. Tarefas com horário ainda avisam.",
-        listOf(1, 3, 7).map { n -> (if (n > 1) "$n dias" else if (lateNight) "Só até as 04:00" else "Só hoje") to { store.apply { now, clock -> setOff(n, now, clock) } } }) { asking = false }
+        listOf(1, 3, 7).map { n -> (if (n > 1) "$n dias" else if (lateNight) "Só até as 04:00" else "Só hoje") to { store.apply { now, clock -> setOff(n, now, clock) } } }
+            + ("Escolher as datas" to { router.sheet = Sheet.TimeOff })) { asking = false }
+    if (canceling && next != null) OptionsDialog("Desmarcar essa folga?", null, listOf("Desmarcar" to {
+        store.apply { now, clock -> setOff(0, now, clock) }
+        router.say("Folga desmarcada.") { store.apply { _, clock -> setOff(next.start, next.endInclusive, clock) } }
+    }), destructive = true) { canceling = false }
+}
+
+/** Férias ou viagem: o primeiro e o último dia fora. */
+@Composable
+fun ColumnScope.TimeOff() {
+    val store = LocalStore.current
+    val router = LocalRouter.current
+    val clock = store.clock
+    var first by remember { mutableStateOf(store.today) }
+    var count by remember { mutableStateOf(7) }
+    var picking by remember { mutableStateOf<String?>(null) }
+    val last = clock.adding(count - 1, first)
+    val back = LocalDate.parse(clock.adding(1, last))
+    fun text(day: DayKey) = LocalDate.parse(day).text("EEE, d 'de' MMM").trimEnd('.')
+    SheetBody(14.dp, { MainButton("Marcar folga", Modifier.fillMaxWidth()) { store.apply { _, c -> setOff(first, last, c) }; router.sheet = null } }) {
+        SheetTitle("Dias de folga")
+        Section(footer = "${if (count == 1) "1 dia" else "$count dias"}. A rotina volta dia ${back.text("d 'de' MMMM")} (${back.text("EEEE").lowercase()}).") {
+            ValueCell("Do dia", text(first), 0, 2) { picking = "first" }
+            ValueCell("Até", text(last), 1, 2) { picking = "last" }
+        }
+    }
+    // Mudar o começo mantém a duração.
+    if (picking == "first") DayPicker(first, { picking = null }, store.today) { first = maxOf(it, store.today) }
+    if (picking == "last") DayPicker(last, { picking = null }, first) { count = (ChronoUnit.DAYS.between(LocalDate.parse(first), LocalDate.parse(it)).toInt() + 1).coerceIn(1, 60) }
 }

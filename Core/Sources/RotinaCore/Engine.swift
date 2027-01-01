@@ -163,11 +163,26 @@ public extension AppData {
         days[key]!.status[id] = nil
     }
 
-    /// Folga a partir de hoje. Zero dias = volta à rotina.
+    /// Folga a partir de hoje. Zero dias = volta à rotina, ou desmarca a próxima folga.
     mutating func setOff(days n: Int, _ now: Date, _ clock: DayClock) {
         let today = clock.key(for: now)
-        for key in days.keys where key >= today { days[key]!.off = false }
-        for i in 0..<n { days[clock.adding(i, to: today), default: DayLog()].off = true }
+        if n > 0 { return setOff(from: today, through: clock.adding(n - 1, to: today), clock) }
+        guard let (first, last) = timeOff(from: today, clock) else { return }
+        for key in days.keys where key >= first && key <= last { days[key]!.off = false }
+    }
+
+    /// Férias com data marcada.
+    mutating func setOff(from first: DayKey, through last: DayKey, _ clock: DayClock) {
+        var key = first
+        while key <= last { days[key, default: DayLog()].off = true; key = clock.adding(1, to: key) }
+    }
+
+    /// A folga em andamento ou a próxima marcada: o primeiro dia, de hoje em diante, e o último.
+    func timeOff(from today: DayKey, _ clock: DayClock) -> (first: DayKey, last: DayKey)? {
+        guard let first = days.filter({ $0.key >= today && $0.value.off }).keys.min() else { return nil }
+        var last = first
+        while log(clock.adding(1, to: last)).off { last = clock.adding(1, to: last) }
+        return (first, last)
     }
 
     // MARK: Editar a rotina
@@ -192,6 +207,7 @@ public extension AppData {
         log.status[copy.id] = log.status.removeValue(forKey: b.id)
         log.stepsDone[copy.id] = log.stepsDone.removeValue(forKey: b.id)
         log.snoozes[copy.id] = log.snoozes.removeValue(forKey: b.id)
+        if log.removed.remove(b.id) != nil { log.removed.insert(copy.id) }
         let moved = log.moves.removeValue(forKey: b.id)
         if b.startMinute == blocks[i].startMinute { log.moves[copy.id] = moved }
         days[today] = log

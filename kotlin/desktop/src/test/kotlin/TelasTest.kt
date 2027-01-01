@@ -103,6 +103,8 @@ class TelasTest {
         shot("nova-tarefa") { _, r -> r.sheet = Sheet.NewTask }
         shot("nova-tarefa-repete") { _, r -> r.draft = "Pagar aluguel todo dia 5"; r.sheet = Sheet.NewTask }
         shot("nova-tarefa-dita") { _, r -> r.draft = "Dentista sexta às 15h"; r.sheet = Sheet.NewTask }
+        shot("ferias") { _, r -> r.sheet = Sheet.TimeOff }
+        shot("ferias-marcadas", height = 1500) { s, _ -> s.apply { _, clock -> setOff(clock.adding(9, s.today), clock.adding(22, s.today), clock) } }
         shot("copias") { s, r ->
             for (n in 1L..3) { s.file.setLastModified(Instant.now().minusSeconds(n * 86_400).toEpochMilli()); s.apply { now, _ -> addTask("Dia $n", null, now) } }
             r.sheet = Sheet.Settings(SettingsPage.BACKUP)

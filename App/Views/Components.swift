@@ -255,8 +255,19 @@ struct SaveBar: View {
 
 extension View {
     /// Enquanto houver algo por salvar, um aviso ou a Ilha não trocam a folha.
-    func unsaved(_ dirty: Bool) -> some View {
-        onChange(of: dirty, initial: true) { _, new in Router.shared.editing = new }.onDisappear { Router.shared.editing = false }
+    func unsaved(_ dirty: Bool) -> some View { modifier(Unsaved(dirty: dirty)) }
+}
+
+private struct Unsaved: ViewModifier {
+    /// Um editor pode abrir outro: fechar o de cima não libera o de baixo.
+    @State private var id = UUID()
+    var dirty: Bool
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: dirty, initial: true) { _, new in
+                if new { Router.shared.unsaved.insert(id) } else { Router.shared.unsaved.remove(id) }
+            }
+            .onDisappear { Router.shared.unsaved.remove(id) }
     }
 }
 

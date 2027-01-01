@@ -46,6 +46,9 @@ class WindowsTest {
         assertTrue(shortcut(Key.T, store, router)); assertEquals(Cover.Focus, router.cover)
         router.editing = true
         assertFalse(shortcut(Key.One, store, router), "não joga fora o que está sendo editado")
+        router.sheet = Sheet.Past(store.today)
+        router.say("Salve ou feche a edição antes de sair daqui.")
+        assertEquals(Sheet.Past(store.today), router.sheet, "um aviso não fecha a folha com texto por salvar")
         store.session(SessionAction.FINISH)
     }
 

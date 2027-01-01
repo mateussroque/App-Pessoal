@@ -473,6 +473,18 @@ final class CoreTests: XCTestCase {
         d.endSession(completed: true, at(11), clock)
         XCTAssertEqual(d.log(day).sessions.map(\.minutes), [50], "a pausa não conta como foco")
 
+        // Largado no meio da segunda rodada: a primeira já cumpriu o bloco.
+        do {
+            let b = RoutineBlock(title: "Trabalho", category: .trabalho, startMinute: 780, durationMinutes: 50)
+            var x = base()
+            x.blocks = [b]
+            x.startSession(block: b, at(13), clock)
+            x.startBreak(at(13, 50))
+            x.togglePause(at(13, 55))
+            x.startSession(title: "Inglês", category: .estudo, minutes: 25, at(14), clock)
+            XCTAssertEqual(x.status(b.id, on: day), .done)
+        }
+
         // Esquecido na pausa: a rodada inteira já vale.
         let b = RoutineBlock(title: "Inglês", category: .estudo, startMinute: 720, durationMinutes: 30)
         d.blocks = [b]

@@ -27,7 +27,7 @@ Nome: **Prumo**, de manter o dia no eixo. Fica em `Core/Sources/RotinaCore/AppIn
 - **Atrasou:** toque no bloco e escolha +30 min, +1 h ou um horário. Vale só naquele dia. Se ele encostar no que vem depois, o app mostra os novos horários e pergunta se empurra o resto também.
 - **Ficou para trás:** em Hoje, **Encaixar no resto do dia** põe o que passou da hora nos horários livres. Mostra como fica antes de mudar.
 - **Mudou só um dia da semana:** ao salvar em Rotina, escolha entre só aquele dia ou todos.
-- **Doente ou viajando:** em Hoje, **Tirar folga** por 1, 3 ou 7 dias. Os blocos somem, os avisos calam e a sequência não quebra.
+- **Doente ou viajando:** em Hoje, **Tirar folga** por 1, 3 ou 7 dias, ou com as datas que você escolher, como férias no mês que vem. Na véspera da volta, o app avisa. Os blocos somem, os avisos calam e a sequência não quebra.
 - **Feriado:** o app conhece os feriados nacionais, o Carnaval e o Corpus Christi, e avisa na noite anterior. Em Hoje, um toque tira o trabalho daquele dia, sem contar como pulado e sem mudar a semana. Feriados da cidade e do estado ficam por sua conta: use **Tirar folga** ou **Pular hoje**.
 
 ## 3. Telas e uso com uma mão

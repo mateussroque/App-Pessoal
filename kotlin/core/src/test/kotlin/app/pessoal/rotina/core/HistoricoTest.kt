@@ -76,7 +76,13 @@ class HistoricoTest {
         assertEquals(null, before.holidayOffer(eve, clock))
         assertEquals(HolidayOffer("Natal", listOf(work.id), false), before.holidayOffer(xmas, clock))
         assertEquals("Ainda em aberto: 2 blocos. Amanhã é feriado: Natal. Amanhã começa às 09:00: Trabalho.", before.said(PlannedNotification.Kind.EVENING, eve))
+        assertEquals("Amanhã é feriado: Natal. Amanhã começa às 09:00: Trabalho.",
+            before.setStatus(work.id, BlockStatus.DONE, eve).setStatus(gym.id, BlockStatus.DONE, eve).said(PlannedNotification.Kind.EVENING, eve), "com tudo feito, o feriado ainda é avisado")
         val d = before.setRemoved(listOf(work.id), true, xmas)
+        // Lembrete pedido antes de tirar o trabalho não toca, e mudar só a sexta não o traz de volta.
+        val morning = clock.date(xmas, 535)
+        assertEquals(emptyList(), ReminderPlanner.plan(d.snooze(work.id, 10, xmas, morning), clock, morning).filter { it.target == work.id && it.day == xmas })
+        assertEquals(listOf("Treino"), d.saveBlock(work.copy(durationMinutes = 500), 6, morning, clock).blocksOn(xmas, clock).map { it.title })
         assertEquals(listOf("Treino"), d.blocksOn(xmas, clock).map { it.title })
         assertEquals(2, d.blocksOn(eve, clock).size, "a rotina da semana não muda")
         assertEquals(true, d.holidayOffer(xmas, clock)?.removed)

@@ -181,8 +181,8 @@ data class ActiveSession(
         minOf(plannedSeconds, maxOf(0.0, (pausedAt ?: now).since(startedAt) - pausedSeconds))
     fun remaining(now: Instant): Double = plannedSeconds - elapsed(now)
     fun isOver(now: Instant): Boolean = remaining(now) <= 0
-    /** O tempo acabou, ou a pessoa está na pausa depois de uma rodada inteira. */
-    fun isComplete(now: Instant): Boolean = isOver(now) || breakEndsAt != null
+    /** O tempo acabou, ou já houve uma rodada inteira antes desta. */
+    fun isComplete(now: Instant): Boolean = isOver(now) || round != null
 }
 
 /**

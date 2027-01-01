@@ -132,11 +132,22 @@ fun AppData.move(id: UUID, minute: Int?, key: DayKey): AppData {
     }
 }
 
-/** Folga a partir de hoje. Zero dias = volta à rotina. */
+/** Folga a partir de hoje. Zero dias = volta à rotina, ou desmarca a próxima folga. */
 fun AppData.setOff(days: Int, now: Instant, clock: DayClock): AppData {
     val today = clock.key(now)
-    val cleared = copy(days = this.days.mapValues { (k, v) -> if (k >= today) v.copy(off = false) else v })
-    return (0 until days).fold(cleared) { d, i -> d.onDay(clock.adding(i, today)) { copy(off = true) } }
+    if (days > 0) return setOff(today, clock.adding(days - 1, today), clock)
+    val off = timeOff(today, clock) ?: return this
+    return copy(days = this.days.mapValues { (k, v) -> if (k in off) v.copy(off = false) else v })
+}
+
+/** Férias com data marcada. */
+fun AppData.setOff(first: DayKey, last: DayKey, clock: DayClock): AppData =
+    generateSequence(first) { clock.adding(1, it) }.takeWhile { it <= last }.fold(this) { d, key -> d.onDay(key) { copy(off = true) } }
+
+/** A folga em andamento ou a próxima marcada: do primeiro dia, de hoje em diante, ao último. */
+fun AppData.timeOff(today: DayKey, clock: DayClock): ClosedRange<DayKey>? {
+    val first = days.filter { (k, v) -> k >= today && v.off }.keys.minOrNull() ?: return null
+    return first..generateSequence(first) { clock.adding(1, it) }.takeWhile { log(it).off }.last()
 }
 
 // endregion
@@ -158,6 +169,7 @@ fun AppData.saveBlock(b: RoutineBlock, onlyOn: Int?, now: Instant, clock: DayClo
     fun <V> Map<UUID, V>.follow() = with(twin.id, this[b.id]) - b.id
     return split.copy(session = session?.let { if (it.blockID == b.id) it.copy(blockID = twin.id) else it }).onDay(today) {
         copy(status = status.follow(), stepsDone = stepsDone.follow(), snoozes = snoozes.follow(),
+            removed = if (b.id in removed) removed - b.id + twin.id else removed,
             moves = if (b.startMinute == old.startMinute) moves.follow() else moves - b.id)
     }
 }

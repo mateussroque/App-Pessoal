@@ -115,7 +115,16 @@ public enum ReminderPlanner {
     }
 
     private static func summaries(_ data: AppData, _ clock: DayClock, _ key: DayKey, isToday: Bool) -> [PlannedNotification] {
-        guard data.settings.dailySummaries, !data.log(key).off else { return [] }
+        guard data.settings.dailySummaries else { return [] }
+        func evening(_ title: String, _ body: String) -> PlannedNotification {
+            .init(kind: .evening, date: eveningDate(data, clock, key), title: title, body: body.trimmingCharacters(in: .whitespaces), target: nil, day: key)
+        }
+        if data.log(key).off {
+            // Depois de uns dias fora, a véspera da volta merece um aviso.
+            let back = (1...2).allSatisfy { data.log(clock.adding(-$0, to: key)).off } && !data.log(clock.adding(1, to: key)).off
+            let next = tomorrow(data, clock, key)
+            return back && !next.isEmpty ? [evening("A rotina volta amanhã", next)] : []
+        }
         let blocks = data.blocks(on: key, clock)
         let tasks = data.tasksForToday(key).count
         var out: [PlannedNotification] = [
@@ -128,10 +137,9 @@ public enum ReminderPlanner {
         ]
         let pending = blocks.filter { data.status($0.id, on: key) == nil }.count
         if !isToday || pending > 0 || tasks > 0 {
-            let body = (isToday ? "Ainda em aberto: \(amount(pending, tasks))." : "Marque o que ficou em aberto.") + tomorrow(data, clock, key)
-            out.append(.init(kind: .evening,
-                             date: eveningDate(data, clock, key),
-                             title: "Feche o dia", body: body, target: nil, day: key))
+            out.append(evening("Feche o dia", (isToday ? "Ainda em aberto: \(amount(pending, tasks))." : "Marque o que ficou em aberto.") + tomorrow(data, clock, key)))
+        } else if holiday(clock.adding(1, to: key), clock) != nil {
+            out.append(evening("Tudo feito por hoje", tomorrow(data, clock, key)))
         }
         return out
     }
@@ -191,7 +199,7 @@ public enum ReminderPlanner {
 
     private static func snoozed(_ data: AppData, _ today: DayKey) -> [PlannedNotification] {
         data.log(today).snoozes.compactMap { id, date in
-            if !data.log(today).off, let b = data.blocks.first(where: { $0.id == id }), data.status(id, on: today) == nil {
+            if !data.log(today).off, !data.log(today).removed.contains(id), let b = data.blocks.first(where: { $0.id == id }), data.status(id, on: today) == nil {
                 guard data.session?.blockID != id else { return nil }
                 return .init(kind: kind(b), date: date, title: b.title,
                              body: "Você pediu para lembrar de novo.", target: id, day: today)

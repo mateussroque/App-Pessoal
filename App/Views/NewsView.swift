@@ -19,10 +19,11 @@ enum News {
         Item(icon: "checklist", color: .prumo, title: "Tarefas com itens", text: "Escreva \u{201C}Mercado: leite, pão e ovos\u{201D} e marque um por um. Cada tarefa também tem anotações e o próprio timer."),
         Item(icon: "cup.and.saucer", color: .brown, title: "Foco em rodadas", text: "Quando o tempo acabar, toque em Pausa: 5 min de descanso e mais uma rodada igual."),
         Item(icon: "party.popper", color: .orange, title: "Feriados", text: "O aviso chega na véspera. Em Hoje, um toque tira o trabalho do dia."),
+        Item(icon: "moon.zzz", color: .indigo, title: "Férias com data marcada", text: "Em Hoje, Tirar folga › Escolher as datas. Os avisos param e a sequência continua."),
         Item(icon: "target", color: .green, title: "Objetivo da semana", text: "Em Resumo, toque em uma atividade e escolha quantas horas quer fazer."),
         Item(icon: "square.and.pencil", color: .pink, title: "Nota do dia", text: "À noite, em Hoje, conte como foi. As notas ficam em Resumo, nas últimas 4 semanas."),
         Item(icon: "switch.2", color: .agua, title: "Central de Controle", text: "Água e timer sem abrir o app, no iOS 18 ou mais novo. Adicione pelo + da Central."),
-        Item(icon: "waveform", color: .indigo, title: "Mais com a Siri", text: "Diga \u{201C}Terminei no \(AppInfo.name)\u{201D} ou \u{201C}Anotar meu dia no \(AppInfo.name)\u{201D}."),
+        Item(icon: "waveform", color: .purple, title: "Mais com a Siri", text: "Diga \u{201C}Terminei no \(AppInfo.name)\u{201D} ou \u{201C}Anotar meu dia no \(AppInfo.name)\u{201D}."),
     ]
 
     /// Quem está chegando agora não precisa saber o que mudou.

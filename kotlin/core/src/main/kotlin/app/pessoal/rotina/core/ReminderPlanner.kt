@@ -90,7 +90,14 @@ object ReminderPlanner {
         }
 
     private fun summaries(data: AppData, clock: DayClock, key: DayKey, isToday: Boolean): List<PlannedNotification> {
-        if (!data.settings.dailySummaries || data.log(key).off) return emptyList()
+        if (!data.settings.dailySummaries) return emptyList()
+        fun evening(title: String, body: String) = PlannedNotification(PlannedNotification.Kind.EVENING, evening(data, clock, key), title, body.trim(), null, key)
+        if (data.log(key).off) {
+            // Depois de uns dias fora, a véspera da volta merece um aviso.
+            val back = (1..2).all { data.log(clock.adding(-it, key)).off } && !data.log(clock.adding(1, key)).off
+            val next = tomorrow(data, clock, key)
+            return if (back && next.isNotEmpty()) listOf(evening("A rotina volta amanhã", next)) else emptyList()
+        }
         val blocks = data.blocksOn(key, clock)
         val tasks = data.tasksForToday(key).size
         val first = blocks.firstOrNull()?.let { "Primeiro: ${it.title}, ${hhmm(it.startMinute)}." } ?: "Dia livre."
@@ -99,9 +106,8 @@ object ReminderPlanner {
             (if (blocks.isEmpty() && tasks == 0) "" else amount(blocks.size, tasks) + ". ") + first + holiday(key)?.let { " Hoje é feriado: $it." }.orEmpty() + lastWeek(data, clock, key, isToday), null, key))
         val pending = blocks.count { data.status(it.id, key) == null }
         if (!isToday || pending > 0 || tasks > 0) {
-            val body = (if (isToday) "Ainda em aberto: ${amount(pending, tasks)}." else "Marque o que ficou em aberto.") + tomorrow(data, clock, key)
-            out += PlannedNotification(PlannedNotification.Kind.EVENING, evening(data, clock, key), "Feche o dia", body, null, key)
-        }
+            out += evening("Feche o dia", (if (isToday) "Ainda em aberto: ${amount(pending, tasks)}." else "Marque o que ficou em aberto.") + tomorrow(data, clock, key))
+        } else if (holiday(clock.adding(1, key)) != null) out += evening("Tudo feito por hoje", tomorrow(data, clock, key))
         return out
     }
 
@@ -156,7 +162,7 @@ object ReminderPlanner {
             val t = data.tasks.firstOrNull { it.id == id }
             val body = "Você pediu para lembrar de novo."
             when {
-                b != null && !log.off && log.status[id] == null && data.session?.blockID != id ->
+                b != null && !log.off && id !in log.removed && log.status[id] == null && data.session?.blockID != id ->
                     PlannedNotification(blockKind(b), date, b.title, body, id, today)
                 t != null && t.doneAt == null -> PlannedNotification(PlannedNotification.Kind.TASK, date, t.title, body, id, today)
                 else -> null

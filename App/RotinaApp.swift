@@ -39,6 +39,8 @@ final class Router {
         case news
         case newTask
         case editTask(WorkTask)
+        /// Férias com data marcada.
+        case timeOff
         var id: String {
             switch self {
             case .focus: "foco"
@@ -48,13 +50,15 @@ final class Router {
             case .quiet(let a): "silencio-\(a.id)"
             case .news: "novidades"
             case .newTask: "nova-tarefa"
+            case .timeOff: "ferias"
             case .editTask(let t): "editar-tarefa-\(t.id)"
             }
         }
     }
     var sheet: Sheet?
     /// Há algo escrito e ainda não salvo na folha aberta.
-    @ObservationIgnored var editing = false
+    var editing: Bool { !unsaved.isEmpty }
+    @ObservationIgnored var unsaved: Set<UUID> = []
     /// Pedido de fora da tela (aviso, Ilha, ícone do app): não pode jogar fora o que a pessoa está escrevendo.
     func show(_ new: Sheet?) { if !editing { sheet = new } }
 }
@@ -157,6 +161,7 @@ struct RootView: View {
                     case .quiet(let a): NavigationStack { QuietGuide(activity: a) }
                     case .news: NewsView()
                     case .newTask: QuickTask()
+                    case .timeOff: TimeOffSheet()
                     case .editTask(let t): TaskEditor(task: t)
                     }
                 }

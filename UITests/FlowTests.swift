@@ -327,6 +327,7 @@ final class FlowTests: XCTestCase {
         // Outra pessoa, com uma rodada de foco que acabou de acabar: pausa e mais uma.
         app.terminate()
         app.launchArguments = ["-uiReset", "-uiDemo", "-uiFim", "-uiCopias"]
+        app.launchEnvironment["TZ"] = zone(hour: 12) // de madrugada, uma rodada antiga já seria de ontem
         app.launch()
         let over = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Tempo concluído'")).firstMatch
         XCTAssertTrue(over.waitForExistence(timeout: 10))
@@ -412,6 +413,18 @@ final class FlowTests: XCTestCase {
             app.launch()
             sleep(2)
             shot("4\(hour / 6)-dia-\(hour)h")
+            if hour == 7 {
+                // Só aparece em feriado; a regra é testada no Core.
+                let holiday = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'tirar o trabalho de hoje'")).firstMatch
+                if holiday.exists {
+                    holiday.tap()
+                    let back = app.buttons["Voltar com o trabalho de hoje"]
+                    XCTAssertTrue(back.waitForExistence(timeout: 5))
+                    shot("59-feriado")
+                    back.tap()
+                    XCTAssertTrue(holiday.waitForExistence(timeout: 5))
+                }
+            }
             if hour == 18 {
                 app.buttons["Iniciar Treino"].firstMatch.tap()
                 XCTAssertTrue(app.buttons["Descanso"].waitForExistence(timeout: 5))
@@ -476,16 +489,6 @@ final class FlowTests: XCTestCase {
         app.tabBars.buttons["Hoje"].tap()
         let snack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lanche'")).firstMatch
         XCTAssertTrue(snack.waitForExistence(timeout: 10))
-        // Só aparece em feriado; a regra é testada no Core.
-        let holiday = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'tirar o trabalho de hoje'")).firstMatch
-        if holiday.exists {
-            holiday.tap()
-            let back = app.buttons["Voltar com o trabalho de hoje"]
-            XCTAssertTrue(back.waitForExistence(timeout: 5))
-            shot("59-feriado")
-            back.tap()
-            XCTAssertTrue(holiday.waitForExistence(timeout: 5))
-        }
         snack.tap()
         XCTAssertTrue(app.buttons["+30 min"].waitForExistence(timeout: 5))
         sleep(1)
@@ -549,6 +552,26 @@ final class FlowTests: XCTestCase {
         for _ in 0..<3 { app.swipeDown() }
         sleep(1)
         shot("65-folga")
+
+        // Férias com data marcada.
+        for _ in 0..<5 where !back.exists || !back.isHittable { app.swipeUp() }
+        sleep(2)
+        back.tap()
+        XCTAssertTrue(off.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !off.isHittable { app.swipeUp() }
+        sleep(2)
+        off.tap()
+        XCTAssertTrue(app.buttons["Escolher as datas"].waitForExistence(timeout: 8))
+        app.buttons["Escolher as datas"].tap()
+        XCTAssertTrue(app.buttons["Marcar folga"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '7 dias. A rotina volta'")).firstMatch.exists)
+        sleep(1)
+        shot("66-ferias")
+        app.buttons["Marcar folga"].tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !back.isHittable { app.swipeUp() }
+        sleep(1)
+        shot("67-ferias-marcadas")
     }
 
     /// Notificação real: chega com o app fechado e resolve o item sem abri-lo.

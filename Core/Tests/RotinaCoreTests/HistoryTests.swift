@@ -39,6 +39,29 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(d.score(day), 1)
     }
 
+    func testTimeOffWithDates() {
+        var d = AppData()
+        d.onboarded = true
+        d.blocks = [RoutineBlock(title: "A", category: .refeicao, startMinute: 1200, durationMinutes: 30)]
+        let now = clock.date(day, minute: 540), first = clock.adding(3, to: day), last = clock.adding(7, to: day)
+        d.setOff(from: first, through: last, clock)
+        let trip = d
+        func run(_ today: DayKey) -> [DayKey] { d.timeOff(from: today, clock).map { [$0.first, $0.last] } ?? [] }
+        XCTAssertEqual(run(day), [first, last])
+        XCTAssertEqual(d.blocks(on: day, clock).count, 1)
+        XCTAssertEqual(run(clock.adding(5, to: day)), [clock.adding(5, to: day), last], "no meio, só o que falta")
+        // Só a véspera da volta avisa.
+        let inside = ReminderPlanner.plan(d, clock, now: clock.date(clock.adding(4, to: day), minute: 540)).filter { $0.kind == .evening && $0.day <= last }
+        XCTAssertEqual(inside.map { "\($0.day) \($0.body)" }, ["\(last) Amanhã começa às 20:00: A."])
+        d.setOff(days: 1, now, clock)
+        XCTAssertEqual(run(day), [day, day], "a folga de hoje não mexe nas férias")
+        d.setOff(days: 0, now, clock)
+        XCTAssertEqual(run(day), [first, last])
+        XCTAssertEqual(d.blocks(on: first, clock), trip.blocks(on: first, clock))
+        d.setOff(days: 0, now, clock)
+        XCTAssertEqual(run(day), [])
+    }
+
     func testHolidayWithoutWork() throws {
         XCTAssertEqual(["2026-02-16", "2026-02-17", "2026-04-03", "2026-06-04", "2027-02-09", "2027-03-26", "2027-05-27", "2026-12-25", "2026-12-24"].map { holiday($0, clock) },
                        ["Carnaval", "Carnaval", "Sexta-feira Santa", "Corpus Christi", "Carnaval", "Sexta-feira Santa", "Corpus Christi", "Natal", nil])
@@ -53,8 +76,22 @@ final class HistoryTests: XCTestCase {
         XCTAssertNil(d.holidayOffer(on: eve, clock))
         XCTAssertEqual(d.holidayOffer(on: xmas, clock), HolidayOffer(name: "Natal", blocks: [work.id], removed: false))
         XCTAssertEqual(said(.evening, eve), "Ainda em aberto: 2 blocos. Amanhã é feriado: Natal. Amanhã começa às 09:00: Trabalho.")
+        for b in [work, gym] { d.setStatus(b.id, .done, on: eve) }
+        XCTAssertEqual(said(.evening, eve), "Amanhã é feriado: Natal. Amanhã começa às 09:00: Trabalho.", "com tudo feito, o feriado ainda é avisado")
+        for b in [work, gym] { d.setStatus(b.id, nil, on: eve) }
         let before = d
         d.setRemoved([work.id], true, on: xmas)
+        do {
+            // Lembrete pedido antes de tirar o trabalho não toca, e mudar só a sexta não o traz de volta.
+            let morning = clock.date(xmas, minute: 535)
+            var x = d
+            x.snooze(work.id, minutes: 10, on: xmas, morning)
+            XCTAssertTrue(ReminderPlanner.plan(x, clock, now: morning).allSatisfy { $0.target != work.id || $0.day != xmas })
+            var longer = work
+            longer.durationMinutes = 500
+            x.saveBlock(longer, onlyOn: 6, morning, clock)
+            XCTAssertEqual(x.blocks(on: xmas, clock).map(\.title), ["Treino"])
+        }
         XCTAssertEqual(d.blocks(on: xmas, clock).map(\.title), ["Treino"])
         XCTAssertEqual(d.blocks(on: eve, clock).count, 2, "a rotina da semana não muda")
         XCTAssertEqual(d.holidayOffer(on: xmas, clock)?.removed, true)
