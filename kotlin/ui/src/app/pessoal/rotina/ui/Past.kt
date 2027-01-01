@@ -101,7 +101,9 @@ private fun NoteDialog(day: DayKey, note: String, onClose: () -> Unit) {
     val store = LocalStore.current
     val focus = remember { FocusRequester() }
     var text by remember { mutableStateOf(TextFieldValue(note, TextRange(note.length))) }
-    fun save() { store.apply { _, _ -> setNote(text.text, day) }; onClose() }
+    val original = remember { note }
+    // Sem mudança, não grava: outro aparelho pode ter escrito nesse meio-tempo.
+    fun save() { if (text.text != original) store.apply { _, _ -> setNote(text.text, day) }; onClose() }
     Panel("Como foi o dia?", ::save, { Button(::save, Modifier.heightIn(min = 48.dp)) { Text("Pronto") } }) {
         LaunchedEffect(Unit) { focus.requestFocus() }
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().padding(vertical = 16.dp).focusRequester(focus), placeholder = { Text("O que deu certo, o que atrapalhou") },

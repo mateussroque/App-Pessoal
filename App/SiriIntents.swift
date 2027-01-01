@@ -74,6 +74,40 @@ struct AddTaskIntent: AppIntent {
     }
 }
 
+struct DoneIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Terminei"
+    static var description = IntentDescription("Conclui o timer ou marca como feito o bloco de agora.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let store = Store.shared
+        if let s = store.data.session {
+            await Actions.session(.finish)
+            return .result(dialog: "\(s.title): concluído. \(nextText())")
+        }
+        guard let b = store.data.currentBlock(Date(), store.clock) else { return .result(dialog: "Nada em andamento. \(nextText())") }
+        await Actions.complete(b.id)
+        return .result(dialog: "\(b.title): feito. \(nextText())")
+    }
+}
+
+struct DayNoteIntent: AppIntent {
+    static var title: LocalizedStringResource = "Anotar meu dia"
+    static var description = IntentDescription("Guarda uma linha sobre o dia. Se já houver uma nota, continua nela.")
+
+    @Parameter(title: "Nota", requestValueDialog: "Como foi o dia?") var text: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let new = text
+        await Store.shared.apply { d, now, clock in
+            let key = clock.key(for: now), old = d.log(key).note
+            d.setNote(old.isEmpty ? new : old + "\n" + new, on: key)
+        }.value
+        return .result(dialog: "Anotado.")
+    }
+}
+
 @MainActor
 private func nextText() -> String {
     let store = Store.shared, now = Date()
@@ -100,5 +134,11 @@ struct RotinaShortcuts: AppShortcutsProvider {
         AppShortcut(intent: StartDayIntent(),
                     phrases: ["Começar meu dia no \(.applicationName)"],
                     shortTitle: "Começar meu dia", systemImageName: "sun.max.fill")
+        AppShortcut(intent: DoneIntent(),
+                    phrases: ["Terminei no \(.applicationName)", "Concluir no \(.applicationName)"],
+                    shortTitle: "Terminei", systemImageName: "checkmark.circle.fill")
+        AppShortcut(intent: DayNoteIntent(),
+                    phrases: ["Anotar meu dia no \(.applicationName)"],
+                    shortTitle: "Anotar meu dia", systemImageName: "square.and.pencil")
     }
 }

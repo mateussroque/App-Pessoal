@@ -102,9 +102,16 @@ struct NoteRow: View {
 private struct NoteSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    var day: DayKey
-    @State var text: String
+    private let day: DayKey
+    private let original: String
+    @State private var text: String
     @FocusState private var typing: Bool
+
+    init(day: DayKey, text: String) {
+        self.day = day
+        original = text
+        _text = State(initialValue: text)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -116,7 +123,8 @@ private struct NoteSheet: View {
         }
         .padding(.horizontal, 20).padding(.bottom, 12)
         .onAppear { typing = true }
-        .onDisappear { store.apply { d, _, _ in d.setNote(text, on: day) } }
+        // Sem mudança, não grava: outro aparelho pode ter escrito nesse meio-tempo.
+        .onDisappear { if text != original { store.apply { d, _, _ in d.setNote(text, on: day) } } }
         .presentationDetents([.medium, .large])
         .solidSheet()
         .presentationDragIndicator(.visible)

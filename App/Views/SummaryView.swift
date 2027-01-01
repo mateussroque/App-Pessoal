@@ -151,7 +151,7 @@ struct SummaryView: View {
                 Toggle("Calendário do iPhone", isOn: Binding(get: { s.calendarEnabled }, set: setCalendar))
             } footer: { Text("Seus compromissos aparecem em Hoje. O app só lê, nunca altera.") }
             Section("Diga à Siri") {
-                ForEach(["Registrar água no", "Iniciar foco no", "O que vem agora no", "Nova tarefa no"], id: \.self) { Text("“\($0) \(AppInfo.name)”") }
+                ForEach(["Registrar água no", "Iniciar foco no", "O que vem agora no", "Terminei no", "Nova tarefa no", "Anotar meu dia no"], id: \.self) { Text("“\($0) \(AppInfo.name)”") }
             }
         }
         .navigationTitle("Ilha, Calendário e Siri")

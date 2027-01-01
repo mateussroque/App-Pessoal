@@ -149,7 +149,7 @@ Opcional, em **Resumo › Ajustes › Sincronizar aparelhos**. Você escolhe a m
 |---|---|
 | Notificações, Ilha Dinâmica, tela bloqueada, widgets | Incluídas |
 | Calendário do iPhone | Incluído, só leitura. Traz Google e Outlook se já estiverem no iPhone. |
-| Siri, Atalhos e Botão de Ação | Incluídos: água, foco, o que vem agora, nova tarefa e começar o dia |
+| Siri, Atalhos e Botão de Ação | Incluídos: água, foco, o que vem agora, terminei, nova tarefa, anotar o dia e começar o dia |
 | Apple Saúde | Fora por enquanto |
 | Outros aparelhos | Opcional, por uma pasta da sua nuvem. Sem isso, os dados ficam só no aparelho, com backup em arquivo. |
 | Entrar com Google ou Apple | Não existe. O do Google depende de um cadastro seu no Google Cloud; o da Apple, da conta paga de desenvolvedor. |
