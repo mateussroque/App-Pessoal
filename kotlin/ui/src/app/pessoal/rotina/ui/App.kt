@@ -101,6 +101,8 @@ interface Host {
     val startup: Switch? get() = null
     /** O timer numa janelinha por cima dos outros programas. null = este aparelho mostra o timer de outro jeito. */
     val mini: Switch? get() = null
+    /** Uma tecla que abre uma tarefa nova com o app fora da vista. null = este aparelho não tem. */
+    val anywhere: Switch? get() = null
     /** Atalhos do teclado: tecla → o que faz. */
     val shortcuts: List<Pair<String, String>> get() = emptyList()
     /** Gesto ou botão de voltar do sistema. */

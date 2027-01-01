@@ -96,6 +96,7 @@ object DesktopHost : Host {
     override var sync: Sync? = null
     override var startup: Switch? = null
     override var mini: Switch? = null
+    override var anywhere: Switch? = null
     override val shortcuts = SHORTCUTS
     override val cloudFolders: List<Pair<String, String>> by lazy {
         val home = System.getProperty("user.home")
@@ -163,6 +164,8 @@ fun main(args: Array<String>) {
     DesktopHost.startup = System.getProperty("jpackage.app-path")?.takeIf { windows }?.let { WindowsStartup(it) }
     val mini = FileSwitch(File(folder, "sem-janelinha"))
     DesktopHost.mini = mini
+    val asked = mutableIntStateOf(0) // quantas vezes Ctrl + Alt + P foi apertado
+    if (windows) DesktopHost.anywhere = GlobalKey(File(folder, "tecla-global")) { asked.intValue++ }
     val quiet = if (windows) DesktopQuiet(WindowsQuietHours, File(folder, "silencio")).takeIf { it.works } else null
     DesktopHost.quiet = quiet
     // Vale também para desligar o computador com o timer correndo.
@@ -189,6 +192,7 @@ fun main(args: Array<String>) {
                 delay(500)
             }
         }
+        LaunchedEffect(asked.intValue) { if (asked.intValue > 0) { shortcut(Key.N, store, router); show() } }
         LaunchedEffect(Unit) { store.refresh(); sync.watch() }
         LaunchedEffect(effects.wake) {
             // O computador pode dormir no meio: confere o relógio de minuto em minuto.

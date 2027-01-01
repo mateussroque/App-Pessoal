@@ -204,6 +204,14 @@ fun SettingsSheet(page: SettingsPage) {
                         SwitchCell("Timer sempre à vista", mini.on) { mini.turn(it) }
                     }
                 }
+                host.anywhere?.let { key ->
+                    Section(footer = "Ctrl + Alt + P abre o $APP_NAME em uma tarefa nova, esteja você onde estiver.") {
+                        SwitchCell("Nova tarefa de qualquer programa", key.on) {
+                            key.turn(it)
+                            if (it && !key.on) router.say("Outro programa já usa Ctrl + Alt + P.")
+                        }
+                    }
+                }
                 if (host.shortcuts.isNotEmpty()) Section("Atalhos do teclado") {
                     host.shortcuts.forEachIndexed { i, (keys, what) ->
                         Cell(i, host.shortcuts.size) {

@@ -28,6 +28,8 @@ Cada aparelho guarda os próprios dados. Para levar tudo de um para outro, use *
 
 Os avisos só chegam com o Prumo aberto. Ao fechar a janela, ele continua ao lado do relógio. Para não depender de lembrar, ligue **Resumo › No computador › Abrir com o Windows**. A mesma tela mostra os atalhos do teclado.
 
+Na mesma tela, ligue **Nova tarefa de qualquer programa** para abrir uma tarefa nova com **Ctrl + Alt + P**, mesmo com o Prumo recolhido.
+
 Com um timer ligado e o Prumo fechado ou minimizado, a contagem fica numa janelinha por cima dos outros programas. Arraste para mudar de lugar, clique para abrir o timer. Dá para desligar em **No computador › Timer sempre à vista**.
 
 ## Para quem mantém o projeto: a chave do Android

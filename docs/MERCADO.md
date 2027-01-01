@@ -42,6 +42,10 @@ Pesquisa feita em dezembro de 2026, por páginas da App Store e análises public
 6. **Sincronizar sem conta:** por uma pasta da sua própria nuvem.
 7. **Carga no treino:** a última já aparece ao lado do exercício, sem precisar de um app só para isso.
 8. **Corrigir um dia que passou:** esquecer de marcar não estraga a sequência.
+9. **Desfazer em tudo:** apagar, adiar ou mudar de dia se desfaz com um toque.
+10. **Aprender com o que você faz:** se um bloco sempre começa em outra hora, o app mostra e muda com um toque.
+11. **Objetivo de foco por semana,** um por atividade, e a nota do dia nas suas palavras.
+12. **Timer em uma tarefa,** com as anotações dela à vista.
 
 ## Outras fontes
 

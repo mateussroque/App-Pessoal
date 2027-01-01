@@ -10,8 +10,12 @@ import app.pessoal.rotina.ui.Sheet
 import app.pessoal.rotina.ui.Store
 import app.pessoal.rotina.ui.Tab
 import app.pessoal.rotina.ui.demoDay
+import java.awt.Robot
+import java.awt.event.KeyEvent
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,6 +56,23 @@ class WindowsTest {
         assertFalse(mini.on); assertFalse(FileSwitch(file).on, "continua desligada ao abrir de novo")
         mini.turn(true)
         assertTrue(FileSwitch(file).on)
+    }
+
+    @Test fun `a tecla global no Windows de verdade`() {
+        assumeTrue(System.getProperty("os.name").startsWith("Windows"))
+        val file = File.createTempFile("prumo", "").apply { delete() }
+        val pressed = CountDownLatch(1)
+        val key = GlobalKey(file) { pressed.countDown() }
+        assertFalse(key.on, "vem desligada")
+        key.turn(true)
+        try {
+            assertTrue(key.on); assertTrue(file.exists())
+            assertFalse(GlobalKey(file) {}.on, "a mesma tecla não pode ter dois donos")
+            val keys = listOf(KeyEvent.VK_CONTROL, KeyEvent.VK_ALT, KeyEvent.VK_P)
+            Robot().apply { keys.forEach(::keyPress); keys.reversed().forEach(::keyRelease) }
+            assertTrue(pressed.await(10, TimeUnit.SECONDS), "a tecla deveria chegar ao Prumo")
+        } finally { key.turn(false) }
+        assertFalse(key.on); assertFalse(file.exists())
     }
 
     @Test fun `abrir com o Windows de verdade`() {
