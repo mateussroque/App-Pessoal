@@ -37,6 +37,7 @@ import app.pessoal.rotina.core.RoutineBlock
 import app.pessoal.rotina.core.QuietRule
 import app.pessoal.rotina.core.WorkTask
 import app.pessoal.rotina.core.holiday
+import app.pessoal.rotina.ui.NEWS_EDITION
 import app.pessoal.rotina.core.itemsText
 import app.pessoal.rotina.core.log
 import app.pessoal.rotina.core.setLoad
@@ -49,6 +50,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +69,9 @@ class FlowTest {
     @get:Rule val ui = createEmptyComposeRule()
     private val app get() = RuntimeEnvironment.getApplication() as PrumoApplication
     private val data get() = app.store.data
+
+    @Before fun `novidades ja vistas`() = seen(NEWS_EDITION)
+    private fun seen(edition: Int) { app.getSharedPreferences("app", 0).edit().putInt("novidades", edition).commit() }
 
     private fun text(t: String) = ui.onNodeWithText(t)
     private fun button(t: String) = ui.onNodeWithContentDescription(t)
@@ -146,6 +151,17 @@ class FlowTest {
             assertEquals(listOf(600, null), data.tasks.map { it.dueMinute })
             text("Atrasadas").assertIsDisplayed()
         }
+    }
+
+    @Test fun `novidades uma vez so`() {
+        seen(0)
+        app.store.apply { _, _ -> AppData(onboarded = true) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            text("Tarefas com itens").assertIsDisplayed()
+            text("Continuar").performScrollTo().tap()
+            ui.onNodeWithText("Tarefas com itens").assertDoesNotExist()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { ui.waitForIdle(); ui.onNodeWithText("Tarefas com itens").assertDoesNotExist() }
     }
 
     /** Só existe o que tocar quando hoje ou amanhã é feriado; a regra é testada no núcleo. */

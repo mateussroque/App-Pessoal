@@ -103,6 +103,8 @@ interface Host {
     val mini: Switch? get() = null
     /** Uma tecla que abre uma tarefa nova com o app fora da vista. null = este aparelho não tem. */
     val anywhere: Switch? get() = null
+    /** A última lista de novidades mostrada neste aparelho. */
+    var newsSeen: Int get() = NEWS_EDITION; set(_) = Unit
     /** Atalhos do teclado: tecla → o que faz. */
     val shortcuts: List<Pair<String, String>> get() = emptyList()
     /** Gesto ou botão de voltar do sistema. */
@@ -147,7 +149,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selected: ImageVect
     SUMMARY("Resumo", Icons.Summary, Icons.SummaryFill),
 }
 
-enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, SYNC, BACKUP, MONTH }
+enum class SettingsPage { HOURS, ALERTS, QUIET, INTEGRATIONS, SYNC, BACKUP, MONTH, NEWS }
 
 /** Folha curta, por cima da tela. */
 sealed interface Sheet {
@@ -204,6 +206,13 @@ val LocalHost = staticCompositionLocalOf<Host> { error("sem Host") }
 @Composable
 fun PrumoApp(store: Store, router: Router, host: Host) {
     CompositionLocalProvider(LocalStore provides store, LocalRouter provides router, LocalHost provides host) {
+        LaunchedEffect(Unit) {
+            // Quem está chegando agora não precisa saber o que mudou. Quem veio de um aviso vê na próxima vez.
+            if (host.newsSeen < NEWS_EDITION && (!store.data.onboarded || router.sheet == null && router.cover == null)) {
+                if (store.data.onboarded) router.sheet = Sheet.Settings(SettingsPage.NEWS)
+                host.newsSeen = NEWS_EDITION
+            }
+        }
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             if (!store.data.onboarded || router.reviewing) Onboarding() else Box {
                 val cover = router.cover

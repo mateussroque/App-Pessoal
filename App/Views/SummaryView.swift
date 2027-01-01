@@ -31,6 +31,11 @@ struct SummaryView: View {
                         Text("Esquerda").tag(true)
                     } label: { Label("Mão que uso", systemImage: "hand.point.up.left") }
                 }
+                Section {
+                    Button { Router.shared.sheet = .news } label: {
+                        Label { Text("Novidades").foregroundStyle(Color.primary) } icon: { Image(systemName: "sparkles") }
+                    }
+                }
                 if let exp = SharedGroup.signatureExpiry {
                     Section { LabeledContent("Instalação válida até", value: exp.formatted(.dateTime.weekday().day().month().hour().minute().locale(ptBR))) }
                         footer: { Text("Renove pelo computador antes dessa data, sem apagar o app. Seus dados continuam aqui.") }

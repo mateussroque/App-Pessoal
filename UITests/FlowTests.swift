@@ -427,6 +427,15 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["-uiReset", "-uiDia"]
         app.launchEnvironment["TZ"] = zone(hour: 12)
         app.launch()
+        app.tabBars.buttons["Resumo"].tap()
+        let news = app.buttons["Novidades"]
+        for _ in 0..<5 where !(news.exists && news.isHittable) { app.swipeUp() }
+        news.tap()
+        XCTAssertTrue(app.buttons["Continuar"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("58-novidades")
+        app.buttons["Continuar"].tap()
+        app.tabBars.buttons["Hoje"].tap()
         let snack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lanche'")).firstMatch
         XCTAssertTrue(snack.waitForExistence(timeout: 10))
         // Só aparece em feriado; a regra é testada no Core.

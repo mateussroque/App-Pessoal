@@ -37,6 +37,7 @@ import app.pessoal.rotina.ui.CalendarSource
 import app.pessoal.rotina.ui.Effects
 import app.pessoal.rotina.ui.Fonts
 import app.pessoal.rotina.ui.Host
+import app.pessoal.rotina.ui.NEWS_EDITION
 import app.pessoal.rotina.ui.Now
 import app.pessoal.rotina.ui.PrumoApp
 import app.pessoal.rotina.ui.PrumoTheme
@@ -97,6 +98,11 @@ object DesktopHost : Host {
     override var startup: Switch? = null
     override var mini: Switch? = null
     override var anywhere: Switch? = null
+    /** null = nas telas de teste, sem onde guardar. */
+    var news: File? = null
+    override var newsSeen: Int
+        get() = news?.let { f -> runCatching { f.readText().toInt() }.getOrDefault(0) } ?: NEWS_EDITION
+        set(v) { runCatching { news?.writeText("$v") } }
     override val shortcuts = SHORTCUTS
     override val cloudFolders: List<Pair<String, String>> by lazy {
         val home = System.getProperty("user.home")
@@ -164,6 +170,7 @@ fun main(args: Array<String>) {
     DesktopHost.startup = System.getProperty("jpackage.app-path")?.takeIf { windows }?.let { WindowsStartup(it) }
     val mini = FileSwitch(File(folder, "sem-janelinha"))
     DesktopHost.mini = mini
+    DesktopHost.news = File(folder, "novidades")
     val asked = mutableIntStateOf(0) // quantas vezes Ctrl + Alt + P foi apertado
     if (windows) DesktopHost.anywhere = GlobalKey(File(folder, "tecla-global")) { asked.intValue++ }
     val quiet = if (windows) DesktopQuiet(WindowsQuietHours, File(folder, "silencio")).takeIf { it.works } else null

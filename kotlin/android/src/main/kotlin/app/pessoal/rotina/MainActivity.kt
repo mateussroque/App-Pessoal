@@ -54,6 +54,9 @@ val androidFonts = Fonts(
 )
 
 class MainActivity : ComponentActivity(), Host, CalendarSource {
+    override var newsSeen: Int
+        get() = getSharedPreferences("app", MODE_PRIVATE).getInt("novidades", 0)
+        set(v) = getSharedPreferences("app", MODE_PRIVATE).edit().putInt("novidades", v).apply()
     private var answer: CompletableDeferred<Boolean>? = null
     private val permission = registerForActivityResult(RequestPermission()) { answer?.complete(it) }
     // O resultado pode chegar a uma janela recriada: nada aqui depende do que ela guardava.

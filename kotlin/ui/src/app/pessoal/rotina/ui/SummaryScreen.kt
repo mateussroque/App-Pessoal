@@ -86,6 +86,7 @@ fun SummaryScreen(inner: PaddingValues) {
                 Icon(Icons.Swap, null, tint = colors.primary)
             }
         }
+        Section { NavCell(Icons.News, "Novidades", null, 0, 1) { router.sheet = Sheet.Settings(SettingsPage.NEWS) } }
     }
 }
 
@@ -238,6 +239,7 @@ fun SettingsSheet(page: SettingsPage) {
                 SheetTitle("Últimas 4 semanas")
                 MonthPage()
             }
+            SettingsPage.NEWS -> NewsPage()
             SettingsPage.SYNC -> {
                 SheetTitle("Sincronizar aparelhos")
                 host.sync?.let { SyncSettings(it) }

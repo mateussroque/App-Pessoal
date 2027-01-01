@@ -36,6 +36,7 @@ final class Router {
         case edit(RoutineBlock, weekday: Int)
         /// Como ligar o Foco do iPhone nesta atividade.
         case quiet(RotinaCore.Category)
+        case news
         var id: String {
             switch self {
             case .focus: "foco"
@@ -43,6 +44,7 @@ final class Router {
             case .block(let id, let day): "bloco-\(id)-\(day)"
             case .edit(let b, let wd): "editar-\(b.id)-\(wd)"
             case .quiet(let a): "silencio-\(a.id)"
+            case .news: "novidades"
             }
         }
     }
@@ -120,6 +122,7 @@ struct RootView: View {
             .tint(.prumo)
             .modifier(FocusAlerts(isTop: router.sheet == nil))
             .task(id: phase) { if phase == .active { await FolderSync.shared.watch() } }
+            .onAppear { News.showOnce(store, router) }
             #if DEBUG
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-uiDark") ? .dark : nil)
             #endif
@@ -142,6 +145,7 @@ struct RootView: View {
                     case .block(let id, let day): BlockSheet(id: id, day: day)
                     case .edit(let b, let wd): BlockEditor(block: b, weekday: wd)
                     case .quiet(let a): NavigationStack { QuietGuide(activity: a) }
+                    case .news: NewsView()
                     }
                 }
                 .modifier(FocusAlerts(isTop: true))
